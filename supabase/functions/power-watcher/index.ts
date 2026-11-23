@@ -1,0 +1,176 @@
+// supabase/functions/power-watcher/index.ts
+//
+// Records the EXACT time each StromPulse device lost power.
+//
+// Why: the hardware only writes a history entry when power COMES BACK (the key = restore time).
+// When power goes off the device dies, so nothing records the outage. The only clue is
+// PowerMonitor/<id>/realtime/timestamp (the last heartbeat) — and the device overwrites it
+// as soon as it boots again. This function runs every minute, catches that last heartbeat
+// before it is lost, and saves it as `last_seen` inside the session that just ended:
+//
+//   PowerMonitor/STROM002/history/23112026083039/last_seen = "23112026101530"
+//
+// The app already reads `last_seen` for the hourly/daily graphs and the outage notifications.
+// Accuracy = the device heartbeat interval (≈30 s).
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
+
+const DB_URL = (Deno.env.get("FIREBASE_DB_URL") ?? "https://hardwarecode-default-rtdb.firebaseio.com").replace(/\/$/, "");
+// Settings come from Edge Function secrets if you can set them, otherwise from the private
+// table public.watcher_config (see power_watcher.sql) — only the service role can read it.
+let DB_SECRET = Deno.env.get("FIREBASE_DB_SECRET") ?? "";     // Firebase → Project settings → Service accounts → Database secrets
+let WATCHER_SECRET = Deno.env.get("WATCHER_SECRET") ?? "";    // shared secret sent by the cron job
+const ROOT = "PowerMonitor";
+
+// A device is "down" when its heartbeat is older than this (app uses 65 s; a bit more slack here)
+const STALE_MS = 65 * 1000;
+const WAT_OFFSET_MS = 60 * 60 * 1000; // device clocks are WAT (UTC+1)
+
+const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+  auth: { persistSession: false },
+});
+
+let configLoaded = false;
+const loadConfig = async () => {
+  if (configLoaded && DB_SECRET && WATCHER_SECRET) return;
+  const { data, error } = await sb.from("watcher_config").select("key, value");
+  if (!error && data) {
+    for (const row of data as { key: string; value: string }[]) {
+      if (row.key === "FIREBASE_DB_SECRET" && !DB_SECRET) DB_SECRET = row.value.trim();
+      if (row.key === "WATCHER_SECRET" && !WATCHER_SECRET) WATCHER_SECRET = row.value.trim();
+    }
+  }
+  configLoaded = true;
+};
+
+// ---------- Firebase REST helpers ----------
+const fbUrl = (path: string, query = "") => {
+  const parts = [query, DB_SECRET ? `auth=${encodeURIComponent(DB_SECRET)}` : ""].filter(Boolean);
+  return `${DB_URL}/${path}.json${parts.length ? `?${parts.join("&")}` : ""}`;
+};
+const fbGet = async (path: string, query = "") => {
+  const res = await fetch(fbUrl(path, query));
+  if (!res.ok) throw new Error(`GET ${path} → ${res.status} ${await res.text()}`);
+  return await res.json();
+};
+const fbPatch = async (path: string, body: Record<string, unknown>) => {
+  const res = await fetch(fbUrl(path), { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error(`PATCH ${path} → ${res.status} ${await res.text()}`);
+};
+
+// ---------- timestamps: "DDMMYYYYHHMMSS" in WAT ----------
+const parseTs = (v: unknown): number | null => {
+  if (v === null || v === undefined) return null;
+  const s = String(v);
+  if (!/^\d{14}$/.test(s)) return null;
+  const ms = Date.UTC(+s.slice(4, 8), +s.slice(2, 4) - 1, +s.slice(0, 2), +s.slice(8, 10), +s.slice(10, 12), +s.slice(12, 14)) - WAT_OFFSET_MS;
+  return Number.isNaN(ms) ? null : ms;
+};
+const dayPrefix = (ms: number) => {
+  const d = new Date(ms + WAT_OFFSET_MS); // shift so UTC getters give WAT values
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(d.getUTCDate())}${p(d.getUTCMonth() + 1)}${d.getUTCFullYear()}`;
+};
+
+// History keys are DDMMYYYY… so they do NOT sort by time as text.
+// Fetch only today's and yesterday's sessions (cheap), fall back to the key list if none.
+const recentHistory = async (id: string, now: number, knownKey?: string | null) => {
+  const out: Record<string, any> = {};
+  for (const ms of [now, now - 24 * 60 * 60 * 1000]) {
+    const prefix = dayPrefix(ms);
+    const q = `orderBy=${encodeURIComponent('"$key"')}&startAt=${encodeURIComponent(`"${prefix}"`)}&endAt=${encodeURIComponent(`"${prefix}"`)}`;
+    const part = await fbGet(`${ROOT}/${id}/history`, q);
+    if (part && typeof part === "object") Object.assign(out, part);
+  }
+  if (Object.keys(out).length === 0) {
+    // Device has been off (or quiet) for 2+ days: find the latest key from the shallow key list
+    const keys = Object.keys((await fbGet(`${ROOT}/${id}/history`, "shallow=true")) ?? {});
+    const latest = keys.filter((k) => parseTs(k) !== null).sort((a, b) => parseTs(a)! - parseTs(b)!).pop() ?? knownKey;
+    if (latest) out[latest] = await fbGet(`${ROOT}/${id}/history/${latest}`);
+  }
+  return out;
+};
+
+type State = { device_id: string; session_key: string | null; last_heartbeat: string | null };
+
+const processDevice = async (id: string, prev: State | undefined, now: number) => {
+  const actions: string[] = [];
+  const rt = await fbGet(`${ROOT}/${id}/realtime`);
+  const hbStr: string | null = rt?.timestamp ? String(rt.timestamp) : null;
+  const hb = parseTs(hbStr);
+  const statusOn = ["1", "true", "on"].includes(String(rt?.status ?? "").trim().toLowerCase());
+  const alive = statusOn && hb !== null && now - hb <= STALE_MS;
+
+  const history = await recentHistory(id, now, prev?.session_key);
+  const keys = Object.keys(history).filter((k) => parseTs(k) !== null).sort((a, b) => parseTs(a)! - parseTs(b)!);
+  const latestKey = keys[keys.length - 1] ?? null;
+  const latestStart = latestKey ? parseTs(latestKey)! : null;
+
+  // (a) Power went off AND came back between two runs (a short blip):
+  //     the device already started a new session, so close the previous one with the
+  //     last heartbeat we saw for it on the previous run.
+  if (prev?.session_key && latestKey && prev.session_key !== latestKey) {
+    const prevEntry = history[prev.session_key] ?? (await fbGet(`${ROOT}/${id}/history/${prev.session_key}`));
+    const prevStart = parseTs(prev.session_key);
+    const prevHb = parseTs(prev.last_heartbeat);
+    if (prevEntry && typeof prevEntry === "object" && !prevEntry.last_seen && prevStart !== null && prevHb !== null && prevHb > prevStart) {
+      await fbPatch(`${ROOT}/${id}/history/${prev.session_key}`, { last_seen: prev.last_heartbeat, last_seen_by: "watcher" });
+      actions.push(`closed ${prev.session_key} at ${prev.last_heartbeat}`);
+    }
+  }
+
+  const latest = latestKey ? history[latestKey] : null;
+  const latestIsObject = latest && typeof latest === "object";
+
+  // (b) Outage in progress: save the last heartbeat as the end of the current session
+  if (!alive && latestIsObject && !latest.last_seen && hb !== null && latestStart !== null && hb > latestStart) {
+    await fbPatch(`${ROOT}/${id}/history/${latestKey}`, { last_seen: hbStr, last_seen_by: "watcher" });
+    actions.push(`outage: ${latestKey} ended at ${hbStr}`);
+  }
+
+  // (c) Heartbeats resumed in the SAME session (internet dropped, power didn't): undo our mark
+  if (alive && latestIsObject && latest.last_seen && latest.last_seen_by === "watcher") {
+    await fbPatch(`${ROOT}/${id}/history/${latestKey}`, { last_seen: null, last_seen_by: null });
+    actions.push(`cleared false outage on ${latestKey}`);
+  }
+
+  if (latestKey && !latestIsObject && latest !== null && latest !== undefined) {
+    actions.push(`skipped: history/${latestKey} is not an object`);
+  }
+
+  // (d) Remember the latest heartbeat that belongs to the current session
+  const heartbeatForSession = hb !== null && latestStart !== null && hb >= latestStart ? hbStr : prev?.session_key === latestKey ? prev?.last_heartbeat ?? null : null;
+  await sb.from("power_watch_state").upsert({
+    device_id: id,
+    session_key: latestKey,
+    last_heartbeat: heartbeatForSession,
+    updated_at: new Date(now).toISOString(),
+  });
+
+  return { id, alive, latestKey, heartbeat: hbStr, actions };
+};
+
+Deno.serve(async (req) => {
+  await loadConfig();
+  if (!WATCHER_SECRET) {
+    return new Response(JSON.stringify({ ok: false, error: "WATCHER_SECRET is not set (add it to watcher_config)" }), { status: 500, headers: { "Content-Type": "application/json" } });
+  }
+  if (WATCHER_SECRET && req.headers.get("x-watcher-secret") !== WATCHER_SECRET) {
+    return new Response("unauthorized", { status: 401 });
+  }
+  const now = Date.now();
+  try {
+    const ids = Object.keys((await fbGet(ROOT, "shallow=true")) ?? {});
+    const { data: rows } = await sb.from("power_watch_state").select("device_id, session_key, last_heartbeat");
+    const state = new Map<string, State>((rows ?? []).map((r: State) => [r.device_id, r]));
+
+    const results = await Promise.all(
+      ids.map((id) => processDevice(id, state.get(id), now).catch((e) => ({ id, error: String(e) }))),
+    );
+    return new Response(JSON.stringify({ ok: true, at: new Date(now).toISOString(), results }), {
+      headers: { "Content-Type": "application/json" },
+    });
+  } catch (e) {
+    return new Response(JSON.stringify({ ok: false, error: String(e) }), { status: 500, headers: { "Content-Type": "application/json" } });
+  }
+});

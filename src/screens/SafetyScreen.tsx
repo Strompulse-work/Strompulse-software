@@ -1,7 +1,7 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
 import {
   Platform, StatusBar, Animated, SafeAreaView, Dimensions, Easing,
-  ScrollView, Alert, TouchableOpacity, View, Image, Switch, StyleSheet, Modal, Vibration
+  ScrollView, Alert, TouchableOpacity, View, Image, Switch, StyleSheet, Modal, Vibration, RefreshControl
 } from "react-native";
 import { XStack, YStack, Text as TText } from "tamagui";
 import { Feather } from "@expo/vector-icons";
@@ -72,6 +72,7 @@ const SafetyScreen = ({ navigation, route }: any) => {
   const [nearbyPolice, setNearbyPolice] = useState<any[]>([]);
   const [nearbyPharmacies, setNearbyPharmacies] = useState<any[]>([]);
   const [nearbyLoading, setNearbyLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
   // SOS countdown (tap once → 5 s → send, unless cancelled)
   const [countdown, setCountdown] = useState<number | null>(null);
@@ -152,64 +153,75 @@ const SafetyScreen = ({ navigation, route }: any) => {
     } catch {}
   };
 
+  // Loads everything on the page. `isActive` stops state updates after the screen loses focus.
+  const fetchRealtimeData = async (isActive: () => boolean = () => true, runAutoShare = true) => {
+    const session = await AuthService.getCurrentSession();
+    if (session) {
+      setUser(session.user);
+      registerForPushNotificationsAsync(session.user.id);
+      getMyIdentity().catch(() => {}); // warm up so SOS never waits on it
+    }
+
+    const savedAvatar = await AsyncStorage.getItem("global_avatar");
+    if (savedAvatar) setLocalAvatar(savedAvatar);
+    const savedName = await AsyncStorage.getItem("global_name");
+    if (savedName) setLocalName(savedName);
+
+    const s = await loadSecuritySettings();
+    if (isActive()) setSettings(s);
+    const q = await getSmsSosQuota();
+    if (isActive()) setSmsQuota(q);
+
+    const journeyStatus = await AsyncStorage.getItem(JOURNEY_KEY);
+    setIsJourneyActive(journeyStatus === "true" || !!route.params?.isJourneyActive);
+
+    let contacts: any[] = [];
+    const savedContacts = await AsyncStorage.getItem(CONTACTS_KEY);
+    if (savedContacts) contacts = JSON.parse(savedContacts).filter((c: any) => c.isEmergency);
+    if (isActive()) setEmergencyContacts(contacts);
+
+    // Communities that the user chose to alert on SOS
+    await loadGroups().then(({ mine }) => { if (isActive()) setSosGroups(mine.filter((g) => g.alert_on_sos && g.members.length > 0)); }).catch(() => {});
+
+    const { status } = await Location.requestForegroundPermissionsAsync();
+    if (status === "granted") {
+      const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const coords = { lat: loc.coords.latitude, lng: loc.coords.longitude };
+      if (!isActive()) return;
+      setCurrentCoords(coords);
+      fetchEmergencyPlaces(coords.lat, coords.lng);
+
+      let place = `${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`;
+      try {
+        const response = await Location.reverseGeocodeAsync({ latitude: coords.lat, longitude: coords.lng });
+        if (response.length > 0) place = `${response[0].district || response[0].city}, ${response[0].region}`;
+      } catch {}
+      if (isActive()) setCurrentLocation(place);
+
+      const name = (session?.user as any)?.full_name || savedName || "Your contact";
+      if (runAutoShare) runAutoLocationShare(s, coords, place, contacts, name);
+    } else {
+      setCurrentLocation("Location Permission Denied");
+      setNearbyLoading(false);
+        }
+  };
+
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      const fetchRealtimeData = async () => {
-        const session = await AuthService.getCurrentSession();
-        if (session) {
-          setUser(session.user);
-          registerForPushNotificationsAsync(session.user.id);
-          getMyIdentity().catch(() => {}); // warm up so SOS never waits on it
-        }
-
-        const savedAvatar = await AsyncStorage.getItem("global_avatar");
-        if (savedAvatar) setLocalAvatar(savedAvatar);
-        const savedName = await AsyncStorage.getItem("global_name");
-        if (savedName) setLocalName(savedName);
-
-        const s = await loadSecuritySettings();
-        if (active) setSettings(s);
-        const q = await getSmsSosQuota();
-        if (active) setSmsQuota(q);
-
-        const journeyStatus = await AsyncStorage.getItem(JOURNEY_KEY);
-        setIsJourneyActive(journeyStatus === "true" || !!route.params?.isJourneyActive);
-
-        let contacts: any[] = [];
-        const savedContacts = await AsyncStorage.getItem(CONTACTS_KEY);
-        if (savedContacts) contacts = JSON.parse(savedContacts).filter((c: any) => c.isEmergency);
-        if (active) setEmergencyContacts(contacts);
-
-        // Communities that the user chose to alert on SOS
-        loadGroups().then(({ mine }) => { if (active) setSosGroups(mine.filter((g) => g.alert_on_sos && g.members.length > 0)); }).catch(() => {});
-
-        const { status } = await Location.requestForegroundPermissionsAsync();
-        if (status === "granted") {
-          const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-          const coords = { lat: loc.coords.latitude, lng: loc.coords.longitude };
-          if (!active) return;
-          setCurrentCoords(coords);
-          fetchEmergencyPlaces(coords.lat, coords.lng);
-
-          let place = `${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`;
-          try {
-            const response = await Location.reverseGeocodeAsync({ latitude: coords.lat, longitude: coords.lng });
-            if (response.length > 0) place = `${response[0].district || response[0].city}, ${response[0].region}`;
-          } catch {}
-          if (active) setCurrentLocation(place);
-
-          const name = (session?.user as any)?.full_name || savedName || "Your contact";
-          runAutoLocationShare(s, coords, place, contacts, name);
-        } else {
-          setCurrentLocation("Location Permission Denied");
-          setNearbyLoading(false);
-        }
-      };
-      fetchRealtimeData();
+      fetchRealtimeData(() => active).catch(() => {});
       return () => { active = false; };
     }, [route.params])
   );
+
+  // Pull down to refresh the whole page (contacts, communities, location, nearby help, SMS quota)
+  const onRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await fetchRealtimeData(() => true, false);
+    } catch {}
+    setRefreshing(false);
+  };
 
   useEffect(() => () => { if (countdownTimer.current) clearInterval(countdownTimer.current); }, []);
 
@@ -249,8 +261,16 @@ const SafetyScreen = ({ navigation, route }: any) => {
   const RING_C = 2 * Math.PI * RING_R;
   const ringOffset = ringAnim.interpolate({ inputRange: [0, 1], outputRange: [0, RING_C] });
 
+  // Local security contact joins SOS only when "Automatically add to SOS" is on in Security Preferences
+  const localSecurity = settings.addLocalSecurityToSos && settings.localSecurityPhone
+    ? { name: settings.localSecurityName || "Local Security", phone: settings.localSecurityPhone }
+    : null;
+
   const recipientsForSos = () => buildRecipients(
-    emergencyContacts.map((c) => ({ name: c.name, phone: c.phone })),
+    [
+      ...emergencyContacts.map((c) => ({ name: c.name, phone: c.phone })),
+      ...(localSecurity ? [localSecurity] : []),
+    ],
     sosGroups,
   );
 
@@ -326,6 +346,7 @@ const SafetyScreen = ({ navigation, route }: any) => {
           sendPushAlert("emergency", `SOS alert from ${userName}`, message, phones, {
             kind: "sos", senderName: userName,
             recipientNames: recipients.map((r) => r.name),
+            ...(localSecurity ? { localSecurityPhone: normalizePhone(localSecurity.phone) } : {}),
             ...(groupNames.length ? { groupName: groupNames.join(", ") } : {}),
             ...(settings.locationSharing && currentCoords ? { lat: currentCoords.lat, lng: currentCoords.lng } : {}),
           })
@@ -363,7 +384,7 @@ const SafetyScreen = ({ navigation, route }: any) => {
 
   const onSosPress = () => {
     if (recipientsForSos().length === 0) {
-      Alert.alert("No Emergency Contacts", "Add at least one emergency contact (or a community set to receive SOS) before using SOS.", [
+      Alert.alert("No Emergency Contacts", "Add at least one emergency contact, a local security contact set to receive SOS, or a community set to receive SOS.", [
         { text: "Cancel", style: "cancel" },
         { text: "Add Contacts", onPress: () => navigation.navigate("ContactsScreen") },
       ]);
@@ -550,6 +571,13 @@ const SafetyScreen = ({ navigation, route }: any) => {
 
   const smsUsed = smsQuota.used > 0;
   const sosNames = recipientsForSos().map((r) => r.name.split(" ")[0]);
+  const AVATAR_COLORS = ["#3B82F6", "#8B5CF6", "#F59E0B", "#EC4899", "#14B8A6"];
+  const securityKey = localSecurity ? normalizePhone(localSecurity.phone) : "";
+  const sosRecipientsPreview = recipientsForSos().map((r) => ({
+    ...r,
+    isSecurity: !!securityKey && normalizePhone(r.phone) === securityKey,
+    short: r.name.split(" ")[0],
+  }));
 
   const QuickCard = ({ icon, iconBg, iconColor, title, subtitle, onPress, badge }: any) => (
     <TouchableOpacity activeOpacity={0.9} onPress={onPress}>
@@ -592,7 +620,11 @@ const SafetyScreen = ({ navigation, route }: any) => {
           </XStack>
         </YStack>
 
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 120 }}>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 120 }}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#00C48A" colors={["#00C48A"]} />}
+        >
           {/* 1. Security Preferences (white, like before) */}
           <QuickCard
             icon="settings" iconColor="#00C48A" iconBg={isDarkMode ? "rgba(0,196,138,0.2)" : "#C6E8D9"}
@@ -608,9 +640,9 @@ const SafetyScreen = ({ navigation, route }: any) => {
               { label: "Analytics", icon: "bar-chart-2", onPress: () => navigation.navigate("SafetyAnalyticsScreen") },
             ].map((a) => (
               <TouchableOpacity key={a.label} onPress={a.onPress} style={{ flex: 1 }} activeOpacity={0.8}>
-                <XStack paddingVertical={10} alignItems="center" justifyContent="center" borderRadius={24} borderWidth={1} borderColor={divider} backgroundColor={cardBg} gap={6}>
-                  <Feather name={a.icon as any} size={14} color="#00C48A" />
-                  <TText fontFamily="Chirp-Bold" fontSize={12} color={theme.textPrimary} numberOfLines={1}>{a.label}</TText>
+                <XStack paddingVertical={11} paddingHorizontal={6} alignItems="center" justifyContent="center" borderRadius={24} borderWidth={1} borderColor={divider} backgroundColor={cardBg} gap={6}>
+                  <Feather name={a.icon as any} size={15} color="#00C48A" />
+                  <TText fontFamily="Chirp-Bold" fontSize={13.5} color={theme.textPrimary} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} flexShrink={1}>{a.label}</TText>
                 </XStack>
               </TouchableOpacity>
             ))}
@@ -646,6 +678,48 @@ const SafetyScreen = ({ navigation, route }: any) => {
               </YStack>
             </XStack>
 
+            {/* Who gets the SOS — tiny avatars in the top-right corner of the circle area */}
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => navigation.navigate("SafetySettingsScreen")}
+              style={{ position: "absolute", top: 46, right: 12, zIndex: 2, alignItems: "flex-end" }}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+            >
+              {sosRecipientsPreview.length > 0 ? (
+                <>
+                  <XStack>
+                    {sosRecipientsPreview.slice(0, 3).map((r, i) => (
+                      <YStack
+                        key={r.phone}
+                        width={24} height={24} borderRadius={12}
+                        marginLeft={i === 0 ? 0 : -7}
+                        backgroundColor={r.isSecurity ? "#00C48A" : AVATAR_COLORS[i % AVATAR_COLORS.length]}
+                        borderWidth={1.5} borderColor={cardBg}
+                        justifyContent="center" alignItems="center"
+                      >
+                        {r.isSecurity
+                          ? <Feather name="shield" size={10} color="#FFF" />
+                          : <TText fontFamily="Chirp-Heavy" fontSize={10} color="#FFF">{r.name.charAt(0).toUpperCase()}</TText>}
+                      </YStack>
+                    ))}
+                    {sosRecipientsPreview.length > 3 && (
+                      <YStack width={24} height={24} borderRadius={12} marginLeft={-7} backgroundColor={isDarkMode ? "#2D3B34" : "#E2E8F0"} borderWidth={1.5} borderColor={cardBg} justifyContent="center" alignItems="center">
+                        <TText fontFamily="Chirp-Heavy" fontSize={9} color={theme.textPrimary}>+{sosRecipientsPreview.length - 3}</TText>
+                      </YStack>
+                    )}
+                  </XStack>
+                  <TText fontFamily="Chirp-Medium" fontSize={9} color={theme.textSecondary} marginTop={3} maxWidth={90} numberOfLines={1} textAlign="right">
+                    {sosRecipientsPreview.slice(0, 2).map((r) => r.short).join(", ")}{sosRecipientsPreview.length > 2 ? ` +${sosRecipientsPreview.length - 2}` : ""}
+                  </TText>
+                </>
+              ) : (
+                <XStack alignItems="center" gap={4} backgroundColor={isDarkMode ? "#1A221E" : "#F1F5F9"} paddingHorizontal={8} paddingVertical={4} borderRadius={10}>
+                  <Feather name="user-plus" size={10} color="#00C48A" />
+                  <TText fontFamily="Chirp-Bold" fontSize={9} color="#00C48A">Add contacts</TText>
+                </XStack>
+              )}
+            </TouchableOpacity>
+
             <YStack alignItems="center" justifyContent="center" height={124}>
               <View style={{ position: "absolute", width: 124, height: 124, borderRadius: 62, backgroundColor: isDarkMode ? "rgba(239,68,68,0.12)" : "#FEE2E2" }} />
               <View style={{ position: "absolute", width: 106, height: 106, borderRadius: 53, backgroundColor: isDarkMode ? "rgba(239,68,68,0.2)" : "#FECACA" }} />
@@ -656,6 +730,10 @@ const SafetyScreen = ({ navigation, route }: any) => {
                 </TouchableOpacity>
               </Animated.View>
             </YStack>
+
+            <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary} textAlign="center" marginTop={6}>
+              Tap to send emergency notification
+            </TText>
 
             {sosLiveOn && (
               <XStack marginTop={10} alignItems="center" justifyContent="space-between" backgroundColor={isDarkMode ? "#1A221E" : "#FFFFFF"} borderRadius={12} paddingVertical={8} paddingHorizontal={12} borderWidth={1} borderColor={isDarkMode ? "rgba(239,68,68,0.45)" : "#FECACA"}>

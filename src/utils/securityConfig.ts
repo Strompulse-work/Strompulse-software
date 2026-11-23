@@ -21,8 +21,10 @@ export interface SecuritySettings {
   fakeCallName: string;
   policeNumber: string;
   ambulanceNumber: string;
-  favoriteContactName: string;
-  favoriteContactPhone: string;
+  // Local security contact (estate security, vigilante, nearby guard...) — replaces the old "favorite contact"
+  localSecurityName: string;
+  localSecurityPhone: string;
+  addLocalSecurityToSos: boolean; // also alert the local security contact when SOS is sent
   autoShareFrequency: AutoShareFrequency;
   backgroundTrigger: boolean;
   autoAlertEnabled: boolean;
@@ -38,8 +40,9 @@ export const DEFAULT_SECURITY_SETTINGS: SecuritySettings = {
   fakeCallName: "Mum",
   policeNumber: DEFAULT_EMERGENCY_NUMBER,
   ambulanceNumber: DEFAULT_EMERGENCY_NUMBER,
-  favoriteContactName: "",
-  favoriteContactPhone: "",
+  localSecurityName: "",
+  localSecurityPhone: "",
+  addLocalSecurityToSos: false,
   autoShareFrequency: 0,
   backgroundTrigger: false,
   autoAlertEnabled: true,
@@ -60,6 +63,10 @@ export const loadSecuritySettings = async (): Promise<SecuritySettings> => {
       policeNumber: p.policeNumber || DEFAULT_EMERGENCY_NUMBER,
       ambulanceNumber: p.ambulanceNumber || DEFAULT_EMERGENCY_NUMBER,
       fakeCallName: p.fakeCallName || "Mum",
+      // migrate the old "favorite contact" into the local security contact
+      localSecurityName: p.localSecurityName ?? p.favoriteContactName ?? "",
+      localSecurityPhone: p.localSecurityPhone ?? p.favoriteContactPhone ?? "",
+      addLocalSecurityToSos: p.addLocalSecurityToSos ?? false,
       autoShareFrequency: ([0, 1, 2, 3].includes(p.autoShareFrequency) ? p.autoShareFrequency : 0) as AutoShareFrequency,
     };
   } catch {

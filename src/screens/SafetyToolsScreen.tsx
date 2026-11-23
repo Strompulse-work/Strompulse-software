@@ -72,15 +72,15 @@ const SafetyToolsScreen = ({ navigation }: any) => {
     Linking.openURL(`tel:${number}`).catch(() => Alert.alert("Error", "Unable to open the phone dialer."));
   };
 
-  const callFavorite = () => {
-    if (!settings.favoriteContactPhone) {
-      Alert.alert("No Favorite Contact", "Save a favorite contact in Security Preferences to call them in one tap.", [
+  const callLocalSecurity = () => {
+    if (!settings.localSecurityPhone) {
+      Alert.alert("No Local Security Contact", "Add your local security contact (estate security, vigilante, guard) in Security Preferences to call them in one tap.", [
         { text: "Cancel", style: "cancel" },
         { text: "Set Up", onPress: () => navigation.navigate("SafetySettingsScreen") },
       ]);
       return;
     }
-    handleCall(settings.favoriteContactPhone);
+    handleCall(settings.localSecurityPhone);
   };
 
   const toggleFlashlight = async () => {
@@ -164,6 +164,7 @@ const SafetyToolsScreen = ({ navigation }: any) => {
         { title: "In immediate danger, don't hesitate", desc: "If you feel unsafe right now, tap SOS immediately — you can always explain later.", icon: "zap", color: "#EF4444" },
         { title: "Fire emergency", desc: "Get yourself and others out first. Alert people nearby, then use SOS once you're safely away from the building.", icon: "alert-circle", color: "#F59E0B" },
         { title: "Travelling at night", desc: "Start Share My Journey before you set off so your contacts can follow your route in real time.", icon: "moon", color: "#F59E0B" },
+        { title: "Set a local security contact", desc: "Your estate security or vigilante is usually the fastest help nearby. Add them in Security Preferences and turn on \"Automatically add to SOS\".", icon: "shield", color: "#00C48A" },
         { title: "Keep contacts current", desc: "Review your Emergency Contacts and Communities every few months — numbers and relationships change.", icon: "users", color: "#3B82F6" },
         { title: "Know what's nearby", desc: "Check the closest hospitals, pharmacies and police stations on routes you travel often.", icon: "map", color: "#00C48A" },
       ],
@@ -316,13 +317,15 @@ const SafetyToolsScreen = ({ navigation }: any) => {
           <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textSecondary} letterSpacing={1.5} marginBottom={12} marginLeft={4}>EMERGENCY CALLS</TText>
           <YStack backgroundColor={cardBg} borderRadius={24} borderWidth={1} borderColor={divider} overflow="hidden" marginBottom={32}>
             <ToolRow
-              icon="star" iconColor="#00C48A"
-              title={settings.favoriteContactName ? `Call ${settings.favoriteContactName}` : "Call Favorite Contact"}
-              subtitle={settings.favoriteContactPhone || "Not set — tap to add in Security Preferences"}
-              onPress={callFavorite}
+              icon="shield" iconColor="#00C48A"
+              title={settings.localSecurityName ? `Call ${settings.localSecurityName}` : "Call Local Security"}
+              subtitle={settings.localSecurityPhone
+                ? `${settings.localSecurityPhone}${settings.addLocalSecurityToSos ? " · also alerted on SOS" : ""}`
+                : "Not set — tap to add in Security Preferences"}
+              onPress={callLocalSecurity}
               trailing={<CallBadge color="#00C48A" />}
             />
-            <ToolRow icon="shield" iconColor="#3B82F6" title="Call Police" subtitle={`Call ${settings.policeNumber}`} onPress={() => handleCall(settings.policeNumber)} trailing={<CallBadge color="#3B82F6" />} />
+            <ToolRow icon="phone-call" iconColor="#3B82F6" title="Call Police" subtitle={`Call ${settings.policeNumber}`} onPress={() => handleCall(settings.policeNumber)} trailing={<CallBadge color="#3B82F6" />} />
             <ToolRow isLast icon="plus-circle" iconColor="#EF4444" title="Call Ambulance" subtitle={`Call ${settings.ambulanceNumber}`} onPress={() => handleCall(settings.ambulanceNumber)} trailing={<CallBadge color="#EF4444" />} />
           </YStack>
 

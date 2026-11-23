@@ -31,8 +31,8 @@ const SafetySettingsScreen = ({ navigation }: any) => {
   const [fakeCallName, setFakeCallName] = useState("Mum");
   const [policeNumber, setPoliceNumber] = useState(DEFAULT_EMERGENCY_NUMBER);
   const [ambulanceNumber, setAmbulanceNumber] = useState(DEFAULT_EMERGENCY_NUMBER);
-  const [favName, setFavName] = useState("");
-  const [favPhone, setFavPhone] = useState("");
+  const [secName, setSecName] = useState("");
+  const [secPhone, setSecPhone] = useState("");
 
   useFocusEffect(
     useCallback(() => {
@@ -49,8 +49,8 @@ const SafetySettingsScreen = ({ navigation }: any) => {
         setFakeCallName(s.fakeCallName);
         setPoliceNumber(s.policeNumber);
         setAmbulanceNumber(s.ambulanceNumber);
-        setFavName(s.favoriteContactName);
-        setFavPhone(s.favoriteContactPhone);
+        setSecName(s.localSecurityName);
+        setSecPhone(s.localSecurityPhone);
 
         const saved = await AsyncStorage.getItem(CONTACTS_KEY);
         setEmergencyContacts(saved ? JSON.parse(saved).filter((c: any) => c.isEmergency) : []);
@@ -80,19 +80,33 @@ const SafetySettingsScreen = ({ navigation }: any) => {
     update({ [key]: trimmed } as any);
   };
 
-  const saveFavorite = () => {
-    const phone = favPhone.trim();
+  const saveLocalSecurity = () => {
+    const phone = secPhone.trim();
     if (phone && !isValidPhone(phone)) {
-      Alert.alert("Invalid number", "Please enter a valid phone number for your favorite contact.");
+      Alert.alert("Invalid number", "Please enter a valid phone number for your local security contact.");
       return;
     }
-    update({ favoriteContactName: favName.trim(), favoriteContactPhone: phone });
+    // Without a number there is nobody to add to SOS
+    update({ localSecurityName: secName.trim(), localSecurityPhone: phone, ...(phone ? {} : { addLocalSecurityToSos: false }) });
   };
 
-  const pickFavoriteFromContacts = (c: any) => {
-    setFavName(c.name);
-    setFavPhone(c.phone);
-    update({ favoriteContactName: c.name, favoriteContactPhone: c.phone });
+  const pickLocalSecurityFromContacts = (c: any) => {
+    setSecName(c.name);
+    setSecPhone(c.phone);
+    update({ localSecurityName: c.name, localSecurityPhone: c.phone });
+  };
+
+  const toggleLocalSecurityInSos = (v: boolean) => {
+    if (v && !secPhone.trim()) {
+      Alert.alert("Add a number first", "Enter your local security contact's phone number, then turn this on.");
+      return;
+    }
+    if (v && secPhone.trim() && !isValidPhone(secPhone.trim())) {
+      Alert.alert("Invalid number", "Please fix the local security contact's phone number first.");
+      return;
+    }
+    // Make sure the latest typed name/number are saved together with the toggle
+    update({ addLocalSecurityToSos: v, localSecurityName: secName.trim(), localSecurityPhone: secPhone.trim() });
   };
 
   const SectionLabel = ({ children }: any) => (
@@ -152,7 +166,7 @@ const SafetySettingsScreen = ({ navigation }: any) => {
                     <Feather name="users" size={16} color={theme.textPrimary} style={{ marginRight: 8 }} />
                     <TText fontFamily="Chirp-Heavy" fontSize={16} color={theme.textPrimary}>Emergency Contacts</TText>
                   </XStack>
-                  <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary}>{emergencyContacts.length} of 3 contacts will be alerted</TText>
+                  <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary}>{emergencyContacts.length} of 3 contacts will be alerted{settings.addLocalSecurityToSos && settings.localSecurityPhone ? " + local security" : ""}</TText>
                 </YStack>
                 <TText fontFamily="Chirp-Bold" fontSize={13} color="#00C48A">Manage</TText>
               </XStack>
@@ -215,28 +229,28 @@ const SafetySettingsScreen = ({ navigation }: any) => {
             </TouchableOpacity>
           </YStack>
 
-          {/* 4. FAVORITE CONTACT */}
-          <SectionLabel>FAVORITE CONTACT</SectionLabel>
+          {/* 4. LOCAL SECURITY CONTACT (replaces "favorite contact") */}
+          <SectionLabel>LOCAL SECURITY CONTACT</SectionLabel>
           <YStack backgroundColor={cardBg} borderRadius={24} borderWidth={1} borderColor={cardBorder} padding={20} marginBottom={32}>
             <TText fontFamily="Chirp-Medium" fontSize={13} color={theme.textSecondary} lineHeight={20} marginBottom={16}>
-              Call this person in one tap from Safety Tools.
+              Your estate security, vigilante, street guard or anyone close by who can respond fast. Call them in one tap from Safety Tools.
             </TText>
             <XStack backgroundColor={inputBg} borderRadius={16} paddingHorizontal={16} height={52} alignItems="center" borderWidth={1} borderColor={inputBorder} marginBottom={12}>
-              <Feather name="user" size={16} color={theme.textSecondary} style={{ marginRight: 10 }} />
-              <TextInput style={{ flex: 1, fontFamily: "Chirp-Medium", fontSize: 15, color: theme.textPrimary }} placeholder="Name" placeholderTextColor={theme.textSecondary} value={favName} onChangeText={setFavName} onBlur={saveFavorite} />
+              <Feather name="shield" size={16} color={theme.textSecondary} style={{ marginRight: 10 }} />
+              <TextInput style={{ flex: 1, fontFamily: "Chirp-Medium", fontSize: 15, color: theme.textPrimary }} placeholder="Name (e.g. Estate Security)" placeholderTextColor={theme.textSecondary} value={secName} onChangeText={setSecName} onBlur={saveLocalSecurity} />
             </XStack>
             <XStack backgroundColor={inputBg} borderRadius={16} paddingHorizontal={16} height={52} alignItems="center" borderWidth={1} borderColor={inputBorder}>
               <Feather name="phone" size={16} color={theme.textSecondary} style={{ marginRight: 10 }} />
-              <TextInput style={{ flex: 1, fontFamily: "Chirp-Medium", fontSize: 15, color: theme.textPrimary }} placeholder="Phone number" keyboardType="phone-pad" placeholderTextColor={theme.textSecondary} value={favPhone} onChangeText={setFavPhone} onBlur={saveFavorite} />
+              <TextInput style={{ flex: 1, fontFamily: "Chirp-Medium", fontSize: 15, color: theme.textPrimary }} placeholder="Phone number" keyboardType="phone-pad" placeholderTextColor={theme.textSecondary} value={secPhone} onChangeText={setSecPhone} onBlur={saveLocalSecurity} />
             </XStack>
             {emergencyContacts.length > 0 && (
               <YStack marginTop={16}>
-                <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textSecondary} marginBottom={8}>Or pick an emergency contact</TText>
+                <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textSecondary} marginBottom={8}>Or pick from your emergency contacts</TText>
                 <XStack flexWrap="wrap" gap={8}>
                   {emergencyContacts.map((c) => {
-                    const selected = favPhone === c.phone;
+                    const selected = secPhone === c.phone;
                     return (
-                      <TouchableOpacity key={c.id || c.phone} onPress={() => pickFavoriteFromContacts(c)}>
+                      <TouchableOpacity key={c.id || c.phone} onPress={() => pickLocalSecurityFromContacts(c)}>
                         <YStack paddingHorizontal={14} paddingVertical={8} borderRadius={16} borderWidth={1} borderColor={selected ? "#00C48A" : inputBorder} backgroundColor={selected ? "rgba(0,196,138,0.1)" : "transparent"}>
                           <TText fontFamily="Chirp-Bold" fontSize={12} color={selected ? "#00C48A" : theme.textSecondary}>{c.name.split(" ")[0]}</TText>
                         </YStack>
@@ -246,6 +260,22 @@ const SafetySettingsScreen = ({ navigation }: any) => {
                 </XStack>
               </YStack>
             )}
+
+            {/* Add to SOS */}
+            <XStack marginTop={18} paddingTop={16} borderTopWidth={1} borderTopColor={cardBorder} alignItems="center">
+              <YStack width={40} height={40} borderRadius={20} backgroundColor={isDarkMode ? "rgba(239,68,68,0.12)" : "#FEE2E2"} justifyContent="center" alignItems="center" marginRight={14}>
+                <Feather name="alert-triangle" size={17} color="#EF4444" />
+              </YStack>
+              <YStack flex={1} paddingRight={10}>
+                <TText fontFamily="Chirp-Bold" fontSize={14} color={theme.textPrimary} marginBottom={2}>Automatically add to SOS</TText>
+                <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary} lineHeight={17}>
+                  {settings.addLocalSecurityToSos && settings.localSecurityPhone
+                    ? `${settings.localSecurityName || "Your local security contact"} is alerted every time you send SOS.`
+                    : "Also alert your local security contact every time you send SOS."}
+                </TText>
+              </YStack>
+              <Switch trackColor={{ false: inputBorder, true: "#00C48A" }} thumbColor="#FFFFFF" onValueChange={toggleLocalSecurityInSos} value={!!settings.addLocalSecurityToSos} />
+            </XStack>
           </YStack>
 
           {/* 5. AUTOMATIC LOCATION SHARING */}

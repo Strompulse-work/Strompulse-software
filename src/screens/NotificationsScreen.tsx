@@ -8,7 +8,7 @@ import { useAllGridDevices, parseStromTimestamp } from "../hooks/useDeviceData";
 import { DEVICE_LOCATIONS } from "../constants/gridLocations";
 import { useFocusEffect } from "@react-navigation/native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { getMyIdentity, isAlertForMe } from "../utils/myIdentity";
+import { getMyIdentity, isAlertForMe, phoneKey } from "../utils/myIdentity";
 import { markNotificationsSeen, notifyNotificationsChanged, READ_KEY, DISMISSED_KEY } from "../utils/notificationCenter";
 
 
@@ -40,6 +40,23 @@ const extractCoords = (dbAlert: any, message: string) => {
   const match = message.match(/maps\.google\.com\/\?q=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
   if (match) return { lat: parseFloat(match[1]), lng: parseFloat(match[2]) };
   return null;
+};
+
+// Outage notifications are now built only from REAL outage times (history/<session>/last_seen,
+// written by the power-watcher). v1 contained guessed times copied from the restore time, so it is dropped.
+const OUTAGES_KEY = "strompulse_verified_outages_v2";
+const OLD_OUTAGES_KEY = "strompulse_verified_outages_v1";
+
+// When a power-ON session ended (= when the outage started). Never guessed.
+const sessionEndTime = (sessionKey: string, node: any): Date | null => {
+  if (!node || typeof node !== "object") return null;
+  const start = parseStromTimestamp(sessionKey);
+  let end: Date | null = null;
+  if (node.last_seen) end = parseStromTimestamp(node.last_seen);
+  else if (node.ended_at) end = parseStromTimestamp(node.ended_at);
+  else if (typeof node.durationSeconds === "number" && start) end = new Date(start.getTime() + node.durationSeconds * 1000);
+  if (!end || !start || end.getTime() <= start.getTime()) return null;
+  return end;
 };
 
 const stripLinks = (message: string) => message.replace(/\s*https?:\/\/\S+/g, "").trim();
@@ -94,6 +111,8 @@ const parseDbAlert = (dbAlert: any, isDarkMode: boolean) => {
     groupName: meta.groupName || null,
     recipientNames: Array.isArray(meta.recipientNames) ? meta.recipientNames : [],
     purpose: meta.purpose || null,
+    // Set when the sender added their local security contact to SOS
+    localSecurityPhone: meta.localSecurityPhone || null,
   };
 };
 
@@ -109,6 +128,7 @@ const NotificationsScreen = ({ navigation }: any) => {
   const [readIds, setReadIds] = useState<Set<string>>(new Set());
   const [isStorageLoaded, setIsStorageLoaded] = useState(false);
   const [missingPhone, setMissingPhone] = useState(false);
+  const [myPhoneKey, setMyPhoneKey] = useState<string>("");
 
   const { devices, loading: devicesLoading } = useAllGridDevices();
 
@@ -117,7 +137,7 @@ const NotificationsScreen = ({ navigation }: any) => {
 
   useEffect(() => {
     Promise.all([
-      AsyncStorage.getItem("strompulse_verified_outages_v1"),
+      AsyncStorage.getItem(OUTAGES_KEY),
       AsyncStorage.getItem("strompulse_dismissed_alerts"),
       AsyncStorage.getItem("strompulse_read_alerts"),
     ]).then(([outageData, dismissedData, readData]) => {
@@ -126,6 +146,7 @@ const NotificationsScreen = ({ navigation }: any) => {
       if (readData) setReadIds(new Set(JSON.parse(readData)));
       setIsStorageLoaded(true);
     });
+    AsyncStorage.removeItem(OLD_OUTAGES_KEY).catch(() => {});
   }, []);
 
   useFocusEffect(
@@ -139,6 +160,7 @@ const NotificationsScreen = ({ navigation }: any) => {
         const me = await getMyIdentity();
         if (!isMounted) return;
         setMissingPhone(!!me.userId && !me.phoneKey);
+        setMyPhoneKey(me.phoneKey || "");
 
         // Subscribe FIRST so no time-sensitive SOS insert is missed while the initial fetch runs
         alertSubscription = supabase
@@ -181,31 +203,29 @@ const NotificationsScreen = ({ navigation }: any) => {
 
       devices.forEach((device) => {
         if (device.history) {
-          const rawKeys = Object.keys(device.history).sort();
-          for (let i = 0; i < rawKeys.length - 1; i++) {
-            const sessionStart = rawKeys[i];
-            const node = device.history[sessionStart];
-            let outageTime: Date | null = null;
-            if (node?.last_seen) outageTime = parseStromTimestamp(node.last_seen);
-            else if (node?.timestamp) outageTime = parseStromTimestamp(node.timestamp);
-            else if (typeof node?.durationSeconds === "number") {
-              const start = parseStromTimestamp(sessionStart);
-              if (start) outageTime = new Date(start.getTime() + node.durationSeconds * 1000);
+          // Every session that has a real end time = one outage, at that exact time
+          Object.keys(device.history).forEach((sessionStart) => {
+            const outageTime = sessionEndTime(sessionStart, device.history[sessionStart]);
+            if (!outageTime) return;
+            const outageId = `outage-hist-${device.id}-${sessionStart}`;
+            const existing = stored.find((e) => e.id === outageId);
+            if (!existing) {
+              stored.push({ id: outageId, deviceId: device.id, type: "outage", rawDate: outageTime.toISOString() });
+              hasChanges = true;
+            } else if (existing.rawDate !== outageTime.toISOString()) {
+              existing.rawDate = outageTime.toISOString();
+              hasChanges = true;
             }
-            if (outageTime) {
-              const outageId = `outage-hist-${device.id}-${sessionStart}`;
-              if (!stored.some((e) => e.id === outageId)) {
-                stored.push({ id: outageId, deviceId: device.id, type: "outage", rawDate: outageTime.toISOString() });
-                hasChanges = true;
-              }
-            }
-          }
+          });
         }
         if (!device.isOnline && device.connectionState === "offline") {
+          // Outage happening right now: it started at the device's last heartbeat
           const lastSeen = parseStromTimestamp(device.updated_at) || new Date();
           const liveId = `outage-live-${device.id}-${device.updated_at}`;
-          if (!stored.some((e) => e.id === liveId)) {
-            stored.push({ id: liveId, deviceId: device.id, type: "outage", rawDate: new Date(lastSeen.getTime() + 60000).toISOString() });
+          // Skip if the watcher already recorded this same outage in history
+          const alreadyRecorded = stored.some((e) => e.deviceId === device.id && e.id.startsWith("outage-hist-") && Math.abs(new Date(e.rawDate).getTime() - lastSeen.getTime()) < 2 * 60 * 1000);
+          if (!alreadyRecorded && !stored.some((e) => e.id === liveId)) {
+            stored.push({ id: liveId, deviceId: device.id, type: "outage", rawDate: lastSeen.toISOString() });
             hasChanges = true;
           }
         }
@@ -214,14 +234,17 @@ const NotificationsScreen = ({ navigation }: any) => {
       const validStored = stored.filter((item) => {
         if (item.id.startsWith("outage-live-")) {
           const liveDev = devices.find((d) => d.id === item.deviceId);
+          // Power is back (the history entry now carries the real time), or the watcher already recorded it
           if (liveDev && liveDev.isOnline) { hasChanges = true; return false; }
+          const dup = stored.some((e) => e.deviceId === item.deviceId && e.id.startsWith("outage-hist-") && Math.abs(new Date(e.rawDate).getTime() - new Date(item.rawDate).getTime()) < 2 * 60 * 1000);
+          if (dup) { hasChanges = true; return false; }
         }
         return true;
       });
 
       if (hasChanges) {
         const sorted = validStored.sort((a, b) => new Date(b.rawDate).getTime() - new Date(a.rawDate).getTime()).slice(0, 100);
-        AsyncStorage.setItem("strompulse_verified_outages_v1", JSON.stringify(sorted));
+        AsyncStorage.setItem(OUTAGES_KEY, JSON.stringify(sorted));
         return sorted;
       }
       return prev;
@@ -256,7 +279,7 @@ const NotificationsScreen = ({ navigation }: any) => {
         id: outage.id, deviceId: outage.deviceId, areaName: meta.name,
         type: "outage", category: "electricity",
         title: `Power outage • ${meta.name}`,
-        body: `Sensors confirmed a power cut. IBEDC notified.`,
+        body: `Power went off in ${meta.name} at ${outageDate.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}. Sensors confirmed the cut.`,
         time: getRelativeTime(outageDate), dateGroup: getDateGroup(outageDate),
         isUnread: now - outageDate.getTime() < 15 * 60 * 1000,
         userColor: "#EF4444", userBg: isDarkMode ? "rgba(239,68,68,0.15)" : "#FEE2E2", icon: "zap-off", rawDate: outageDate,
@@ -352,6 +375,17 @@ const NotificationsScreen = ({ navigation }: any) => {
       purpose: item.purpose,
     });
   };
+
+  // True when I received this SOS as the sender's local security contact
+  const isLocalSecurityForItem = (item: any) =>
+    !!myPhoneKey && !!item.localSecurityPhone && phoneKey(item.localSecurityPhone) === myPhoneKey;
+
+  const LocalSecurityTag = ({ item }: any) => isLocalSecurityForItem(item) ? (
+    <XStack alignSelf="flex-start" alignItems="center" gap={5} marginTop={6} backgroundColor={isDarkMode ? "rgba(0,196,138,0.12)" : "#ECFDF5"} paddingHorizontal={8} paddingVertical={4} borderRadius={8}>
+      <Feather name="shield" size={10} color="#00C48A" />
+      <TText fontSize={10} fontFamily="Chirp-Bold" color="#00C48A">You're {item.senderName.split(" ")[0]}'s local security contact</TText>
+    </XStack>
+  ) : null;
 
   const sharedWithText = (item: any) => {
     const n = item.recipientNames?.length || 0;
@@ -458,6 +492,7 @@ const NotificationsScreen = ({ navigation }: any) => {
                       <TText fontSize={11} fontFamily="Chirp-Medium" color={theme.textSecondary}>{sharedWithText(activeSosAlert)}</TText>
                     </XStack>
                   )}
+                  <LocalSecurityTag item={activeSosAlert} />
                   <TouchableOpacity onPress={() => openTracking(activeSosAlert, "sos")} style={{ marginTop: 12 }}>
                     <XStack backgroundColor="#EF4444" borderRadius={14} paddingVertical={12} justifyContent="center" alignItems="center" gap={8}>
                       <Feather name="map-pin" size={15} color="#FFFFFF" />
@@ -568,6 +603,7 @@ const NotificationsScreen = ({ navigation }: any) => {
                       <TText fontSize={13} fontFamily="Chirp-Regular" color={theme.textSecondary} lineHeight={20} paddingRight={4}>{item.body}</TText>
 
                       {!!sharedWithText(item) && <TText fontSize={11} fontFamily="Chirp-Medium" color={theme.textSecondary} marginTop={4}>{sharedWithText(item)}</TText>}
+                      {item.type === "sos" && <LocalSecurityTag item={item} />}
                       {item.type === "journey" && <ActionPill label="Follow the Journey" icon="navigation" color="#00C48A" solid onPress={() => openTracking(item, "journey")} />}
                       {item.type === "delay" && <ActionPill label="View Location" icon="clock" color="#F59E0B" solid onPress={() => openTracking(item, "journey")} />}
                       {item.type === "journey_end" && <ActionPill label="View Journey" icon="flag" color="#00C48A" onPress={() => openTracking(item, "journey")} />}

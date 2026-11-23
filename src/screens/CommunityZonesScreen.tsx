@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { StatusBar, TouchableOpacity, SafeAreaView, Platform, ActivityIndicator, ScrollView } from "react-native";
+import { StatusBar, TouchableOpacity, SafeAreaView, Platform, ActivityIndicator, ScrollView, Alert, Linking } from "react-native";
 import { XStack, YStack, Text as TText } from "tamagui";
 import { Feather } from "@expo/vector-icons";
 import { useTheme } from "../theme/ThemeContext";
@@ -15,6 +15,8 @@ import {
 } from "../components/UptimeAnalytics";
 
 const CHECKING_COLOR = "#F59E0B";
+const STROMPULSE_WHATSAPP = "2348136334468";
+const STROMPULSE_EMAIL = "strompulse.de@gmail.com";
 
 const formatFriendlyRestorationTime = (date: Date): string => {
   const now = new Date();
@@ -68,6 +70,22 @@ const CommunityZonesScreen = ({ route, navigation }: any) => {
       await push(ref(firebaseDb, `AccuracyVotes/${areaId}`), { area_id: areaId, area_name: displayTitle, vote, user_id: userId, created_at: Date.now() });
       await update(ref(firebaseDb, `AccuracyVotes_Summary/${areaId}`), { area_name: displayTitle, [`${vote}Count`]: increment(1) });
     } catch (e) {}
+  };
+
+  // "Register my community/estate" — same WhatsApp / Email idea as RequestDeviceScreen
+  const registrationMessage = () =>
+    `Hello Strompulse,\n\nI want my community/estate registered on StromPulse.\n\nCommunity/Estate name: \nAddress: \nNearest StromPulse zone: ${displayTitle}\nContact person & phone: \n\nThank you.`;
+
+  const registerViaWhatsApp = () => {
+    const text = encodeURIComponent(registrationMessage());
+    Linking.openURL(`whatsapp://send?phone=${STROMPULSE_WHATSAPP}&text=${text}`)
+      .catch(() => Linking.openURL(`https://wa.me/${STROMPULSE_WHATSAPP}?text=${text}`))
+      .catch(() => Alert.alert("WhatsApp not found", "Please install WhatsApp or contact us by email."));
+  };
+
+  const registerViaEmail = () => {
+    Linking.openURL(`mailto:${STROMPULSE_EMAIL}?subject=${encodeURIComponent("Community/Estate Registration Request")}&body=${encodeURIComponent(registrationMessage())}`)
+      .catch(() => Alert.alert("Email app not found", `Could not open your email app. You can write to us at ${STROMPULSE_EMAIL}.`));
   };
 
   if (loading && !liveDevice) {
@@ -241,6 +259,36 @@ const CommunityZonesScreen = ({ route, navigation }: any) => {
           ) : (
             <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary} textAlign="center" paddingVertical={24}>Not enough history yet to predict next week.</TText>
           )}
+        </YStack>
+
+        {/* Register your community / estate */}
+        <TText fontSize={11} fontFamily="Chirp-Bold" color={theme.textSecondary} letterSpacing={1.5} marginTop={8} marginBottom={12} marginLeft={4}>REGISTER YOUR COMMUNITY</TText>
+        <YStack backgroundColor={cardBg} borderRadius={24} padding={20} borderWidth={1.5} borderColor="#00C48A" marginBottom={8}>
+          <XStack alignItems="center" gap={12} marginBottom={12}>
+            <YStack width={40} height={40} borderRadius={20} backgroundColor={isDarkMode ? "rgba(0,196,138,0.12)" : "#ECFDF5"} justifyContent="center" alignItems="center">
+              <Feather name="home" size={18} color="#00C48A" />
+            </YStack>
+            <YStack flex={1}>
+              <TText fontFamily="Chirp-Heavy" fontSize={15} color={theme.textPrimary}>Want your community or estate registered?</TText>
+            </YStack>
+          </XStack>
+          <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary} lineHeight={18} marginBottom={16}>
+            Get a dedicated StromPulse zone for your estate, street or community so everyone there sees accurate, live power status. Contact us and we'll guide you through it.
+          </TText>
+          <XStack gap={10}>
+            <TouchableOpacity style={{ flex: 1 }} activeOpacity={0.85} onPress={registerViaWhatsApp}>
+              <XStack backgroundColor="#25D366" borderRadius={14} paddingVertical={12} justifyContent="center" alignItems="center" gap={8}>
+                <Feather name="message-circle" size={14} color="#FFF" />
+                <TText fontFamily="Chirp-Bold" fontSize={13} color="#FFF">WhatsApp</TText>
+              </XStack>
+            </TouchableOpacity>
+            <TouchableOpacity style={{ flex: 1 }} activeOpacity={0.85} onPress={registerViaEmail}>
+              <XStack backgroundColor="#00C48A" borderRadius={14} paddingVertical={12} justifyContent="center" alignItems="center" gap={8}>
+                <Feather name="mail" size={14} color="#FFF" />
+                <TText fontFamily="Chirp-Bold" fontSize={13} color="#FFF">Email</TText>
+              </XStack>
+            </TouchableOpacity>
+          </XStack>
         </YStack>
       </ScrollView>
     </YStack>

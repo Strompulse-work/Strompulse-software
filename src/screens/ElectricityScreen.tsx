@@ -21,6 +21,8 @@ import NetInfo from "@react-native-community/netinfo";
 const { height, width } = Dimensions.get("window");
 // Map height chosen so the whole Home tab (city, tabs, home address, map, hardware card) fits on one screen
 const HOME_MAP_HEIGHT = Math.max(230, Math.min(480, height - 535));
+// On short screens the search-result card covers the whole map and uses a tighter layout
+const COMPACT_RESULT_CARD = HOME_MAP_HEIGHT < 380;
 const MAX_TRUSTED_GAP_MS = 4 * 60 * 60 * 1000;
 const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -642,8 +644,9 @@ const ElectricityScreen = ({ navigation }: any) => {
     setSelectedAreaId(areaId);
     const chosen = { ...item, lat, lng };
     setSelectedSearchItem(chosen);
-    // Zoom is locked for users, so focus the result at a fixed street-level view; clearing the search returns to the city view
-    if (lat && lng) setMapRegion({ latitude: lat, longitude: lng, latitudeDelta: 0.03, longitudeDelta: 0.03 });
+    // Privacy: never zoom to the searched place. The map stays on the city view and a large
+    // status card covers it, so device locations and coverage circles are never revealed.
+    resetCityRegion();
     setRecentMapSearch(chosen);
     AsyncStorage.setItem("strompulse_recent_map_search", JSON.stringify(chosen));
   };
@@ -685,9 +688,13 @@ const ElectricityScreen = ({ navigation }: any) => {
   }
 
   const selectedAreaData = selectedAreaId ? gridItems.find((i) => i.id === selectedAreaId) : null;
+  // While a search result is shown, the card covers the map and coverage/markers are hidden
+  const searchCardVisible = !!selectedSearchItem && !!selectedAreaData;
   const showSearchDropdown = isMapSearchFocused && !selectedSearchItem && (mapSearchQuery.length > 0 || !!recentMapSearch);
 
   const statusColor = (item: any) => item?.isChecking ? "#F59E0B" : item?.outOfCoverage ? theme.textSecondary : item?.isPartial ? "#F59E0B" : item?.isOnline ? "#00C48A" : "#EF4444";
+  // Home address border follows the home's live status: green = power on, red = outage, amber = checking/partial
+  const homeBorderColor = defaultLocStatus ? statusColor(defaultLocStatus) : "#00C48A";
 
   return (
     <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : "#F8FAFC"}>
@@ -781,7 +788,7 @@ const ElectricityScreen = ({ navigation }: any) => {
                 </TouchableOpacity>
               ) : (
                 <TouchableOpacity onPress={() => { setHomeModalTab("analytics"); setIsLocModalVisible(true); }}>
-                  <XStack backgroundColor={cardBg} borderRadius={20} paddingHorizontal={16} paddingVertical={14} alignItems="center" justifyContent="space-between" borderWidth={1.5} borderColor="#00C48A">
+                  <XStack backgroundColor={cardBg} borderRadius={20} paddingHorizontal={16} paddingVertical={14} alignItems="center" justifyContent="space-between" borderWidth={1.5} borderColor={homeBorderColor}>
                     <XStack alignItems="center" gap={12} flex={1}>
                       {defaultLocStatus?.isChecking ? <ActivityIndicator size="small" color="#F59E0B" /> : <Feather name={defaultLocStatus?.isOnline ? "zap" : "zap-off"} size={16} color={statusColor(defaultLocStatus)} />}
                       <YStack flex={1} paddingRight={12}>
@@ -799,13 +806,13 @@ const ElectricityScreen = ({ navigation }: any) => {
 
               <YStack height={HOME_MAP_HEIGHT} borderRadius={24} overflow="hidden" borderWidth={1} borderColor={divider} marginTop={12}>
                 <CustomMapView
-                  showCoverage={true}
+                  showCoverage={!searchCardVisible}
                   region={mapRegion}
                   minZoomLevel={10}
                   zoomEnabled={false}
                   scrollEnabled={true}
                   mapBoundaries={CITY_DATA[selectedCity]}
-                  markers={cityGridItems.map((item) => ({ id: item.id, title: item.name, connectionState: item.connectionState, latitude: item.lat, longitude: item.lng }))}
+                  markers={searchCardVisible ? [] : cityGridItems.map((item) => ({ id: item.id, title: item.name, connectionState: item.connectionState, latitude: item.lat, longitude: item.lng }))}
                   onMarkerPress={(id: string) => {
                     const tapped = gridItems.find((i) => i.id === id);
                     if (tapped) navigation.navigate("CommunityZonesScreen", { areaId: tapped.id, areaName: tapped.name, isOnline: tapped.isOnline, uptime: tapped.uptime });
@@ -882,24 +889,60 @@ const ElectricityScreen = ({ navigation }: any) => {
                   </YStack>
                 )}
 
-                {selectedSearchItem && selectedAreaData && (
-                  <YStack position="absolute" bottom={16} left={16} right={16} zIndex={100} backgroundColor={cardBg} borderRadius={20} padding={16} borderWidth={1} borderColor="#00C48A">
-                    <XStack alignItems="center">
-                      <YStack width={36} height={36} borderRadius={18} backgroundColor={`${statusColor(selectedAreaData)}22`} justifyContent="center" alignItems="center" marginRight={12}>
-                        <Feather name={selectedAreaData.isOnline ? "zap" : "zap-off"} size={16} color={statusColor(selectedAreaData)} />
-                      </YStack>
-                      <YStack flex={1} paddingRight={8}>
-                        <TText fontFamily="Chirp-Heavy" fontSize={14} color={theme.textPrimary} numberOfLines={1}>{selectedSearchItem.displayTitle}</TText>
-                        <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary} numberOfLines={1}>{selectedAreaData.finalStatusText} · nearest: {selectedAreaData.name}</TText>
-                      </YStack>
-                      <TouchableOpacity onPress={() => navigation.navigate("CommunityZonesScreen", { areaId: selectedAreaData.id, areaName: selectedAreaData.name, isOnline: selectedAreaData.isOnline, uptime: selectedAreaData.uptime })}>
-                        <YStack width={32} height={32} borderRadius={16} backgroundColor="#00C48A" justifyContent="center" alignItems="center">
-                          <Feather name="arrow-right" size={14} color="#FFF" />
+                {searchCardVisible && selectedAreaData && selectedSearchItem && (() => {
+                  const c = statusColor(selectedAreaData);
+                  const isOut = !selectedAreaData.isOnline && !selectedAreaData.isChecking;
+                  return (
+                    <YStack position="absolute" top={COMPACT_RESULT_CARD ? 12 : 80} left={12} right={12} bottom={12} zIndex={300} backgroundColor={cardBg} borderRadius={22} borderWidth={1.5} borderColor={c} overflow="hidden">
+                      {/* soft tint so the card reads as a status panel */}
+                      <YStack position="absolute" top={0} left={0} right={0} bottom={0} backgroundColor={`${c}0F`} />
+                      <TouchableOpacity onPress={clearMapSearch} style={{ position: "absolute", top: 12, right: 12, zIndex: 2 }} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                        <YStack width={30} height={30} borderRadius={15} backgroundColor={isDarkMode ? "#1A221E" : "#F1F5F9"} justifyContent="center" alignItems="center">
+                          <Feather name="x" size={15} color={theme.textSecondary} />
                         </YStack>
                       </TouchableOpacity>
-                    </XStack>
-                  </YStack>
-                )}
+
+                      <YStack flex={1} justifyContent="center" alignItems="center" paddingHorizontal={20} paddingVertical={16}>
+                        <YStack width={COMPACT_RESULT_CARD ? 46 : 68} height={COMPACT_RESULT_CARD ? 46 : 68} borderRadius={COMPACT_RESULT_CARD ? 23 : 34} backgroundColor={`${c}22`} justifyContent="center" alignItems="center" marginBottom={COMPACT_RESULT_CARD ? 8 : 12}>
+                          {selectedAreaData.isChecking
+                            ? <ActivityIndicator size="small" color={c} />
+                            : <Feather name={selectedAreaData.isOnline ? "zap" : "zap-off"} size={COMPACT_RESULT_CARD ? 20 : 30} color={c} />}
+                        </YStack>
+                        <TText fontFamily="Chirp-Heavy" fontSize={COMPACT_RESULT_CARD ? 18 : 22} color={c} textAlign="center" marginBottom={4}>
+                          {selectedAreaData.isChecking ? "Checking power..." : selectedAreaData.isOnline ? "Power is available" : "Power is out"}
+                        </TText>
+                        <TText fontFamily="Chirp-Heavy" fontSize={14} color={theme.textPrimary} textAlign="center" numberOfLines={2}>{selectedSearchItem.displayTitle}</TText>
+                        <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary} textAlign="center" marginTop={2} numberOfLines={1}>
+                          {selectedAreaData.finalStatusText} · {selectedAreaData.name} area
+                        </TText>
+                        {!COMPACT_RESULT_CARD && typeof selectedAreaData.uptime === "number" && (
+                          <XStack marginTop={10} backgroundColor={isDarkMode ? "#1A221E" : "#FFFFFF"} borderRadius={12} paddingHorizontal={12} paddingVertical={6} borderWidth={1} borderColor={divider} alignItems="center" gap={6}>
+                            <Feather name="activity" size={12} color="#00C48A" />
+                            <TText fontFamily="Chirp-Bold" fontSize={12} color={theme.textPrimary}>{Math.round(selectedAreaData.uptime)}% uptime</TText>
+                          </XStack>
+                        )}
+                        {isOut && !COMPACT_RESULT_CARD && (
+                          <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary} textAlign="center" marginTop={8}>We'll keep tracking it — check back or open the area for its history.</TText>
+                        )}
+
+                        <XStack marginTop={COMPACT_RESULT_CARD ? 10 : 14} gap={10} alignSelf="stretch">
+                          <TouchableOpacity style={{ flex: 1 }} onPress={clearMapSearch}>
+                            <XStack borderRadius={14} paddingVertical={11} justifyContent="center" alignItems="center" borderWidth={1} borderColor={divider} backgroundColor={isDarkMode ? "#1A221E" : "#FFFFFF"} gap={6}>
+                              <Feather name="search" size={13} color={theme.textPrimary} />
+                              <TText fontFamily="Chirp-Bold" fontSize={12} color={theme.textPrimary}>New search</TText>
+                            </XStack>
+                          </TouchableOpacity>
+                          <TouchableOpacity style={{ flex: 1 }} onPress={() => navigation.navigate("CommunityZonesScreen", { areaId: selectedAreaData.id, areaName: selectedAreaData.name, isOnline: selectedAreaData.isOnline, uptime: selectedAreaData.uptime })}>
+                            <XStack borderRadius={14} paddingVertical={11} justifyContent="center" alignItems="center" backgroundColor="#00C48A" gap={6}>
+                              <Feather name="bar-chart-2" size={13} color="#FFF" />
+                              <TText fontFamily="Chirp-Bold" fontSize={12} color="#FFF">View analytics</TText>
+                            </XStack>
+                          </TouchableOpacity>
+                        </XStack>
+                      </YStack>
+                    </YStack>
+                  );
+                })()}
               </YStack>
 
               {/* Get your hardware — below the map */}
@@ -1009,7 +1052,7 @@ const ElectricityScreen = ({ navigation }: any) => {
 
             {homeModalTab === "analytics" && defaultLocation ? (
               <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-                <XStack backgroundColor={cardBg} borderRadius={20} padding={16} alignItems="center" borderWidth={1} borderColor="#00C48A" marginBottom={16}>
+                <XStack backgroundColor={cardBg} borderRadius={20} padding={16} alignItems="center" borderWidth={1} borderColor={homeBorderColor} marginBottom={16}>
                   <YStack width={40} height={40} borderRadius={20} backgroundColor={`${statusColor(defaultLocStatus)}22`} justifyContent="center" alignItems="center" marginRight={12}>
                     <Feather name="home" size={18} color={statusColor(defaultLocStatus)} />
                   </YStack>
