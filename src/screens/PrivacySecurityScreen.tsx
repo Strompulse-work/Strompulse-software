@@ -83,7 +83,7 @@ const PrivacySecurityScreen = ({ navigation }: any) => {
   };
 
   const ToggleRow = ({ icon, title, desc, value, onValueChange, isDanger = false }: any) => (
-    <View style={[styles.row, { borderBottomColor: isDarkMode ? "#1F2E27" : "#F1F5F9" }]}>
+    <View style={[styles.row, { borderBottomColor: isDarkMode ? "#1F2E27" : theme.soft }]}>
       <View style={{ flexDirection: "row", alignItems: "center", flex: 1, paddingRight: 16 }}>
         <MaterialCommunityIcons name={icon} size={22} color={isDanger ? "#EF4444" : theme.textPrimary} style={{ marginRight: 16 }} />
         <View style={{ flex: 1 }}>
@@ -94,14 +94,14 @@ const PrivacySecurityScreen = ({ navigation }: any) => {
       <Switch 
         value={value} 
         onValueChange={onValueChange} 
-        trackColor={{ false: isDarkMode ? "#2D3B34" : "#E2E8F0", true: isDanger ? "#EF4444" : "#00C48A" }}
+        trackColor={{ false: isDarkMode ? "#2D3B34" : theme.divider, true: isDanger ? "#EF4444" : "#00C48A" }}
         thumbColor="#FFFFFF"
       />
     </View>
   );
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: isDarkMode ? "#0B0F0D" : "#F4F6F8" }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: isDarkMode ? "#0B0F0D" : theme.pageBg }}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.goBack()}>
           <MaterialCommunityIcons name="arrow-left" size={24} color={theme.textPrimary} />
@@ -113,7 +113,7 @@ const PrivacySecurityScreen = ({ navigation }: any) => {
       <ScrollView contentContainerStyle={{ padding: 24 }}>
         
         <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>APP SECURITY</Text>
-        <View style={[styles.card, { backgroundColor: isDarkMode ? "#121A16" : "#FFFFFF", borderColor: isDarkMode ? "#2D3B34" : "#F1F5F9" }]}>
+        <View style={[styles.card, { backgroundColor: isDarkMode ? "#121A16" : "#FFFFFF", borderColor: isDarkMode ? "#2D3B34" : theme.soft }]}>
           <ToggleRow 
             icon="fingerprint" 
             title="App Lock" 
@@ -124,7 +124,7 @@ const PrivacySecurityScreen = ({ navigation }: any) => {
         </View>
 
         <Text style={[styles.sectionTitle, { color: theme.textSecondary, marginTop: 12 }]}>EMERGENCY TRIGGERS (SYNCED)</Text>
-        <View style={[styles.card, { backgroundColor: isDarkMode ? "#121A16" : "#FFFFFF", borderColor: isDarkMode ? "#2D3B34" : "#F1F5F9", marginBottom: 0 }]}>
+        <View style={[styles.card, { backgroundColor: isDarkMode ? "#121A16" : "#FFFFFF", borderColor: isDarkMode ? "#2D3B34" : theme.soft, marginBottom: 0 }]}>
           <ToggleRow 
             icon="map-marker-outline" 
             title="Location Sharing" 

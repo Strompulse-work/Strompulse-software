@@ -38,7 +38,7 @@ const formatFriendlyRestorationTime = (date: Date): string => {
 const CommunityZonesScreen = ({ route, navigation }: any) => {
   const { theme, isDarkMode } = useTheme();
   const cardBg = isDarkMode ? "#121A16" : "#FFFFFF";
-  const divider = isDarkMode ? "#2D3B34" : "#F1F5F9";
+  const divider = isDarkMode ? "#2D3B34" : theme.soft;
 
   const [userVote, setUserVote] = useState<string | null>(null);
   const [range, setRange] = useState<Range>("Today");
@@ -90,7 +90,7 @@ const CommunityZonesScreen = ({ route, navigation }: any) => {
 
   if (loading && !liveDevice) {
     return (
-      <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : "#F8FAFC"} justifyContent="center" alignItems="center">
+      <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg} justifyContent="center" alignItems="center">
         <ActivityIndicator size="large" color="#00C48A" />
       </YStack>
     );
@@ -129,12 +129,12 @@ const CommunityZonesScreen = ({ route, navigation }: any) => {
   );
 
   return (
-    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : "#F8FAFC"}>
-      <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} backgroundColor={isDarkMode ? "#0B0F0D" : "#F8FAFC"} />
+    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg}>
+      <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg} />
 
       <SafeAreaView style={{ zIndex: 10 }}>
         <XStack alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={16}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: isDarkMode ? "#1A221E" : "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: isDarkMode ? "#2D3B34" : "#E2E8F0" }}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: isDarkMode ? "#1A221E" : "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: isDarkMode ? "#2D3B34" : theme.divider }}>
             <Feather name="chevron-left" size={20} color={theme.textPrimary} />
           </TouchableOpacity>
           <YStack marginLeft={16} flex={1}>

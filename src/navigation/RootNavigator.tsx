@@ -45,6 +45,11 @@ import SafetyTipsScreen from "../screens/SafetyTipsScreen";
 import CommunitiesScreen from "../screens/CommunitiesScreen";
 import SafetyAnalyticsScreen from "../screens/SafetyAnalyticsScreen";
 
+// --- CHAT ---
+import ChatListScreen from "../screens/ChatListScreen";
+import ChatScreen from "../screens/ChatScreen";
+import NewChatScreen from "../screens/NewChatScreen";
+
 // --- NEW PROFILE SUB-SCREENS ---
 import MyActivityScreen from "../screens/MyActivityScreen";
 import MySubscriptionsScreen from "../screens/MySubscriptionsScreen";
@@ -123,7 +128,7 @@ const TabIcon = ({
 const handledPushIds = new Set<string>();
 
 const MainTabs = () => {
-  const { isDarkMode } = useTheme();
+  const { isDarkMode, theme } = useTheme();
   const { devices } = useAllGridDevices();
   const navigation = useNavigation<any>();
 
@@ -167,10 +172,20 @@ const MainTabs = () => {
 
     const openFromPush = (data: any) => {
       if (!data) return;
-      const id = data.alertId || `${data.type}-${data.createdAt}`;
+      const id = data.alertId || data.messageId || `${data.type}-${data.createdAt}`;
       if (handledPushIds.has(id)) return;
       handledPushIds.add(id);
       const type = String(data.type || "");
+      // Chat message → open that conversation
+      if (type === "chat" && data.conversationId) {
+        navigation.navigate("ChatScreen", { conversationId: data.conversationId });
+        return;
+      }
+      // "Taiwo added you to Family" → open Communities
+      if (type.startsWith("community") || data.kind === "community_added") {
+        navigation.navigate("CommunitiesScreen");
+        return;
+      }
       const mode =
         type === "emergency" ? (data.kind === "delay" ? "journey" : "sos")
         : type.startsWith("journey") ? "journey"
@@ -213,7 +228,7 @@ const MainTabs = () => {
           borderRadius: 36,
           height: 72, 
           borderWidth: 1,
-          borderColor: isDarkMode ? "#2D3B34" : "#F1F5F9",
+          borderColor: isDarkMode ? "#2D3B34" : theme.soft,
           elevation: 15,
           shadowColor: "#000",
           shadowOffset: { width: 0, height: 12 },
@@ -294,6 +309,9 @@ const RootNavigator = ({ isSignedIn }: { isSignedIn: boolean }) => {
       <Stack.Screen name="SafetyTipsScreen" component={SafetyTipsScreen} />
       <Stack.Screen name="CommunitiesScreen" component={CommunitiesScreen} />
       <Stack.Screen name="SafetyAnalyticsScreen" component={SafetyAnalyticsScreen} />
+      <Stack.Screen name="ChatListScreen" component={ChatListScreen} />
+      <Stack.Screen name="ChatScreen" component={ChatScreen} />
+      <Stack.Screen name="NewChatScreen" component={NewChatScreen} />
       <Stack.Screen name="EditProfileScreen" component={EditProfileScreen} />
       <Stack.Screen name="AboutScreen" component={AboutScreen} />
       <Stack.Screen name="RequestDeviceScreen" component={RequestDeviceScreen} />

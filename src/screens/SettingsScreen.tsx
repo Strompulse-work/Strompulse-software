@@ -68,7 +68,7 @@ const SettingsScreen = ({ navigation, route }: any) => {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: isDarkMode ? "#0B0F0D" : "#F4F6F8" }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: isDarkMode ? "#0B0F0D" : theme.pageBg }}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
         <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
           <View style={{ flex: 1 }}>
@@ -87,7 +87,7 @@ const SettingsScreen = ({ navigation, route }: any) => {
               {/* Profile Editor */}
               <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>PROFILE INFORMATION</Text>
               
-              <View style={[styles.card, { backgroundColor: isDarkMode ? "#121A16" : "#FFFFFF", borderColor: isDarkMode ? "#1F2E27" : "#F1F5F9" }]}>
+              <View style={[styles.card, { backgroundColor: isDarkMode ? "#121A16" : "#FFFFFF", borderColor: isDarkMode ? "#1F2E27" : theme.soft }]}>
                 
                 {/* Avatar Section */}
                 <View style={styles.avatarSection}>
@@ -106,7 +106,7 @@ const SettingsScreen = ({ navigation, route }: any) => {
                 {/* Input Fields */}
                 <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Full Name</Text>
                 <TextInput
-                  style={[styles.input, { backgroundColor: isDarkMode ? "#1A221E" : "#F8FAFC", color: theme.textPrimary, borderColor: isDarkMode ? "#2D3B34" : "#E2E8F0" }]}
+                  style={[styles.input, { backgroundColor: isDarkMode ? "#1A221E" : theme.softAlt, color: theme.textPrimary, borderColor: isDarkMode ? "#2D3B34" : theme.divider }]}
                   value={name}
                   onChangeText={setName}
                   placeholder="Enter full name"

@@ -26,7 +26,7 @@ const DonutChartText = ({ percentage, value, label, color, isDarkMode, theme }: 
       <YStack width={100} height={100} position="relative" marginBottom={16}>
         <Svg width="100" height="100" viewBox="0 0 100 100" style={{ transform: [{ rotate: "-90deg" }] }}>
           {/* Background Circle */}
-          <SvgCircle cx="50" cy="50" r={radius} stroke={isDarkMode ? "#2D3B34" : "#F1F5F9"} strokeWidth={strokeWidth} fill="transparent" />
+          <SvgCircle cx="50" cy="50" r={radius} stroke={isDarkMode ? "#2D3B34" : theme.soft} strokeWidth={strokeWidth} fill="transparent" />
           {/* Progress Circle */}
           <SvgCircle 
             cx="50" cy="50" r={radius} 
@@ -51,8 +51,8 @@ const PrivateDashboardInternalScreen = ({ navigation }: any) => {
   const { theme, isDarkMode } = useTheme();
 
   return (
-    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : "#F8FAFC"}>
-      <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} backgroundColor={isDarkMode ? "#0B0F0D" : "#F8FAFC"} />
+    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg}>
+      <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg} />
       
       <SafeAreaView style={{ flex: 1 }}>
         {/* --- MINIMALIST HEADER --- */}
@@ -82,7 +82,7 @@ const PrivateDashboardInternalScreen = ({ navigation }: any) => {
         <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
           
           {/* --- MAIN HARDWARE STATUS CARD --- */}
-          <YStack backgroundColor={isDarkMode ? "#121A16" : "#FFFFFF"} borderRadius={24} padding={24} borderWidth={1} borderColor={isDarkMode ? "#2D3B34" : "#F1F5F9"} marginBottom={24}>
+          <YStack backgroundColor={isDarkMode ? "#121A16" : "#FFFFFF"} borderRadius={24} padding={24} borderWidth={1} borderColor={isDarkMode ? "#2D3B34" : theme.soft} marginBottom={24}>
             <XStack justifyContent="space-between" alignItems="center" marginBottom={20}>
               <XStack alignItems="center" backgroundColor={isDarkMode ? "rgba(0,196,138,0.1)" : "#ECFDF5"} paddingHorizontal={12} paddingVertical={6} borderRadius={12}>
                 <YStack width={8} height={8} borderRadius={4} backgroundColor="#00C48A" marginRight={8} />
@@ -99,7 +99,7 @@ const PrivateDashboardInternalScreen = ({ navigation }: any) => {
           </YStack>
 
           {/* --- POWER STATUS CURVE CARD --- */}
-          <YStack backgroundColor={isDarkMode ? "#121A16" : "#FFFFFF"} borderRadius={24} borderWidth={1} borderColor={isDarkMode ? "#2D3B34" : "#F1F5F9"} padding={20} marginBottom={24}>
+          <YStack backgroundColor={isDarkMode ? "#121A16" : "#FFFFFF"} borderRadius={24} borderWidth={1} borderColor={isDarkMode ? "#2D3B34" : theme.soft} padding={20} marginBottom={24}>
             <XStack justifyContent="space-between" alignItems="flex-start" marginBottom={24}>
               <XStack alignItems="center">
                 <YStack width={40} height={40} borderRadius={16} backgroundColor={isDarkMode ? "rgba(0,196,138,0.1)" : "#ECFDF5"} justifyContent="center" alignItems="center">
@@ -111,7 +111,7 @@ const PrivateDashboardInternalScreen = ({ navigation }: any) => {
                 </YStack>
               </XStack>
               <TouchableOpacity>
-                <XStack paddingHorizontal={12} paddingVertical={6} borderRadius={12} backgroundColor={isDarkMode ? "#1A221E" : "#F8FAFC"} alignItems="center">
+                <XStack paddingHorizontal={12} paddingVertical={6} borderRadius={12} backgroundColor={isDarkMode ? "#1A221E" : theme.softAlt} alignItems="center">
                   <TText fontSize={11} fontFamily="Chirp-Bold" color={theme.textSecondary} marginRight={4}>Today</TText>
                   <Feather name="chevron-down" size={12} color={theme.textSecondary} />
                 </XStack>
@@ -133,11 +133,11 @@ const PrivateDashboardInternalScreen = ({ navigation }: any) => {
                 </Defs>
 
                 {/* Grid Lines */}
-                <Path d="M 40 10 L 40 130" stroke={isDarkMode ? "#2D3B34" : "#F1F5F9"} strokeWidth="1" strokeDasharray="4 4" />
-                <Path d="M 120 10 L 120 130" stroke={isDarkMode ? "#2D3B34" : "#F1F5F9"} strokeWidth="1" strokeDasharray="4 4" />
-                <Path d="M 200 10 L 200 130" stroke={isDarkMode ? "#2D3B34" : "#F1F5F9"} strokeWidth="1" strokeDasharray="4 4" />
-                <Path d="M 280 10 L 280 130" stroke={isDarkMode ? "#2D3B34" : "#F1F5F9"} strokeWidth="1" strokeDasharray="4 4" />
-                <Path d="M 0 130 L 320 130" stroke={isDarkMode ? "#2D3B34" : "#E2E8F0"} strokeWidth="1" />
+                <Path d="M 40 10 L 40 130" stroke={isDarkMode ? "#2D3B34" : theme.soft} strokeWidth="1" strokeDasharray="4 4" />
+                <Path d="M 120 10 L 120 130" stroke={isDarkMode ? "#2D3B34" : theme.soft} strokeWidth="1" strokeDasharray="4 4" />
+                <Path d="M 200 10 L 200 130" stroke={isDarkMode ? "#2D3B34" : theme.soft} strokeWidth="1" strokeDasharray="4 4" />
+                <Path d="M 280 10 L 280 130" stroke={isDarkMode ? "#2D3B34" : theme.soft} strokeWidth="1" strokeDasharray="4 4" />
+                <Path d="M 0 130 L 320 130" stroke={isDarkMode ? "#2D3B34" : theme.divider} strokeWidth="1" />
 
                 {/* Curved Line and Fill */}
                 <Path d="M 0 100 C 40 60, 80 50, 140 30 C 200 10, 240 120, 320 70 L 320 130 L 0 130 Z" fill="url(#fillGrad)" />
@@ -161,18 +161,18 @@ const PrivateDashboardInternalScreen = ({ navigation }: any) => {
 
           {/* --- DONUTS ROW --- */}
           <XStack justifyContent="space-between" marginBottom={24} gap={16}>
-            <YStack flex={1} backgroundColor={isDarkMode ? "#121A16" : "#FFFFFF"} borderRadius={24} borderWidth={1} borderColor={isDarkMode ? "#2D3B34" : "#F1F5F9"} padding={20} alignItems="center">
+            <YStack flex={1} backgroundColor={isDarkMode ? "#121A16" : "#FFFFFF"} borderRadius={24} borderWidth={1} borderColor={isDarkMode ? "#2D3B34" : theme.soft} padding={20} alignItems="center">
                <DonutChartText percentage={82} value="19.7 hrs" label="TODAY'S UPTIME" color="#00C48A" isDarkMode={isDarkMode} theme={theme} />
                <TText fontSize={10} fontFamily="Chirp-Medium" color={theme.textSecondary}>of 24 hours today</TText>
             </YStack>
-            <YStack flex={1} backgroundColor={isDarkMode ? "#121A16" : "#FFFFFF"} borderRadius={24} borderWidth={1} borderColor={isDarkMode ? "#2D3B34" : "#F1F5F9"} padding={20} alignItems="center">
+            <YStack flex={1} backgroundColor={isDarkMode ? "#121A16" : "#FFFFFF"} borderRadius={24} borderWidth={1} borderColor={isDarkMode ? "#2D3B34" : theme.soft} padding={20} alignItems="center">
                <DonutChartText percentage={76} value="4.2 outages" label="7-DAY STABILITY" color="#3B82F6" isDarkMode={isDarkMode} theme={theme} />
                <TText fontSize={10} fontFamily="Chirp-Medium" color={theme.textSecondary}>avg. this week</TText>
             </YStack>
           </XStack>
 
           {/* --- WEEKLY BAR CHART --- */}
-          <YStack backgroundColor={isDarkMode ? "#121A16" : "#FFFFFF"} borderRadius={24} borderWidth={1} borderColor={isDarkMode ? "#2D3B34" : "#F1F5F9"} padding={20} marginBottom={24}>
+          <YStack backgroundColor={isDarkMode ? "#121A16" : "#FFFFFF"} borderRadius={24} borderWidth={1} borderColor={isDarkMode ? "#2D3B34" : theme.soft} padding={20} marginBottom={24}>
             <XStack justifyContent="space-between" alignItems="flex-start" marginBottom={16}>
               <XStack alignItems="center">
                 <YStack width={40} height={40} borderRadius={16} backgroundColor={isDarkMode ? "rgba(0,196,138,0.1)" : "#ECFDF5"} justifyContent="center" alignItems="center">
@@ -184,7 +184,7 @@ const PrivateDashboardInternalScreen = ({ navigation }: any) => {
                 </YStack>
               </XStack>
               <TouchableOpacity>
-                <XStack paddingHorizontal={12} paddingVertical={6} borderRadius={12} backgroundColor={isDarkMode ? "#1A221E" : "#F8FAFC"} alignItems="center">
+                <XStack paddingHorizontal={12} paddingVertical={6} borderRadius={12} backgroundColor={isDarkMode ? "#1A221E" : theme.softAlt} alignItems="center">
                   <TText fontSize={11} fontFamily="Chirp-Bold" color={theme.textSecondary} marginRight={4}>This week</TText>
                   <Feather name="chevron-down" size={12} color={theme.textSecondary} />
                 </XStack>
@@ -194,7 +194,7 @@ const PrivateDashboardInternalScreen = ({ navigation }: any) => {
             <XStack justifyContent="space-between" alignItems="flex-end" height={120} marginTop={10}>
               {[14, 18, 22, 10, 16, 20, 19].map((val, idx) => (
                 <YStack key={idx} alignItems="center" width={30}>
-                  <YStack width={12} height={90} borderRadius={6} backgroundColor={isDarkMode ? "#2D3B34" : "#F1F5F9"} justifyContent="flex-end" overflow="hidden" marginBottom={8}>
+                  <YStack width={12} height={90} borderRadius={6} backgroundColor={isDarkMode ? "#2D3B34" : theme.soft} justifyContent="flex-end" overflow="hidden" marginBottom={8}>
                     <YStack width="100%" height={`${(val / 24) * 100}%`} backgroundColor="#00C48A" borderRadius={6} />
                   </YStack>
                   <TText fontSize={11} fontFamily="Chirp-Bold" color={theme.textSecondary}>

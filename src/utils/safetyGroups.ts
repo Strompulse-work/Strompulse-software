@@ -18,6 +18,7 @@ export type SafetyGroup = {
   members: GroupMember[];
   member_phones: string[];
   alert_on_sos: boolean;
+  alert_on_journey: boolean; // automatically included when you share a journey
   created_at?: string;
   updated_at?: string;
 };
@@ -43,6 +44,7 @@ const toRow = (g: SafetyGroup): SafetyGroup => ({
   members: Array.isArray(g.members) ? g.members : [],
   member_phones: Array.isArray(g.member_phones) ? g.member_phones : [],
   alert_on_sos: !!g.alert_on_sos,
+  alert_on_journey: !!(g as any).alert_on_journey,
 });
 
 /** Groups I created + groups I've been added to (by my verified phone number). */
@@ -66,7 +68,7 @@ export async function loadGroups(): Promise<{ mine: SafetyGroup[]; memberOf: Saf
   }
 }
 
-export async function saveGroup(input: { id?: string; name: string; emoji?: string; members: GroupMember[]; alert_on_sos: boolean }, ownerName: string) {
+export async function saveGroup(input: { id?: string; name: string; emoji?: string; members: GroupMember[]; alert_on_sos: boolean; alert_on_journey?: boolean }, ownerName: string) {
   const me = await getMyIdentity(); // also restores the Supabase login if it went missing
   if (!me.userId) throw Object.assign(new Error("not authenticated"), { code: "42501" });
   const members = clean(input.members);
@@ -76,15 +78,20 @@ export async function saveGroup(input: { id?: string; name: string; emoji?: stri
     members,
     member_phones: members.map((m) => m.phone),
     alert_on_sos: input.alert_on_sos,
+    alert_on_journey: !!input.alert_on_journey,
     owner_name: ownerName,
     updated_at: new Date().toISOString(),
   };
-  if (input.id) {
-    const { data, error } = await supabase.from("safety_groups").update(row).eq("id", input.id).select().single();
-    if (error) throw error;
-    return toRow(data);
+  const write = async (r: any) => {
+    if (input.id) return supabase.from("safety_groups").update(r).eq("id", input.id).select().single();
+    return supabase.from("safety_groups").insert({ ...r, owner_id: me.userId }).select().single();
+  };
+  let { data, error } = await write(row);
+  // safety_v3.sql not run yet → save without the journey option rather than failing
+  if (error && /alert_on_journey/i.test(error.message || "")) {
+    delete row.alert_on_journey;
+    ({ data, error } = await write(row));
   }
-  const { data, error } = await supabase.from("safety_groups").insert({ ...row, owner_id: me.userId }).select().single();
   if (error) throw error;
   return toRow(data);
 }

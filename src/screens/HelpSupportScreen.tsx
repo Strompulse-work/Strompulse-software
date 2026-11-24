@@ -17,7 +17,7 @@ const HelpSupportScreen = ({ navigation }: any) => {
   ];
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: isDarkMode ? "#0B0F0D" : "#F4F6F8" }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: isDarkMode ? "#0B0F0D" : theme.pageBg }}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.goBack()}>
           <MaterialCommunityIcons name="arrow-left" size={24} color={theme.textPrimary} />
@@ -29,7 +29,7 @@ const HelpSupportScreen = ({ navigation }: any) => {
       <ScrollView contentContainerStyle={{ padding: 24 }}>
         
         {/* Contact Support Card */}
-        <View style={[styles.contactCard, { backgroundColor: isDarkMode ? "#121A16" : "#FFFFFF", borderColor: isDarkMode ? "#2D3B34" : "#E2E8F0" }]}>
+        <View style={[styles.contactCard, { backgroundColor: isDarkMode ? "#121A16" : "#FFFFFF", borderColor: isDarkMode ? "#2D3B34" : theme.divider }]}>
           <View style={[styles.iconWrapper, { backgroundColor: isDarkMode ? "rgba(0,196,138,0.1)" : "#ECFDF5" }]}>
             <MaterialCommunityIcons name="chat-question" size={28} color="#00C48A" />
           </View>

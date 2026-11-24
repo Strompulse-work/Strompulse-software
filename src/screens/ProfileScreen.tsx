@@ -17,13 +17,14 @@ import { MaterialCommunityIcons, Feather } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import AuthService from "../services/authService";
 import { useTheme } from "../theme/ThemeContext";
+import ThemeModeSelector from "../components/ThemeModeSelector";
 import { User } from "../types";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "@react-navigation/native";
 import { loadSecuritySettings } from "../utils/securityConfig";
 
 const ProfileScreen = ({ navigation, route }: any) => {
-  const { theme, isDarkMode, toggleDarkMode } = useTheme();
+  const { theme, isDarkMode } = useTheme();
   const styles = getStyles(theme, isDarkMode);
 
   const [user, setUser] = useState<User | null>(null);
@@ -117,7 +118,7 @@ const ProfileScreen = ({ navigation, route }: any) => {
           setContactCount(Array.isArray(contacts) ? contacts.length : 0);
           const devices = devicesRaw ? JSON.parse(devicesRaw) : [];
           setDeviceCount(Array.isArray(devices) ? devices.length : 0);
-          setFavoriteName(settings?.favoriteContactName || "");
+          setFavoriteName((settings as any)?.localSecurityName || "");
         } catch (e) {}
       })();
     }, [])
@@ -224,7 +225,7 @@ const ProfileScreen = ({ navigation, route }: any) => {
           <MenuCard
             icon="account-group"
             title="Emergency Contacts"
-            subtitle={contactCount > 0 ? `${contactCount} contact${contactCount === 1 ? "" : "s"}${favoriteName ? ` · Favorite: ${favoriteName}` : ""}` : "Add people to alert in an emergency"}
+            subtitle={contactCount > 0 ? `${contactCount} contact${contactCount === 1 ? "" : "s"}${favoriteName ? ` · Local security: ${favoriteName}` : ""}` : "Add people to alert in an emergency"}
             onPress={() => navigation.navigate("ContactsScreen")}
           />
           <MenuCard icon="shield-lock" title="Security Preferences" subtitle="SOS delivery, emergency numbers, auto-sharing" onPress={() => navigation.navigate("SafetySettingsScreen")} />
@@ -247,20 +248,21 @@ const ProfileScreen = ({ navigation, route }: any) => {
         <Text style={styles.groupLabel}>SETTINGS</Text>
         <MenuGroup>
           <MenuCard icon="cog" title="Edit Profile" onPress={() => navigation.navigate("SettingsScreen", { currentName: fullName, currentImage: avatarUri })} />
-          <MenuCard icon="shield-check" title="Privacy & Security" onPress={() => navigation.navigate("PrivacySecurityScreen")} />
-          <MenuCard
-            icon="theme-light-dark"
-            title="Dark Mode"
-            isLast={true}
-            rightElement={
-              <Switch
-                value={isDarkMode}
-                onValueChange={() => toggleDarkMode()}
-                trackColor={{ false: theme.border, true: "#00C48A" }}
-                thumbColor="#FFFFFF"
-              />
-            }
-          />
+          <MenuCard icon="shield-check" title="Privacy & Security" isLast={true} onPress={() => navigation.navigate("PrivacySecurityScreen")} />
+        </MenuGroup>
+
+        <Text style={styles.groupLabel}>APPEARANCE</Text>
+        <MenuGroup>
+          <View style={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8 }}>
+            <View style={styles.menuItemLeft}>
+              <MaterialCommunityIcons name="palette" size={22} color={theme.textPrimary} style={{ marginRight: 16 }} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.menuTitle}>Theme</Text>
+                <Text style={styles.menuSubtitle}>Light, Dark or Stromer green</Text>
+              </View>
+            </View>
+            <ThemeModeSelector showLabel={false} />
+          </View>
         </MenuGroup>
 
         <Text style={styles.groupLabel}>SUPPORT</Text>
@@ -286,8 +288,8 @@ const ProfileScreen = ({ navigation, route }: any) => {
 };
 
 const getStyles = (theme: any, isDarkMode: boolean) => StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: isDarkMode ? "#0B0F0D" : "#F4F6F8" },
-  container: { flex: 1, backgroundColor: isDarkMode ? "#0B0F0D" : "#F4F6F8" },
+  safeArea: { flex: 1, backgroundColor: isDarkMode ? "#0B0F0D" : theme.pageBg },
+  container: { flex: 1, backgroundColor: isDarkMode ? "#0B0F0D" : theme.pageBg },
   center: { justifyContent: "center", alignItems: "center" },
 
   header: {
@@ -328,7 +330,7 @@ const getStyles = (theme: any, isDarkMode: boolean) => StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 2,
-    borderColor: isDarkMode ? "#0B0F0D" : "#F4F6F8",
+    borderColor: isDarkMode ? "#0B0F0D" : theme.pageBg,
   },
   userName: { fontSize: 20, fontFamily: "Chirp-Bold", color: theme.textPrimary, marginBottom: 4 },
   userLocation: { fontSize: 13, fontFamily: "Chirp-Medium", color: theme.textSecondary, marginBottom: 0 },
@@ -353,7 +355,7 @@ const getStyles = (theme: any, isDarkMode: boolean) => StyleSheet.create({
   },
   menuItemBorder: {
     borderBottomWidth: 1,
-    borderBottomColor: isDarkMode ? "#1F2E27" : "#F1F5F9",
+    borderBottomColor: isDarkMode ? "#1F2E27" : theme.soft,
   },
   menuItemLeft: { flexDirection: "row", alignItems: "center", flex: 1, paddingRight: 10 },
   menuTitle: { fontSize: 14, fontFamily: "Chirp-Bold", color: theme.textPrimary },

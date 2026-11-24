@@ -7,7 +7,7 @@
 import React, { useEffect, useState, useRef } from "react";
 import { Text, TextInput, useColorScheme, Platform } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import { NavigationContainer } from "@react-navigation/native";
+import { NavigationContainer, createNavigationContainerRef } from "@react-navigation/native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import * as SplashScreen from "expo-splash-screen";
 import * as Notifications from "expo-notifications";
@@ -31,17 +31,25 @@ import RealtimeService from "./src/services/realtimeService";
 import RootNavigator from "./src/navigation/RootNavigator";
 import { Colors } from "./src/styles/theme";
 import CustomSplashScreen from "./src/screens/CustomSplashScreen";
+import FloatingChatButton from "./src/components/FloatingChatButton";
+import { clearChatIdentity } from "./src/utils/chat";
+
+// Lets the floating chat button navigate and know which screen is showing
+const navigationRef = createNavigationContainerRef<any>();
 
 SplashScreen.preventAutoHideAsync();
 
 // 2. Configure foreground notification presentation
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-    shouldShowBanner: true,
-  } as any),
+  handleNotification: async (notification) => {
+    // While the app is open, chat messages show StromPulse's own banner (FloatingChatButton),
+    // so skip the system banner to avoid showing the same message twice.
+    const data: any = notification?.request?.content?.data || {};
+    if (data.type === "chat") {
+      return { shouldShowAlert: false, shouldShowBanner: false, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false } as any;
+    }
+    return { shouldShowAlert: true, shouldPlaySound: true, shouldSetBadge: true, shouldShowBanner: true } as any;
+  },
 });
 
 // 3. GLOBAL FONT OVERRIDE
@@ -122,6 +130,7 @@ export default function App() {
   const [isSignedIn, setIsSignedIn] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
+  const [currentRoute, setCurrentRoute] = useState<string | undefined>();
   const notificationListener = useRef<any>(null);
   const responseListener = useRef<any>(null);
 
@@ -181,7 +190,8 @@ export default function App() {
 
         const [isAuthenticated] = await Promise.all([
           AuthService.isAuthenticated(),
-          new Promise((resolve) => setTimeout(resolve, 2000)),
+          // Long enough for the splash animation (logo + "Strompulse" + line ≈ 1.8 s) to finish and settle
+          new Promise((resolve) => setTimeout(resolve, 2400)),
         ]);
 
         setIsSignedIn(isAuthenticated);
@@ -211,6 +221,7 @@ export default function App() {
     } = supabase.auth.onAuthStateChange(async (event, session) => {
       const loggedIn = !!session?.access_token;
       setIsSignedIn(loggedIn);
+      clearChatIdentity(); // a different account may have signed in
 
       // Re-sync push token on login using async/await with try-catch
       if (loggedIn && session?.user?.id) {
@@ -248,6 +259,9 @@ export default function App() {
       <ThemeProvider>
         <GestureHandlerRootView style={{ flex: 1 }}>
           <NavigationContainer
+            ref={navigationRef}
+            onReady={() => setCurrentRoute(navigationRef.getCurrentRoute()?.name)}
+            onStateChange={() => setCurrentRoute(navigationRef.getCurrentRoute()?.name)}
             linking={{
               prefixes: ["ibadanpower://", "https://ibadanpower.app"],
               config: {
@@ -271,6 +285,8 @@ export default function App() {
           >
             <RootNavigator isSignedIn={isSignedIn} />
           </NavigationContainer>
+          {/* Floating chat — over every screen once signed in */}
+          {isSignedIn && <FloatingChatButton navigationRef={navigationRef} currentRoute={currentRoute} />}
           <StatusBar style="light" backgroundColor={Colors.primary} />
         </GestureHandlerRootView>
       </ThemeProvider>

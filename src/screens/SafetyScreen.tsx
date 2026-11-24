@@ -7,6 +7,7 @@ import { XStack, YStack, Text as TText } from "tamagui";
 import { Feather } from "@expo/vector-icons";
 import Svg, { Circle } from "react-native-svg";
 import { useTheme } from "../theme/ThemeContext";
+import ThemeModeSelector from "../components/ThemeModeSelector";
 import * as Location from "expo-location";
 import * as Linking from "expo-linking";
 import * as SMS from "expo-sms";
@@ -43,10 +44,10 @@ const getDistanceFromLatLonInKm = (lat1: number, lon1: number, lat2: number, lon
 };
 
 const SafetyScreen = ({ navigation, route }: any) => {
-  const { theme, isDarkMode, toggleDarkMode } = useTheme();
+  const { theme, isDarkMode } = useTheme();
   const cardBg = isDarkMode ? "#121A16" : "#FFFFFF";
-  const divider = isDarkMode ? "#2D3B34" : "#E2E8F0";
-  const soft = isDarkMode ? "#1F2E27" : "#F1F5F9";
+  const divider = isDarkMode ? "#2D3B34" : theme.divider;
+  const soft = isDarkMode ? "#1F2E27" : theme.soft;
 
   const [isJourneyActive, setIsJourneyActive] = useState(false);
   const [alertSent, setAlertSent] = useState(false);
@@ -433,7 +434,7 @@ const SafetyScreen = ({ navigation, route }: any) => {
   // ---------------- SOS SENT SCREEN ----------------
   if (alertSent) {
     return (
-      <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : "#F8FAFC"}>
+      <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg}>
         <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
         <SafeAreaView style={{ flex: 1 }}>
           <XStack alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={16}>
@@ -541,7 +542,7 @@ const SafetyScreen = ({ navigation, route }: any) => {
     const p = cat.list[0];
     return (
       <TouchableOpacity key={cat.key} activeOpacity={0.85} style={{ flex: 1 }} onPress={() => openEmergencyMap(cat.key)}>
-        <YStack flex={1} backgroundColor={isDarkMode ? "#1A221E" : "#F8FAFC"} borderRadius={14} padding={10} borderWidth={1} borderColor={soft}>
+        <YStack flex={1} backgroundColor={isDarkMode ? "#1A221E" : theme.softAlt} borderRadius={14} padding={10} borderWidth={1} borderColor={soft}>
           <XStack alignItems="center" gap={6} marginBottom={6}>
             <YStack width={22} height={22} borderRadius={11} backgroundColor={`${cat.color}1A`} justifyContent="center" alignItems="center">
               <Feather name={cat.icon as any} size={11} color={cat.color} />
@@ -600,10 +601,10 @@ const SafetyScreen = ({ navigation, route }: any) => {
   );
 
   return (
-    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : "#F8FAFC"}>
+    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg}>
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
       <SafeAreaView style={{ flex: 1 }}>
-        {/* Header — "SAFETY & SECURITY" sits above the line */}
+        {/* Header */}
         <YStack paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={12} borderBottomWidth={1} borderBottomColor={divider}>
           <XStack justifyContent="space-between" alignItems="center">
             <Image source={require("../../assets/images/strompulselogo.png")} style={{ width: 40, height: 40, resizeMode: "contain" }} />
@@ -613,10 +614,6 @@ const SafetyScreen = ({ navigation, route }: any) => {
             <TouchableOpacity onPress={() => toggleSidebar(true)} style={{ padding: 4 }}>
               <Feather name="menu" size={24} color={theme.textPrimary} />
             </TouchableOpacity>
-          </XStack>
-          <XStack alignSelf="center" marginTop={8} backgroundColor={isDarkMode ? "rgba(0,196,138,0.1)" : "#ECFDF5"} paddingHorizontal={12} paddingVertical={5} borderRadius={16} borderWidth={1} borderColor={isDarkMode ? "#047857" : "#A7F3D0"} alignItems="center" gap={6}>
-            <YStack width={6} height={6} borderRadius={3} backgroundColor="#00C48A" />
-            <TText fontFamily="Chirp-Bold" fontSize={11} color="#00C48A" letterSpacing={0.5}>SAFETY & SECURITY</TText>
           </XStack>
         </YStack>
 
@@ -703,7 +700,7 @@ const SafetyScreen = ({ navigation, route }: any) => {
                       </YStack>
                     ))}
                     {sosRecipientsPreview.length > 3 && (
-                      <YStack width={24} height={24} borderRadius={12} marginLeft={-7} backgroundColor={isDarkMode ? "#2D3B34" : "#E2E8F0"} borderWidth={1.5} borderColor={cardBg} justifyContent="center" alignItems="center">
+                      <YStack width={24} height={24} borderRadius={12} marginLeft={-7} backgroundColor={isDarkMode ? "#2D3B34" : theme.divider} borderWidth={1.5} borderColor={cardBg} justifyContent="center" alignItems="center">
                         <TText fontFamily="Chirp-Heavy" fontSize={9} color={theme.textPrimary}>+{sosRecipientsPreview.length - 3}</TText>
                       </YStack>
                     )}
@@ -713,7 +710,7 @@ const SafetyScreen = ({ navigation, route }: any) => {
                   </TText>
                 </>
               ) : (
-                <XStack alignItems="center" gap={4} backgroundColor={isDarkMode ? "#1A221E" : "#F1F5F9"} paddingHorizontal={8} paddingVertical={4} borderRadius={10}>
+                <XStack alignItems="center" gap={4} backgroundColor={isDarkMode ? "#1A221E" : theme.soft} paddingHorizontal={8} paddingVertical={4} borderRadius={10}>
                   <Feather name="user-plus" size={10} color="#00C48A" />
                   <TText fontFamily="Chirp-Bold" fontSize={9} color="#00C48A">Add contacts</TText>
                 </XStack>
@@ -763,7 +760,7 @@ const SafetyScreen = ({ navigation, route }: any) => {
             </TouchableOpacity>
 
             <TouchableOpacity activeOpacity={0.9} onPress={() => openEmergencyMap()}>
-              <YStack height={96} borderRadius={14} overflow="hidden" backgroundColor={isDarkMode ? "#1A221E" : "#F8FAFC"} marginBottom={10}>
+              <YStack height={96} borderRadius={14} overflow="hidden" backgroundColor={isDarkMode ? "#1A221E" : theme.softAlt} marginBottom={10}>
                 {currentCoords ? (
                   <MapView
                     style={{ ...StyleSheet.absoluteFillObject }}
@@ -844,7 +841,7 @@ const SafetyScreen = ({ navigation, route }: any) => {
                 <Feather name="x" size={24} color={theme.textPrimary} />
               </TouchableOpacity>
 
-              <TouchableOpacity activeOpacity={0.8} onPress={() => { toggleSidebar(false); navigation.navigate("Profile"); }} style={{ flexDirection: "row", alignItems: "center", marginBottom: 28, paddingBottom: 20, borderBottomWidth: 1, borderBottomColor: isDarkMode ? "#1F2E27" : "#F1F5F9" }}>
+              <TouchableOpacity activeOpacity={0.8} onPress={() => { toggleSidebar(false); navigation.navigate("Profile"); }} style={{ flexDirection: "row", alignItems: "center", marginBottom: 28, paddingBottom: 20, borderBottomWidth: 1, borderBottomColor: isDarkMode ? "#1F2E27" : theme.soft }}>
                 {displayAvatar ? (
                   <Image source={{ uri: displayAvatar }} style={{ width: 56, height: 56, borderRadius: 28, borderWidth: 2, borderColor: "#00C48A", marginRight: 14 }} />
                 ) : (
@@ -858,7 +855,7 @@ const SafetyScreen = ({ navigation, route }: any) => {
                 </YStack>
               </TouchableOpacity>
 
-              <YStack gap={4} marginBottom={28} paddingBottom={20} borderBottomWidth={1} borderBottomColor={isDarkMode ? "#1F2E27" : "#F1F5F9"}>
+              <YStack gap={4} marginBottom={28} paddingBottom={20} borderBottomWidth={1} borderBottomColor={isDarkMode ? "#1F2E27" : theme.soft}>
                 <TouchableOpacity onPress={() => { toggleSidebar(false); navigation.navigate("Profile"); }} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 16 }}>
                   <Feather name="user" size={20} color={theme.textPrimary} />
                   <TText fontFamily="Chirp-Bold" fontSize={15} color={theme.textPrimary}>Profile</TText>
@@ -882,13 +879,7 @@ const SafetyScreen = ({ navigation, route }: any) => {
               </YStack>
 
               <YStack gap={4}>
-                <XStack paddingVertical={14} alignItems="center" justifyContent="space-between">
-                  <XStack alignItems="center" gap={16}>
-                    <Feather name="moon" size={20} color={theme.textPrimary} />
-                    <TText fontFamily="Chirp-Bold" fontSize={15} color={theme.textPrimary}>Dark Mode</TText>
-                  </XStack>
-                  <Switch value={isDarkMode} onValueChange={() => toggleDarkMode()} trackColor={{ false: theme.border, true: "#00C48A" }} thumbColor="#FFFFFF" />
-                </XStack>
+                <ThemeModeSelector />
                 <TouchableOpacity onPress={() => { toggleSidebar(false); navigation.navigate("SettingsScreen", { currentName: fullName, currentImage: displayAvatar }); }} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 16 }}>
                   <Feather name="settings" size={20} color={theme.textPrimary} />
                   <TText fontFamily="Chirp-Bold" fontSize={15} color={theme.textPrimary}>Settings</TText>

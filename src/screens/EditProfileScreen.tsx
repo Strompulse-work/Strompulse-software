@@ -174,7 +174,7 @@ const EditProfileScreen = ({ navigation, route }: any) => {
 
 const getStyles = (theme: any, isDarkMode: boolean) =>
   StyleSheet.create({
-    safeArea: { flex: 1, backgroundColor: isDarkMode ? "#0B0F0D" : "#F4F6F8" },
+    safeArea: { flex: 1, backgroundColor: isDarkMode ? "#0B0F0D" : theme.pageBg },
     
     header: {
       flexDirection: "row",
@@ -214,7 +214,7 @@ const getStyles = (theme: any, isDarkMode: boolean) =>
       justifyContent: "center",
       alignItems: "center",
       borderWidth: 2,
-      borderColor: isDarkMode ? "#0B0F0D" : "#F4F6F8",
+      borderColor: isDarkMode ? "#0B0F0D" : theme.pageBg,
     },
     changePhotoText: { fontSize: 13, fontFamily: "Chirp-Bold", color: theme.textSecondary },
 
@@ -246,7 +246,7 @@ const getStyles = (theme: any, isDarkMode: boolean) =>
     footer: { 
       paddingHorizontal: 20, 
       paddingVertical: Platform.OS === "ios" ? 24 : 16, 
-      backgroundColor: isDarkMode ? "#0B0F0D" : "#F4F6F8", 
+      backgroundColor: isDarkMode ? "#0B0F0D" : theme.pageBg, 
     },
     footerBtn: { 
       flexDirection: "row", 

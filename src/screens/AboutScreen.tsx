@@ -20,7 +20,7 @@ const AboutScreen = ({ navigation }: any) => {
 
   // Black icons for light mode, white for dark mode to maintain the clean aesthetic
   const monochromeIconColor = isDarkMode ? "#FFFFFF" : "#000000";
-  const monochromeBgColor = isDarkMode ? "#1A221E" : "#F4F6F8";
+  const monochromeBgColor = isDarkMode ? "#1A221E" : theme.pageBg;
 
   const capabilities = [
     {
@@ -140,7 +140,7 @@ const getStyles = (theme: any, isDarkMode: boolean) =>
   StyleSheet.create({
     container: { 
       flex: 1, 
-      backgroundColor: isDarkMode ? "#0B0F0D" : "#F4F6F8" 
+      backgroundColor: isDarkMode ? "#0B0F0D" : theme.pageBg 
     },
     safeArea: {
       flex: 1,
@@ -207,12 +207,12 @@ const getStyles = (theme: any, isDarkMode: boolean) =>
       width: 90,
       height: 90,
       borderRadius: 28,
-      backgroundColor: isDarkMode ? "#1A221E" : "#F8FAFC",
+      backgroundColor: isDarkMode ? "#1A221E" : theme.softAlt,
       justifyContent: "center",
       alignItems: "center",
       marginBottom: 16,
       borderWidth: 1,
-      borderColor: isDarkMode ? "#2D3B34" : "#E2E8F0",
+      borderColor: isDarkMode ? "#2D3B34" : theme.divider,
     },
     logoImage: {
       width: 55,
@@ -272,7 +272,7 @@ const getStyles = (theme: any, isDarkMode: boolean) =>
       marginBottom: 16,
       alignItems: "flex-start",
       borderWidth: 1,
-      borderColor: isDarkMode ? "#1F2E27" : "#E2E8F0",
+      borderColor: isDarkMode ? "#1F2E27" : theme.divider,
       shadowColor: "#000",
       shadowOffset: { width: 0, height: 4 },
       shadowOpacity: 0.02,
@@ -306,7 +306,7 @@ const getStyles = (theme: any, isDarkMode: boolean) =>
       marginHorizontal: 20,
       borderRadius: 24,
       borderWidth: 1,
-      borderColor: isDarkMode ? "#1F2E27" : "#E2E8F0",
+      borderColor: isDarkMode ? "#1F2E27" : theme.divider,
       marginBottom: 40,
     },
     actionLink: {
@@ -318,7 +318,7 @@ const getStyles = (theme: any, isDarkMode: boolean) =>
     },
     actionLinkBorder: {
       borderBottomWidth: 1,
-      borderBottomColor: isDarkMode ? "#1F2E27" : "#F1F5F9",
+      borderBottomColor: isDarkMode ? "#1F2E27" : theme.soft,
     },
     actionLinkLeft: {
       flexDirection: "row",

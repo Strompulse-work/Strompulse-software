@@ -59,8 +59,8 @@ const fmtDuration = (ms: number) => {
 const SafetyAnalyticsScreen = ({ navigation }: any) => {
   const { theme, isDarkMode } = useTheme();
   const cardBg = isDarkMode ? "#121A16" : "#FFFFFF";
-  const divider = isDarkMode ? "#2D3B34" : "#E2E8F0";
-  const soft = isDarkMode ? "#1A221E" : "#F1F5F9";
+  const divider = isDarkMode ? "#2D3B34" : theme.divider;
+  const soft = isDarkMode ? "#1A221E" : theme.soft;
 
   const [range, setRange] = useState<Range>("This Week");
   const [loading, setLoading] = useState(true);
@@ -181,7 +181,7 @@ const SafetyAnalyticsScreen = ({ navigation }: any) => {
   );
 
   return (
-    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : "#F8FAFC"}>
+    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg}>
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
       <SafeAreaView style={{ flex: 1 }}>
         <XStack alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={16}>

@@ -16,8 +16,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useTheme } from "../theme/ThemeContext";
 
 const RequestDeviceScreen = ({ navigation }: any) => {
-  const { theme, isDarkMode } = useTheme();
-  const styles = getStyles(theme, isDarkMode);
+  const { theme, isDarkMode, isStromer } = useTheme();
+  const styles = getStyles(theme, isDarkMode, isStromer);
 
   // Forced Green Action Color
   const solidActionBg = "#00C48A";
@@ -166,7 +166,7 @@ const RequestDeviceScreen = ({ navigation }: any) => {
                   index === features.length - 1 && { borderBottomWidth: 0 }
                 ]}
               >
-                <View style={[styles.listIconBox, { backgroundColor: isDarkMode ? "#1A221E" : "#F8FAFC" }]}>
+                <View style={[styles.listIconBox, { backgroundColor: isDarkMode ? "#1A221E" : theme.softAlt }]}>
                   <MaterialCommunityIcons name={item.icon as any} size={18} color="#00C48A" />
                 </View>
                 <View style={{ flex: 1, paddingRight: 8 }}>
@@ -201,10 +201,10 @@ const RequestDeviceScreen = ({ navigation }: any) => {
   );
 };
 
-const getStyles = (theme: any, isDarkMode: boolean) => StyleSheet.create({
+const getStyles = (theme: any, isDarkMode: boolean, isStromer = false) => StyleSheet.create({
   container: { 
     flex: 1, 
-    backgroundColor: isDarkMode ? "#0B0F0D" : "#1E293B",
+    backgroundColor: isDarkMode ? "#0B0F0D" : isStromer ? theme.pageBg : "#1E293B",
   },
   floatingHeader: {
     position: "absolute",
@@ -221,7 +221,7 @@ const getStyles = (theme: any, isDarkMode: boolean) => StyleSheet.create({
     borderRadius: 21, 
     backgroundColor: isDarkMode ? "rgba(18,26,22,0.85)" : "#FFFFFF", 
     borderWidth: 1, 
-    borderColor: isDarkMode ? "#2D3B34" : "#E2E8F0", 
+    borderColor: isDarkMode ? "#2D3B34" : theme.divider, 
     justifyContent: "center", 
     alignItems: "center",
     shadowColor: "#000",
@@ -287,7 +287,7 @@ const getStyles = (theme: any, isDarkMode: boolean) => StyleSheet.create({
     backgroundColor: isDarkMode ? "#1A221E" : "#FFFFFF",
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: isDarkMode ? "#2D3B34" : "#F1F5F9",
+    borderColor: isDarkMode ? "#2D3B34" : theme.soft,
     overflow: "hidden",
     marginBottom: 24,
   },
@@ -296,7 +296,7 @@ const getStyles = (theme: any, isDarkMode: boolean) => StyleSheet.create({
     alignItems: "center",
     padding: 16,
     borderBottomWidth: 1,
-    borderBottomColor: isDarkMode ? "#2D3B34" : "#F1F5F9",
+    borderBottomColor: isDarkMode ? "#2D3B34" : theme.soft,
   },
   listIconBox: {
     width: 36,
@@ -320,10 +320,10 @@ const getStyles = (theme: any, isDarkMode: boolean) => StyleSheet.create({
   },
 
   badgesContainer: { flexDirection: "row", flexWrap: "wrap", paddingHorizontal: 24, gap: 8, marginBottom: 30 },
-  badgeChip: { flexDirection: "row", alignItems: "center", backgroundColor: isDarkMode ? "#1A221E" : "#F8FAFC", paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18, borderWidth: 1, borderColor: isDarkMode ? "#2D3B34" : "#F1F5F9" },
+  badgeChip: { flexDirection: "row", alignItems: "center", backgroundColor: isDarkMode ? "#1A221E" : theme.softAlt, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18, borderWidth: 1, borderColor: isDarkMode ? "#2D3B34" : theme.soft },
   badgeText: { fontSize: 11, fontFamily: "Sora_600SemiBold", color: theme.textPrimary },
 
-  footer: { paddingHorizontal: 20, paddingVertical: Platform.OS === "ios" ? 24 : 16, backgroundColor: isDarkMode ? "#121A16" : "#FFFFFF", borderTopWidth: 1, borderTopColor: isDarkMode ? "#1F2E27" : "#E2E8F0" },
+  footer: { paddingHorizontal: 20, paddingVertical: Platform.OS === "ios" ? 24 : 16, backgroundColor: isDarkMode ? "#121A16" : "#FFFFFF", borderTopWidth: 1, borderTopColor: isDarkMode ? "#1F2E27" : theme.divider },
   footerBtn: { flexDirection: "row", borderRadius: 20, paddingVertical: 18, alignItems: "center", justifyContent: "center", shadowColor: "#000", shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.15, shadowRadius: 12, elevation: 5 },
   footerBtnText: { fontSize: 15, fontFamily: "Sora_700Bold" },
 });

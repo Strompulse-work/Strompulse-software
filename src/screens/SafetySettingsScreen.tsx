@@ -17,9 +17,9 @@ import {
 const SafetySettingsScreen = ({ navigation }: any) => {
   const { theme, isDarkMode } = useTheme();
   const cardBg = isDarkMode ? "#121A16" : "#FFFFFF";
-  const cardBorder = isDarkMode ? "#2D3B34" : "#F1F5F9";
-  const inputBg = isDarkMode ? "#1A221E" : "#F8FAFC";
-  const inputBorder = isDarkMode ? "#2D3B34" : "#E2E8F0";
+  const cardBorder = isDarkMode ? "#2D3B34" : theme.soft;
+  const inputBg = isDarkMode ? "#1A221E" : theme.softAlt;
+  const inputBorder = isDarkMode ? "#2D3B34" : theme.divider;
 
   const [settings, setSettings] = useState<SecuritySettings>(DEFAULT_SECURITY_SETTINGS);
   const [userName, setUserName] = useState("Stromer");
@@ -141,7 +141,7 @@ const SafetySettingsScreen = ({ navigation }: any) => {
   ];
 
   return (
-    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : "#F8FAFC"}>
+    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg}>
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
       <SafeAreaView style={{ flex: 1 }}>
         <XStack alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={24}>

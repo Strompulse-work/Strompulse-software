@@ -75,7 +75,12 @@ const parseDbAlert = (dbAlert: any, isDarkMode: boolean) => {
   let senderName = meta.senderName || meta.sender_name || "";
 
   const isDelay = meta.kind === "delay" || (type.includes("emergency") && !title.toLowerCase().includes("sos"));
-  if (isDelay) {
+  const isCommunity = meta.kind === "community_added" || type.includes("community");
+  if (isCommunity) {
+    // "Taiwo added you to 👨‍👩‍👧 Family"
+    uiType = "community"; bg = isDarkMode ? "rgba(139,92,246,0.15)" : "#F3E8FF"; color = "#8B5CF6"; icon = "users";
+    if (!senderName) senderName = title.replace(/ added you to .*$/i, "").trim();
+  } else if (isDelay) {
     uiType = "delay"; bg = isDarkMode ? "rgba(245,158,11,0.12)" : "#FEF3C7"; color = "#F59E0B"; icon = "clock";
     if (!senderName) senderName = title.replace(/^🚨\s*/, "").replace(/('s journey is delayed| hasn't arrived)$/i, "").trim();
   } else if (type.includes("emergency") || title.toLowerCase().includes("sos")) {
@@ -109,6 +114,7 @@ const parseDbAlert = (dbAlert: any, isDarkMode: boolean) => {
     senderName: senderName || "Contact",
     coords: extractCoords(dbAlert, message),
     groupName: meta.groupName || null,
+    groupId: meta.groupId || null,
     recipientNames: Array.isArray(meta.recipientNames) ? meta.recipientNames : [],
     purpose: meta.purpose || null,
     // Set when the sender added their local security contact to SOS
@@ -388,6 +394,7 @@ const NotificationsScreen = ({ navigation }: any) => {
   ) : null;
 
   const sharedWithText = (item: any) => {
+    if (item.type === "community") return null; // the title already names the community
     const n = item.recipientNames?.length || 0;
     if (item.groupName) return `Shared with ${item.groupName}${n ? ` · ${n} people` : ""}`;
     if (n > 1) return `Also sent to ${n - 1} other${n - 1 === 1 ? "" : "s"}`;
@@ -401,7 +408,7 @@ const NotificationsScreen = ({ navigation }: any) => {
         const unreadCount = unreadCounts[tab];
         return (
           <TouchableOpacity key={tab} activeOpacity={0.8} onPress={() => setActiveTab(tab)} style={{ flex: 1 }}>
-            <XStack paddingVertical={10} alignItems="center" justifyContent="center" borderRadius={24} borderWidth={1} borderColor={isActive ? "transparent" : (isDarkMode ? "#2D3B34" : "#E2E8F0")} backgroundColor={isActive ? solidActionBg : "transparent"}>
+            <XStack paddingVertical={10} alignItems="center" justifyContent="center" borderRadius={24} borderWidth={1} borderColor={isActive ? "transparent" : (isDarkMode ? "#2D3B34" : theme.divider)} backgroundColor={isActive ? solidActionBg : "transparent"}>
               <TText fontFamily={isActive ? "Chirp-Heavy" : "Chirp-Bold"} fontSize={12} color={isActive ? solidActionIcon : (isDarkMode ? "#64748B" : "#94A3B8")}>{tab}</TText>
               {unreadCount > 0 && (
                 <YStack minWidth={16} height={16} borderRadius={8} backgroundColor="#EF4444" justifyContent="center" alignItems="center" paddingHorizontal={4} marginLeft={6}>
@@ -419,10 +426,10 @@ const NotificationsScreen = ({ navigation }: any) => {
     if (item.type === "journey") {
       return (
         <YStack position="relative" marginRight={14}>
-          <YStack width={44} height={44} borderRadius={22} backgroundColor={isDarkMode ? "#1A221E" : "#F1F5F9"} justifyContent="center" alignItems="center">
+          <YStack width={44} height={44} borderRadius={22} backgroundColor={isDarkMode ? "#1A221E" : theme.soft} justifyContent="center" alignItems="center">
             <TText fontSize={18} fontFamily="Chirp-Heavy" color={isDarkMode ? "#94A3B8" : "#64748B"}>{item.senderName.charAt(0).toUpperCase()}</TText>
           </YStack>
-          <YStack position="absolute" bottom={-2} right={-2} width={16} height={16} borderRadius={8} backgroundColor={isDarkMode ? "#121A16" : "#FFFFFF"} justifyContent="center" alignItems="center" borderWidth={1} borderColor={isDarkMode ? "#2D3B34" : "#E2E8F0"}>
+          <YStack position="absolute" bottom={-2} right={-2} width={16} height={16} borderRadius={8} backgroundColor={isDarkMode ? "#121A16" : "#FFFFFF"} justifyContent="center" alignItems="center" borderWidth={1} borderColor={isDarkMode ? "#2D3B34" : theme.divider}>
             <Feather name="navigation" size={8} color="#00C48A" />
           </YStack>
         </YStack>
@@ -449,8 +456,8 @@ const NotificationsScreen = ({ navigation }: any) => {
   const showInitialLoader = loading && supabaseAlerts.length === 0 && derivedPowerAlerts.length === 0;
 
   return (
-    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : "#F8FAFC"}>
-      <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} backgroundColor={isDarkMode ? "#0B0F0D" : "#F8FAFC"} />
+    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg}>
+      <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg} />
       <SafeAreaView style={{ flex: 1 }}>
         <XStack justifyContent="center" alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={20}>
           <TText style={{ fontFamily: "SoraTitle-Bold", fontSize: 18 }} color={theme.textPrimary}>Notifications</TText>
@@ -469,7 +476,7 @@ const NotificationsScreen = ({ navigation }: any) => {
 
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 120 }}>
           {showFeatured && (
-            <YStack backgroundColor={isDarkMode ? "#121A16" : "#FFFFFF"} borderRadius={24} marginBottom={24} borderWidth={1.5} borderColor={activeSosAlert ? "#EF4444" : activeJourneyAlert ? "#00C48A" : (isDarkMode ? "#2D3B34" : "#E2E8F0")} overflow="hidden" shadowColor={activeSosAlert ? "#EF4444" : "#00C48A"} shadowOffset={{ width: 0, height: 4 }} shadowOpacity={0.12} shadowRadius={12} elevation={6}>
+            <YStack backgroundColor={isDarkMode ? "#121A16" : "#FFFFFF"} borderRadius={24} marginBottom={24} borderWidth={1.5} borderColor={activeSosAlert ? "#EF4444" : activeJourneyAlert ? "#00C48A" : (isDarkMode ? "#2D3B34" : theme.divider)} overflow="hidden" shadowColor={activeSosAlert ? "#EF4444" : "#00C48A"} shadowOffset={{ width: 0, height: 4 }} shadowOpacity={0.12} shadowRadius={12} elevation={6}>
               {/* --- SOS half --- */}
               {activeSosAlert && (
                 <YStack padding={18} backgroundColor={isDarkMode ? "rgba(239,68,68,0.06)" : "#FFF7F7"}>
@@ -514,14 +521,14 @@ const NotificationsScreen = ({ navigation }: any) => {
                   <TText fontSize={12} fontFamily="Chirp-Medium" color={theme.textSecondary} lineHeight={18}>
                     If someone who added you as an emergency contact sends an SOS, it appears here with their live location.
                   </TText>
-                  <XStack marginTop={12} backgroundColor={isDarkMode ? "#1A221E" : "#F1F5F9"} borderRadius={14} paddingVertical={12} justifyContent="center" alignItems="center" gap={8} opacity={0.7}>
+                  <XStack marginTop={12} backgroundColor={isDarkMode ? "#1A221E" : theme.soft} borderRadius={14} paddingVertical={12} justifyContent="center" alignItems="center" gap={8} opacity={0.7}>
                     <Feather name="map-pin" size={15} color={theme.textSecondary} />
                     <TText fontSize={14} fontFamily="Chirp-Bold" color={theme.textSecondary}>View Location</TText>
                   </XStack>
                 </YStack>
               )}
 
-              <YStack height={1} backgroundColor={isDarkMode ? "#2D3B34" : "#F1F5F9"} />
+              <YStack height={1} backgroundColor={isDarkMode ? "#2D3B34" : theme.soft} />
 
               {/* --- Journey share half --- */}
               {activeJourneyAlert && (
@@ -565,7 +572,7 @@ const NotificationsScreen = ({ navigation }: any) => {
                   <TText fontSize={12} fontFamily="Chirp-Medium" color={theme.textSecondary} lineHeight={18}>
                     When a contact or community shares a journey with you, you can follow their live movement from here.
                   </TText>
-                  <XStack marginTop={12} backgroundColor={isDarkMode ? "#1A221E" : "#F1F5F9"} borderRadius={14} paddingVertical={12} justifyContent="center" alignItems="center" gap={8} opacity={0.7}>
+                  <XStack marginTop={12} backgroundColor={isDarkMode ? "#1A221E" : theme.soft} borderRadius={14} paddingVertical={12} justifyContent="center" alignItems="center" gap={8} opacity={0.7}>
                     <Feather name="navigation" size={15} color={theme.textSecondary} />
                     <TText fontSize={14} fontFamily="Chirp-Bold" color={theme.textSecondary}>Follow the Journey</TText>
                   </XStack>
@@ -593,7 +600,7 @@ const NotificationsScreen = ({ navigation }: any) => {
               <YStack key={groupKey} marginBottom={24}>
                 <TText fontSize={11} fontFamily="Chirp-Bold" letterSpacing={1.5} color={theme.textSecondary} marginBottom={12} marginLeft={4}>{groupKey.toUpperCase()}</TText>
                 {groupedNotifs[groupKey].map((item: any) => (
-                  <XStack key={item.id} backgroundColor={isDarkMode ? "#121A16" : "#FFFFFF"} borderRadius={20} padding={16} marginBottom={12} borderWidth={1} borderColor={isDarkMode ? "#2D3B34" : "#E2E8F0"} alignItems="flex-start" opacity={item.isUnread ? 1 : (isDarkMode ? 0.6 : 0.55)}>
+                  <XStack key={item.id} backgroundColor={isDarkMode ? "#121A16" : "#FFFFFF"} borderRadius={20} padding={16} marginBottom={12} borderWidth={1} borderColor={isDarkMode ? "#2D3B34" : theme.divider} alignItems="flex-start" opacity={item.isUnread ? 1 : (isDarkMode ? 0.6 : 0.55)}>
                     {renderCardIcon(item)}
                     <YStack flex={1} marginTop={2}>
                       <XStack justifyContent="space-between" alignItems="center" marginBottom={4}>
@@ -604,6 +611,15 @@ const NotificationsScreen = ({ navigation }: any) => {
 
                       {!!sharedWithText(item) && <TText fontSize={11} fontFamily="Chirp-Medium" color={theme.textSecondary} marginTop={4}>{sharedWithText(item)}</TText>}
                       {item.type === "sos" && <LocalSecurityTag item={item} />}
+                      {item.type === "community" && <ActionPill label="View Community" icon="users" color="#8B5CF6" solid onPress={() => {
+                        setReadIds((prev) => {
+                          if (prev.has(item.id)) return prev;
+                          const next = new Set(prev); next.add(item.id);
+                          AsyncStorage.setItem(READ_KEY, JSON.stringify([...next])).then(notifyNotificationsChanged);
+                          return next;
+                        });
+                        navigation.navigate("CommunitiesScreen");
+                      }} />}
                       {item.type === "journey" && <ActionPill label="Follow the Journey" icon="navigation" color="#00C48A" solid onPress={() => openTracking(item, "journey")} />}
                       {item.type === "delay" && <ActionPill label="View Location" icon="clock" color="#F59E0B" solid onPress={() => openTracking(item, "journey")} />}
                       {item.type === "journey_end" && <ActionPill label="View Journey" icon="flag" color="#00C48A" onPress={() => openTracking(item, "journey")} />}

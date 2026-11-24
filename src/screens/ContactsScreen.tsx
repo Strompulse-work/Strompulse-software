@@ -57,7 +57,7 @@ const lookupStrompulseUsers = async (phones: string[]): Promise<Record<string, s
 const ContactsScreen = ({ navigation }: any) => {
   const { theme, isDarkMode } = useTheme();
   const cardBg = isDarkMode ? "#121A16" : "#FFFFFF";
-  const divider = isDarkMode ? "#2D3B34" : "#E2E8F0";
+  const divider = isDarkMode ? "#2D3B34" : theme.divider;
 
   const [savedContacts, setSavedContacts] = useState<any[]>([]);
   const [phoneContacts, setPhoneContacts] = useState<any[]>([]);
@@ -316,7 +316,7 @@ const ContactsScreen = ({ navigation }: any) => {
   );
 
   return (
-    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : "#F8FAFC"}>
+    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg}>
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
       <SafeAreaView style={{ flex: 1 }}>
         {Header}
@@ -367,7 +367,7 @@ const ContactsScreen = ({ navigation }: any) => {
                   const saved = isAdded ? savedContacts.find((c) => phoneKey(c.phone) === key) : null;
                   const onApp = !!registered[key];
                   return (
-                    <XStack paddingVertical={12} alignItems="center" borderBottomWidth={1} borderColor={isDarkMode ? "#1F2E27" : "#F1F5F9"}>
+                    <XStack paddingVertical={12} alignItems="center" borderBottomWidth={1} borderColor={isDarkMode ? "#1F2E27" : theme.soft}>
                       <YStack marginRight={14}><Avatar c={item} size={40} /></YStack>
                       <YStack flex={1} paddingRight={8}>
                         <TText fontSize={14} fontFamily="Chirp-Bold" color={theme.textPrimary} numberOfLines={1}>{item.name}</TText>

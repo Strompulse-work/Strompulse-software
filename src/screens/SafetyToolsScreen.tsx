@@ -15,7 +15,7 @@ import {
 const SafetyToolsScreen = ({ navigation }: any) => {
   const { theme, isDarkMode } = useTheme();
   const cardBg = isDarkMode ? "#121A16" : "#FFFFFF";
-  const divider = isDarkMode ? "#2D3B34" : "#F1F5F9";
+  const divider = isDarkMode ? "#2D3B34" : theme.soft;
 
   const [permission, requestPermission] = useCameraPermissions();
   const [isFlashlightOn, setIsFlashlightOn] = useState(false);
@@ -195,7 +195,7 @@ const SafetyToolsScreen = ({ navigation }: any) => {
   );
 
   return (
-    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : "#F8FAFC"}>
+    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg}>
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
 
       <Modal visible={isFakeCallVisible} animationType="fade" transparent={false} onRequestClose={endFakeCall}>
@@ -242,7 +242,7 @@ const SafetyToolsScreen = ({ navigation }: any) => {
 
       <SafeAreaView style={{ flex: 1 }}>
         <XStack alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={24}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: isDarkMode ? "#1A221E" : "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: isDarkMode ? "#2D3B34" : "#E2E8F0" }}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: isDarkMode ? "#1A221E" : "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: isDarkMode ? "#2D3B34" : theme.divider }}>
             <Feather name="chevron-left" size={20} color={theme.textPrimary} />
           </TouchableOpacity>
           <YStack marginLeft={16}>
@@ -260,7 +260,7 @@ const SafetyToolsScreen = ({ navigation }: any) => {
               subtitle={isFakeCallPending ? "Your phone will ring in 3 seconds..." : `Simulate a call from "${settings.fakeCallName}" to exit a situation`}
               onPress={startFakeCallSequence}
               trailing={
-                <YStack paddingHorizontal={12} paddingVertical={8} borderRadius={14} backgroundColor={isFakeCallPending ? (isDarkMode ? "#2D3B34" : "#E2E8F0") : "#F59E0B"}>
+                <YStack paddingHorizontal={12} paddingVertical={8} borderRadius={14} backgroundColor={isFakeCallPending ? (isDarkMode ? "#2D3B34" : theme.divider) : "#F59E0B"}>
                   <TText fontFamily="Chirp-Bold" fontSize={11} color={isFakeCallPending ? theme.textSecondary : "#FFF"}>{isFakeCallPending ? "Ringing..." : "Start"}</TText>
                 </YStack>
               }
@@ -281,7 +281,7 @@ const SafetyToolsScreen = ({ navigation }: any) => {
               title="Flashlight" titleColor={isFlashlightOn ? "#00C48A" : undefined}
               subtitle={isFlashlightOn ? (cameraReady ? "Torch is ON — stays on until you switch it off" : "Turning on...") : "Turn on your device flashlight"}
               onPress={toggleFlashlight}
-              trailing={<Switch value={isFlashlightOn} onValueChange={toggleFlashlight} trackColor={{ false: isDarkMode ? "#2D3B34" : "#E2E8F0", true: "#00C48A" }} thumbColor="#FFFFFF" />}
+              trailing={<Switch value={isFlashlightOn} onValueChange={toggleFlashlight} trackColor={{ false: isDarkMode ? "#2D3B34" : theme.divider, true: "#00C48A" }} thumbColor="#FFFFFF" />}
             />
           </YStack>
 

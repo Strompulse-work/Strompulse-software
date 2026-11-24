@@ -27,7 +27,7 @@ const EmergencyMapScreen = ({ navigation, route }: any) => {
   const { theme, isDarkMode } = useTheme();
   const mapRef = useRef<MapView>(null);
   const cardBg = isDarkMode ? "#121A16" : "#FFFFFF";
-  const divider = isDarkMode ? "#2D3B34" : "#F1F5F9";
+  const divider = isDarkMode ? "#2D3B34" : theme.soft;
 
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(
     route.params?.userLat && route.params?.userLng ? { lat: route.params.userLat, lng: route.params.userLng } : null
@@ -168,11 +168,11 @@ const EmergencyMapScreen = ({ navigation, route }: any) => {
   );
 
   return (
-    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : "#F8FAFC"}>
+    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg}>
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
       <SafeAreaView style={{ flex: 1 }}>
         <XStack alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={16}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: isDarkMode ? "#1A221E" : "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: isDarkMode ? "#2D3B34" : "#E2E8F0" }}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: isDarkMode ? "#1A221E" : "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: isDarkMode ? "#2D3B34" : theme.divider }}>
             <Feather name="chevron-left" size={20} color={theme.textPrimary} />
           </TouchableOpacity>
           <YStack marginLeft={16}>
@@ -187,7 +187,7 @@ const EmergencyMapScreen = ({ navigation, route }: any) => {
             const color = f === "all" ? "#00C48A" : TYPE_STYLE[f].color;
             return (
               <TouchableOpacity key={f} style={{ flex: 1 }} onPress={() => setFilter(f)}>
-                <XStack paddingVertical={8} borderRadius={14} borderWidth={1} borderColor={active ? color : (isDarkMode ? "#2D3B34" : "#E2E8F0")} backgroundColor={active ? `${color}1A` : cardBg} justifyContent="center" alignItems="center" gap={4}>
+                <XStack paddingVertical={8} borderRadius={14} borderWidth={1} borderColor={active ? color : (isDarkMode ? "#2D3B34" : theme.divider)} backgroundColor={active ? `${color}1A` : cardBg} justifyContent="center" alignItems="center" gap={4}>
                   {f !== "all" && <Feather name={TYPE_STYLE[f].icon} size={11} color={active ? color : theme.textSecondary} />}
                   <TText fontFamily="Chirp-Bold" fontSize={11} color={active ? color : theme.textSecondary} numberOfLines={1}>{f === "all" ? "All" : TYPE_STYLE[f].chip}</TText>
                 </XStack>
@@ -196,7 +196,7 @@ const EmergencyMapScreen = ({ navigation, route }: any) => {
           })}
         </XStack>
 
-        <YStack height={240} marginHorizontal={24} borderRadius={24} overflow="hidden" borderWidth={1} borderColor={isDarkMode ? "#2D3B34" : "#E2E8F0"} marginBottom={20}>
+        <YStack height={240} marginHorizontal={24} borderRadius={24} overflow="hidden" borderWidth={1} borderColor={isDarkMode ? "#2D3B34" : theme.divider} marginBottom={20}>
           {!coords ? (
             <YStack flex={1} justifyContent="center" alignItems="center"><ActivityIndicator color="#00C48A" /></YStack>
           ) : (

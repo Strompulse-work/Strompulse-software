@@ -10,6 +10,7 @@ import { XStack, YStack, Text as TText } from "tamagui";
 import { Feather, Ionicons } from "@expo/vector-icons";
 import Svg, { Rect, Text as SvgText, Line } from "react-native-svg";
 import { useTheme } from "../theme/ThemeContext";
+import ThemeModeSelector from "../components/ThemeModeSelector";
 import { useAllGridDevices, parseStromTimestamp } from "../hooks/useDeviceData";
 import { DEVICE_LOCATIONS, CITIES } from "../constants/gridLocations";
 import CustomMapView from "../components/CustomMapView";
@@ -20,7 +21,7 @@ import NetInfo from "@react-native-community/netinfo";
 
 const { height, width } = Dimensions.get("window");
 // Map height chosen so the whole Home tab (city, tabs, home address, map, hardware card) fits on one screen
-const HOME_MAP_HEIGHT = Math.max(230, Math.min(480, height - 535));
+const HOME_MAP_HEIGHT = Math.max(230, Math.min(500, height - 505)); // +30 px from removing the header pill
 // On short screens the search-result card covers the whole map and uses a tighter layout
 const COMPACT_RESULT_CARD = HOME_MAP_HEIGHT < 380;
 const MAX_TRUSTED_GAP_MS = 4 * 60 * 60 * 1000;
@@ -272,10 +273,10 @@ const SyncNotice = ({ visible, isDarkMode }: any) => {
 type Range = "Today" | "This Week" | "This Month";
 
 const ElectricityScreen = ({ navigation }: any) => {
-  const { theme, isDarkMode, toggleDarkMode } = useTheme();
+  const { theme, isDarkMode } = useTheme();
   const cardBg = isDarkMode ? "#121A16" : "#FFFFFF";
-  const softBg = isDarkMode ? "#1A221E" : "#F8FAFC";
-  const divider = isDarkMode ? "#2D3B34" : "#E2E8F0";
+  const softBg = isDarkMode ? "#1A221E" : theme.softAlt;
+  const divider = isDarkMode ? "#2D3B34" : theme.divider;
 
   const [activeTab, setActiveTab] = useState<"map" | "communities" | "stats">("map");
   const [selectedCity, setSelectedCity] = useState("Ibadan");
@@ -480,7 +481,7 @@ const ElectricityScreen = ({ navigation }: any) => {
   const xTitleFor = (r: Range) => (r === "Today" ? "Hour of day" : r === "This Week" ? "Day of week" : "Week of month");
 
   const renderRangeSelector = (value: Range, onChange: (r: Range) => void) => (
-    <XStack backgroundColor={isDarkMode ? "#121A16" : "#F1F5F9"} borderRadius={12} padding={4} alignSelf="flex-start">
+    <XStack backgroundColor={isDarkMode ? "#121A16" : theme.soft} borderRadius={12} padding={4} alignSelf="flex-start">
       {(["Today", "This Week", "This Month"] as Range[]).map((r) => (
         <TouchableOpacity key={r} onPress={() => onChange(r)} style={{ paddingVertical: 6, paddingHorizontal: 12, backgroundColor: value === r ? "#00C48A" : "transparent", borderRadius: 8 }}>
           <TText fontSize={11} fontFamily="Chirp-Bold" color={value === r ? "#FFFFFF" : theme.textSecondary}>{r === "Today" ? "Today" : r === "This Week" ? "This week" : "This month"}</TText>
@@ -681,7 +682,7 @@ const ElectricityScreen = ({ navigation }: any) => {
 
   if (devicesLoading && devices.length === 0) {
     return (
-      <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : "#F8FAFC"} justifyContent="center" alignItems="center">
+      <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg} justifyContent="center" alignItems="center">
         <ActivityIndicator size="large" color="#00C48A" />
       </YStack>
     );
@@ -697,12 +698,12 @@ const ElectricityScreen = ({ navigation }: any) => {
   const homeBorderColor = defaultLocStatus ? statusColor(defaultLocStatus) : "#00C48A";
 
   return (
-    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : "#F8FAFC"}>
-      <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} backgroundColor={isDarkMode ? "#0B0F0D" : "#F8FAFC"} />
+    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg}>
+      <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg} />
       <SyncNotice visible={showSyncNotice} isDarkMode={isDarkMode} />
 
       <SafeAreaView style={{ flex: 1 }}>
-        {/* Header — "LIVE GRID STATUS" sits above the line */}
+        {/* Header */}
         <YStack paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={12} borderBottomWidth={1} borderBottomColor={divider}>
           <XStack alignItems="center" justifyContent="space-between">
             <Image source={require("../../assets/images/strompulselogo.png")} style={{ width: 40, height: 40, resizeMode: "contain" }} />
@@ -713,16 +714,12 @@ const ElectricityScreen = ({ navigation }: any) => {
               </YStack>
             </TouchableOpacity>
           </XStack>
-          <XStack alignSelf="center" alignItems="center" gap={6} marginTop={8} backgroundColor={isDarkMode ? "rgba(0,196,138,0.1)" : "#ECFDF5"} paddingHorizontal={12} paddingVertical={5} borderRadius={16} borderWidth={1} borderColor={isDarkMode ? "#047857" : "#A7F3D0"}>
-            <YStack width={6} height={6} borderRadius={3} backgroundColor="#00C48A" />
-            <TText fontFamily="Chirp-Bold" fontSize={11} color="#00C48A" letterSpacing={0.5}>LIVE GRID STATUS</TText>
-          </XStack>
         </YStack>
 
         <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 120 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#00C48A" />}>
           {/* City selector (below the line) */}
           <YStack zIndex={10000} marginHorizontal={24} marginBottom={14} marginTop={18}>
-            <YStack position="absolute" top={-8} left={20} backgroundColor={isDarkMode ? "#0B0F0D" : "#F8FAFC"} paddingHorizontal={4} zIndex={10}>
+            <YStack position="absolute" top={-8} left={20} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg} paddingHorizontal={4} zIndex={10}>
               <TText fontSize={11} fontFamily="Chirp-Heavy" color={theme.textPrimary} letterSpacing={0.5}>SELECT YOUR CITY</TText>
             </YStack>
             <TouchableOpacity activeOpacity={0.8} onPress={() => setIsCityDropdownOpen(!isCityDropdownOpen)}>
@@ -771,7 +768,7 @@ const ElectricityScreen = ({ navigation }: any) => {
             <YStack zIndex={9000} marginHorizontal={24} marginBottom={12}>
               {/* Same floating label style as "SELECT YOUR CITY" */}
               <YStack marginTop={8}>
-              <YStack position="absolute" top={-8} left={20} backgroundColor={isDarkMode ? "#0B0F0D" : "#F8FAFC"} paddingHorizontal={4} zIndex={10}>
+              <YStack position="absolute" top={-8} left={20} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg} paddingHorizontal={4} zIndex={10}>
                 <TText fontSize={11} fontFamily="Chirp-Heavy" color={theme.textPrimary} letterSpacing={0.5}>SELECT YOUR HOME ADDRESS</TText>
               </YStack>
               {!defaultLocation ? (
@@ -897,7 +894,7 @@ const ElectricityScreen = ({ navigation }: any) => {
                       {/* soft tint so the card reads as a status panel */}
                       <YStack position="absolute" top={0} left={0} right={0} bottom={0} backgroundColor={`${c}0F`} />
                       <TouchableOpacity onPress={clearMapSearch} style={{ position: "absolute", top: 12, right: 12, zIndex: 2 }} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                        <YStack width={30} height={30} borderRadius={15} backgroundColor={isDarkMode ? "#1A221E" : "#F1F5F9"} justifyContent="center" alignItems="center">
+                        <YStack width={30} height={30} borderRadius={15} backgroundColor={isDarkMode ? "#1A221E" : theme.soft} justifyContent="center" alignItems="center">
                           <Feather name="x" size={15} color={theme.textSecondary} />
                         </YStack>
                       </TouchableOpacity>
@@ -1026,7 +1023,7 @@ const ElectricityScreen = ({ navigation }: any) => {
       <Modal visible={isLocModalVisible} animationType="slide" transparent onRequestClose={() => setIsLocModalVisible(false)}>
         <YStack flex={1} backgroundColor="rgba(0,0,0,0.6)" justifyContent="flex-end">
           <TouchableOpacity style={{ flex: 1 }} onPress={() => setIsLocModalVisible(false)} />
-          <YStack backgroundColor={isDarkMode ? "#0B0F0D" : "#F8FAFC"} borderTopLeftRadius={32} borderTopRightRadius={32} paddingHorizontal={24} paddingTop={16} height={height * 0.88}>
+          <YStack backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg} borderTopLeftRadius={32} borderTopRightRadius={32} paddingHorizontal={24} paddingTop={16} height={height * 0.88}>
             <XStack alignItems="center" justifyContent="center" marginBottom={16}>
               <YStack width={40} height={4} borderRadius={2} backgroundColor={divider} />
               <TouchableOpacity onPress={() => setIsLocModalVisible(false)} style={{ position: "absolute", right: 0 }} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
@@ -1087,7 +1084,7 @@ const ElectricityScreen = ({ navigation }: any) => {
                     </TText>
                   </XStack>
                   <TouchableOpacity onPress={saveDefaultLocation} disabled={!selectedLocResult || isSavingLoc}>
-                    <YStack backgroundColor={selectedLocResult ? "#00C48A" : (isDarkMode ? "#1A221E" : "#E2E8F0")} height={52} paddingHorizontal={18} borderRadius={14} justifyContent="center" alignItems="center">
+                    <YStack backgroundColor={selectedLocResult ? "#00C48A" : (isDarkMode ? "#1A221E" : theme.divider)} height={52} paddingHorizontal={18} borderRadius={14} justifyContent="center" alignItems="center">
                       {isSavingLoc ? <ActivityIndicator color="#FFF" /> : (
                         <TText fontFamily="Chirp-Bold" fontSize={14} color={selectedLocResult ? "#FFF" : theme.textSecondary}>{defaultLocation ? "Confirm" : "Save"}</TText>
                       )}
@@ -1157,7 +1154,7 @@ const ElectricityScreen = ({ navigation }: any) => {
               <TouchableOpacity onPress={() => toggleSidebar(false)} style={{ alignSelf: "flex-end", padding: 8, marginBottom: 12 }}>
                 <Feather name="x" size={24} color={theme.textPrimary} />
               </TouchableOpacity>
-              <TouchableOpacity activeOpacity={0.8} onPress={() => { toggleSidebar(false); navigation.navigate("Profile"); }} style={{ flexDirection: "row", alignItems: "center", marginBottom: 28, paddingBottom: 20, borderBottomWidth: 1, borderBottomColor: isDarkMode ? "#1F2E27" : "#F1F5F9" }}>
+              <TouchableOpacity activeOpacity={0.8} onPress={() => { toggleSidebar(false); navigation.navigate("Profile"); }} style={{ flexDirection: "row", alignItems: "center", marginBottom: 28, paddingBottom: 20, borderBottomWidth: 1, borderBottomColor: isDarkMode ? "#1F2E27" : theme.soft }}>
                 {displayAvatar ? (
                   <Image source={{ uri: displayAvatar }} style={{ width: 56, height: 56, borderRadius: 28, borderWidth: 2, borderColor: "#00C48A", marginRight: 14 }} />
                 ) : (
@@ -1171,7 +1168,7 @@ const ElectricityScreen = ({ navigation }: any) => {
                 </YStack>
               </TouchableOpacity>
 
-              <YStack gap={4} marginBottom={28} paddingBottom={20} borderBottomWidth={1} borderBottomColor={isDarkMode ? "#1F2E27" : "#F1F5F9"}>
+              <YStack gap={4} marginBottom={28} paddingBottom={20} borderBottomWidth={1} borderBottomColor={isDarkMode ? "#1F2E27" : theme.soft}>
                 <TouchableOpacity onPress={() => { toggleSidebar(false); navigation.navigate("Profile"); }} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 16 }}>
                   <Feather name="user" size={20} color={theme.textPrimary} />
                   <TText fontFamily="Chirp-Bold" fontSize={15} color={theme.textPrimary}>Profile</TText>
@@ -1195,13 +1192,7 @@ const ElectricityScreen = ({ navigation }: any) => {
               </YStack>
 
               <YStack gap={4}>
-                <XStack paddingVertical={14} alignItems="center" justifyContent="space-between">
-                  <XStack alignItems="center" gap={16}>
-                    <Feather name="moon" size={20} color={theme.textPrimary} />
-                    <TText fontFamily="Chirp-Bold" fontSize={15} color={theme.textPrimary}>Dark Mode</TText>
-                  </XStack>
-                  <Switch value={isDarkMode} onValueChange={() => toggleDarkMode()} trackColor={{ false: theme.border, true: "#00C48A" }} thumbColor="#FFFFFF" />
-                </XStack>
+                <ThemeModeSelector />
                 <TouchableOpacity onPress={() => { toggleSidebar(false); navigation.navigate("SettingsScreen", { currentName: fullName, currentImage: displayAvatar }); }} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 16 }}>
                   <Feather name="settings" size={20} color={theme.textPrimary} />
                   <TText fontFamily="Chirp-Bold" fontSize={15} color={theme.textPrimary}>Settings</TText>

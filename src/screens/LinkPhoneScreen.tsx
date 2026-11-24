@@ -118,7 +118,7 @@ const LinkPhoneScreen = ({ navigation }: any) => {
 };
 
 const getStyles = (theme: any, isDarkMode: boolean) => StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: isDarkMode ? "#0B0F0D" : "#F4F6F8" },
+  safeArea: { flex: 1, backgroundColor: isDarkMode ? "#0B0F0D" : theme.pageBg },
   container: { flex: 1 },
   content: { flex: 1, paddingHorizontal: 24, justifyContent: "center" },
   
@@ -126,8 +126,8 @@ const getStyles = (theme: any, isDarkMode: boolean) => StyleSheet.create({
   title: { fontSize: 24, fontFamily: "Sora_800ExtraBold", color: theme.textPrimary, textAlign: "center", marginBottom: 12 },
   subtitle: { fontSize: 13, fontFamily: "Sora_500Medium", color: theme.textSecondary, textAlign: "center", lineHeight: 22, marginBottom: 40, paddingHorizontal: 10 },
   
-  inputContainer: { flexDirection: "row", alignItems: "center", backgroundColor: isDarkMode ? "#121A16" : "#FFFFFF", borderRadius: 16, borderWidth: 1, borderColor: isDarkMode ? "#2D3B34" : "#E2E8F0", height: 60, marginBottom: 16, overflow: "hidden" },
-  prefixBox: { backgroundColor: isDarkMode ? "#1A221E" : "#F1F5F9", paddingHorizontal: 16, height: "100%", justifyContent: "center", borderRightWidth: 1, borderRightColor: isDarkMode ? "#2D3B34" : "#E2E8F0" },
+  inputContainer: { flexDirection: "row", alignItems: "center", backgroundColor: isDarkMode ? "#121A16" : "#FFFFFF", borderRadius: 16, borderWidth: 1, borderColor: isDarkMode ? "#2D3B34" : theme.divider, height: 60, marginBottom: 16, overflow: "hidden" },
+  prefixBox: { backgroundColor: isDarkMode ? "#1A221E" : theme.soft, paddingHorizontal: 16, height: "100%", justifyContent: "center", borderRightWidth: 1, borderRightColor: isDarkMode ? "#2D3B34" : theme.divider },
   prefixText: { fontSize: 14, fontFamily: "Sora_700Bold", color: theme.textPrimary },
   input: { flex: 1, height: "100%", paddingHorizontal: 16, fontSize: 16, fontFamily: "Sora_600SemiBold", color: theme.textPrimary },
   

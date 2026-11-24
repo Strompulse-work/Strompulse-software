@@ -18,6 +18,7 @@ import {
 import { XStack, YStack, Text as TText } from "tamagui";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useTheme } from "../theme/ThemeContext";
+import ThemeModeSelector from "../components/ThemeModeSelector";
 import { useFocusEffect } from "@react-navigation/native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import AuthService from "../services/authService";
@@ -25,7 +26,7 @@ import AuthService from "../services/authService";
 const { width } = Dimensions.get("window");
 
 const PrivateDashboardScreen = ({ navigation }: any) => {
-  const { theme, isDarkMode, toggleDarkMode } = useTheme();
+  const { theme, isDarkMode } = useTheme();
   const [pin, setPin] = useState("");
   const pinInputRef = useRef<TextInput>(null);
 
@@ -91,8 +92,8 @@ const PrivateDashboardScreen = ({ navigation }: any) => {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
       <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-        <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : "#F4F7F9"}>
-          <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} backgroundColor={isDarkMode ? "#0B0F0D" : "#F4F7F9"} />
+        <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg}>
+          <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg} />
 
           <SafeAreaView style={{ flex: 1 }}>
             
@@ -119,7 +120,7 @@ const PrivateDashboardScreen = ({ navigation }: any) => {
                 <TText fontSize={13} fontFamily="Chirp-Medium" textAlign="center" lineHeight={20} marginBottom={32} color={theme.textSecondary} paddingHorizontal={8}>Enter your personal access pin that came with your delivered private device </TText>
 
                 <TouchableOpacity activeOpacity={1} onPress={() => pinInputRef.current?.focus()} style={{ width: "100%", alignItems: "center" }}>
-                  <XStack width="80%" height={56} borderRadius={28} borderWidth={1} borderColor={isDarkMode ? "#2D3B34" : "#E2E8F0"} backgroundColor={isDarkMode ? "#1A221E" : "#FFFFFF"} justifyContent="center" alignItems="center" gap={24} marginBottom={24}>
+                  <XStack width="80%" height={56} borderRadius={28} borderWidth={1} borderColor={isDarkMode ? "#2D3B34" : theme.divider} backgroundColor={isDarkMode ? "#1A221E" : "#FFFFFF"} justifyContent="center" alignItems="center" gap={24} marginBottom={24}>
                     {[...Array(PIN_LENGTH)].map((_, index) => {
                       const isFilled = index < pin.length;
                       return (
@@ -164,13 +165,13 @@ const PrivateDashboardScreen = ({ navigation }: any) => {
       {isSidebarOpen && (
         <YStack position="absolute" top={0} left={0} right={0} bottom={0} zIndex={99999}>
           <TouchableOpacity style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)" }} activeOpacity={1} onPress={() => toggleSidebar(false)} />
-          <Animated.View style={{ position: "absolute", top: 0, bottom: 0, right: 0, width: width * 0.78, backgroundColor: isDarkMode ? "#121A16" : "#FFFFFF", transform: [{ translateX: sidebarAnim }], paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight || 24 : 50, paddingHorizontal: 20, borderLeftWidth: 1, borderLeftColor: isDarkMode ? "#2D3B34" : "#E2E8F0", elevation: 20, shadowColor: "#000", shadowOffset: { width: -5, height: 0 }, shadowOpacity: 0.3, shadowRadius: 15 }}>
+          <Animated.View style={{ position: "absolute", top: 0, bottom: 0, right: 0, width: width * 0.78, backgroundColor: isDarkMode ? "#121A16" : "#FFFFFF", transform: [{ translateX: sidebarAnim }], paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight || 24 : 50, paddingHorizontal: 20, borderLeftWidth: 1, borderLeftColor: isDarkMode ? "#2D3B34" : theme.divider, elevation: 20, shadowColor: "#000", shadowOffset: { width: -5, height: 0 }, shadowOpacity: 0.3, shadowRadius: 15 }}>
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
               <TouchableOpacity onPress={() => toggleSidebar(false)} style={{ alignSelf: "flex-end", padding: 8, marginBottom: 12 }}>
                 <Feather name="x" size={24} color={theme.textPrimary} />
               </TouchableOpacity>
 
-              <TouchableOpacity activeOpacity={0.8} onPress={() => { toggleSidebar(false); navigation.navigate("Profile"); }} style={{ flexDirection: "row", alignItems: "center", marginBottom: 28, paddingBottom: 20, borderBottomWidth: 1, borderBottomColor: isDarkMode ? "#1F2E27" : "#F1F5F9" }}>
+              <TouchableOpacity activeOpacity={0.8} onPress={() => { toggleSidebar(false); navigation.navigate("Profile"); }} style={{ flexDirection: "row", alignItems: "center", marginBottom: 28, paddingBottom: 20, borderBottomWidth: 1, borderBottomColor: isDarkMode ? "#1F2E27" : theme.soft }}>
                 {displayAvatar ? (
                   <Image source={{ uri: displayAvatar }} style={{ width: 56, height: 56, borderRadius: 28, borderWidth: 2, borderColor: "#00C48A", marginRight: 14 }} />
                 ) : (
@@ -184,7 +185,7 @@ const PrivateDashboardScreen = ({ navigation }: any) => {
                 </YStack>
               </TouchableOpacity>
 
-              <YStack gap={4} marginBottom={28} paddingBottom={20} borderBottomWidth={1} borderBottomColor={isDarkMode ? "#1F2E27" : "#F1F5F9"}>
+              <YStack gap={4} marginBottom={28} paddingBottom={20} borderBottomWidth={1} borderBottomColor={isDarkMode ? "#1F2E27" : theme.soft}>
                 <TouchableOpacity onPress={() => { toggleSidebar(false); navigation.navigate("Profile"); }} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 16 }}>
                   <Feather name="user" size={20} color={theme.textPrimary} />
                   <TText fontFamily="Chirp-Bold" fontSize={15} color={theme.textPrimary}>Profile</TText>
@@ -208,13 +209,7 @@ const PrivateDashboardScreen = ({ navigation }: any) => {
               </YStack>
 
               <YStack gap={4}>
-                <XStack paddingVertical={14} alignItems="center" justifyContent="space-between">
-                  <XStack alignItems="center" gap={16}>
-                    <Feather name="moon" size={20} color={theme.textPrimary} />
-                    <TText fontFamily="Chirp-Bold" fontSize={15} color={theme.textPrimary}>Dark Mode</TText>
-                  </XStack>
-                  <Switch value={isDarkMode} onValueChange={() => toggleDarkMode()} trackColor={{ false: theme.border, true: "#00C48A" }} thumbColor="#FFFFFF" />
-                </XStack>
+                <ThemeModeSelector />
                 <TouchableOpacity onPress={() => { toggleSidebar(false); navigation.navigate("SettingsScreen", { currentName: fullName, currentImage: displayAvatar }); }} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 16 }}>
                   <Feather name="settings" size={20} color={theme.textPrimary} />
                   <TText fontFamily="Chirp-Bold" fontSize={15} color={theme.textPrimary}>Settings</TText>

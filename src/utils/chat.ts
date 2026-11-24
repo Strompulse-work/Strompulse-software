@@ -1,0 +1,370 @@
+// src/utils/chat.ts
+// StromPulse Chat — 1-to-1, community and group chats (Supabase, realtime).
+// Database setup: chat_v1.sql. Only members of a conversation can read or send in it.
+import { useEffect, useState } from "react";
+import { AppState } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { supabase } from "../config/supabase";
+import { ensureSupabaseSession } from "./sessionGuard";
+import { getMyIdentity, phoneKey } from "./myIdentity";
+import { CONTACTS_KEY, normalizePhone } from "./securityConfig";
+import { loadGroups, SafetyGroup } from "./safetyGroups";
+
+export type ChatKind = "direct" | "group" | "community";
+
+export type ChatSummary = {
+  id: string;
+  kind: ChatKind;
+  title: string;
+  emoji: string | null;
+  other_user_id: string | null;
+  group_id: string | null;
+  last_message_at: string;
+  last_message_preview: string | null;
+  last_sender_id: string | null;
+  last_sender_name: string | null;
+  unread: number;
+  muted: boolean;
+  member_count: number;
+  is_admin: boolean;
+};
+
+export type ChatMessage = {
+  id: string;
+  conversation_id: string;
+  sender_id: string;
+  kind: "text" | "location" | "system";
+  body: string | null;
+  lat: number | null;
+  lng: number | null;
+  created_at: string;
+  // local-only states for messages still sending
+  pending?: boolean;
+  failed?: boolean;
+};
+
+export type ChatMember = { user_id: string; display_name: string; is_admin: boolean };
+
+export type ChatSuggestion = {
+  user_id: string;
+  name: string;
+  phone?: string;
+  sources: string[]; // e.g. ["Emergency contact", "In Family"]
+};
+
+const CHATS_CACHE_KEY = "strompulse_chats_cache_v1";
+export const CHAT_EMOJIS = ["💬", "👨‍👩‍👧", "🏠", "💼", "🎓", "⚽", "⛪", "🕌", "🎉", "❤️"];
+
+// ---------- small event bus so every screen refreshes when a message arrives ----------
+type Listener = (msg?: ChatMessage) => void;
+const listeners = new Set<Listener>();
+export const onChatChanged = (fn: Listener) => {
+  listeners.add(fn);
+  return () => { listeners.delete(fn); };
+};
+export const notifyChatChanged = (msg?: ChatMessage) => listeners.forEach((fn) => { try { fn(msg); } catch {} });
+
+// ---------- which conversation is open right now (no banner/push for it) ----------
+let activeConversationId: string | null = null;
+export const setActiveConversation = (id: string | null) => { activeConversationId = id; };
+export const getActiveConversation = () => activeConversationId;
+
+// ---------- identity ----------
+let myUserIdMemo: string | null = null;
+export async function getMyUserId(): Promise<string | null> {
+  if (myUserIdMemo) return myUserIdMemo;
+  const session = await ensureSupabaseSession();
+  myUserIdMemo = session?.user?.id ?? null;
+  return myUserIdMemo;
+}
+export const clearChatIdentity = () => { myUserIdMemo = null; };
+
+/** Saves my display name so others see it in chats. Called once when the app starts. */
+export async function syncMyChatProfile(displayName: string) {
+  const me = await getMyUserId();
+  if (!me || !displayName?.trim()) return;
+  await supabase.from("chat_profiles").upsert({ user_id: me, display_name: displayName.trim(), updated_at: new Date().toISOString() });
+}
+
+// ---------- friendly errors ----------
+export function chatErrorMessage(e: any): string {
+  const msg = String(e?.message || e || "");
+  if (/not_on_strompulse/.test(msg)) return "This number isn't on StromPulse yet, or hasn't verified their phone number.";
+  if (/invalid_phone/.test(msg)) return "Enter a full phone number, e.g. 08031234567.";
+  if (/cannot_chat_with_self/.test(msg)) return "That's your own number.";
+  if (/not_a_member/.test(msg)) return "You're no longer in this community.";
+  if (/leave_the_community/.test(msg)) return "Community chats follow the community. Leave the community to leave this chat.";
+  if (/not_allowed/.test(msg)) return "Only the group admin can do that.";
+  if (/title_required/.test(msg)) return "Give the group a name.";
+  if (/members_required/.test(msg)) return "Add at least one person to the group.";
+  if (/function .* does not exist|relation .* does not exist|PGRST20[0-9]/i.test(msg)) return "Chat isn't set up yet. Run chat_v1.sql in Supabase.";
+  if (/JWT|not_authenticated|row-level security/i.test(msg)) return "Your login needs refreshing. Sign out and sign back in.";
+  return "Something went wrong. Check your internet connection and try again.";
+}
+
+// ---------- conversations ----------
+export async function listChats(): Promise<{ chats: ChatSummary[]; offline: boolean }> {
+  try {
+    await ensureSupabaseSession();
+    const { data, error } = await supabase.rpc("my_chats");
+    if (error) throw error;
+    const chats = (data || []) as ChatSummary[];
+    AsyncStorage.setItem(CHATS_CACHE_KEY, JSON.stringify({ userId: await getMyUserId(), chats })).catch(() => {});
+    return { chats, offline: false };
+  } catch {
+    try {
+      const cached = JSON.parse((await AsyncStorage.getItem(CHATS_CACHE_KEY)) || "null");
+      if (cached && cached.userId === (await getMyUserId())) return { chats: cached.chats || [], offline: true };
+    } catch {}
+    return { chats: [], offline: true };
+  }
+}
+
+export async function getUnreadTotal(): Promise<number> {
+  try {
+    const { data, error } = await supabase.rpc("chat_unread_total");
+    if (error) throw error;
+    return Number(data) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+const rpcId = async (fn: string, args: Record<string, any>): Promise<string> => {
+  await ensureSupabaseSession();
+  const { data, error } = await supabase.rpc(fn, args);
+  if (error) throw error;
+  return data as string;
+};
+
+export const openDirectChat = (userId: string) => rpcId("open_direct_chat", { p_user: userId });
+export const openDirectChatByPhone = (phone: string) => rpcId("open_direct_chat_by_phone", { p_phone: normalizePhone(phone) });
+export const openCommunityChat = (groupId: string) => rpcId("open_community_chat", { p_group_id: groupId });
+export const createGroupChat = (title: string, emoji: string, userIds: string[]) =>
+  rpcId("create_group_chat", { p_title: title, p_emoji: emoji, p_user_ids: userIds });
+
+export async function addChatMembers(conversationId: string, userIds: string[]) {
+  const { error } = await supabase.rpc("add_chat_members", { p_conv: conversationId, p_user_ids: userIds });
+  if (error) throw error;
+}
+export async function leaveChat(conversationId: string) {
+  const { error } = await supabase.rpc("leave_chat", { p_conv: conversationId });
+  if (error) throw error;
+  notifyChatChanged();
+}
+export async function setChatMuted(conversationId: string, muted: boolean) {
+  const { error } = await supabase.rpc("set_chat_muted", { p_conv: conversationId, p_muted: muted });
+  if (error) throw error;
+  notifyChatChanged();
+}
+export async function markChatRead(conversationId: string) {
+  try {
+    await supabase.rpc("mark_chat_read", { p_conv: conversationId });
+  } catch {}
+  notifyChatChanged();
+}
+export async function getChatMembers(conversationId: string): Promise<ChatMember[]> {
+  const { data, error } = await supabase.rpc("chat_members_of", { p_conv: conversationId });
+  if (error) throw error;
+  return (data || []) as ChatMember[];
+}
+
+/** One conversation's summary (title, kind, members count…). */
+export async function getChatSummary(conversationId: string): Promise<ChatSummary | null> {
+  const { chats } = await listChats();
+  return chats.find((c) => c.id === conversationId) || null;
+}
+
+// ---------- messages ----------
+/** Newest first. Pass `before` (an ISO time) to load older messages. */
+export async function loadMessages(conversationId: string, before?: string, limit = 40): Promise<ChatMessage[]> {
+  let q = supabase
+    .from("chat_messages")
+    .select("*")
+    .eq("conversation_id", conversationId)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (before) q = q.lt("created_at", before);
+  const { data, error } = await q;
+  if (error) throw error;
+  return (data || []) as ChatMessage[];
+}
+
+export async function sendTextMessage(conversationId: string, body: string): Promise<ChatMessage> {
+  const text = body.trim().slice(0, 2000);
+  const { data, error } = await supabase
+    .from("chat_messages")
+    .insert({ conversation_id: conversationId, kind: "text", body: text })
+    .select()
+    .single();
+  if (error) throw error;
+  return data as ChatMessage;
+}
+
+export async function sendLocationMessage(conversationId: string, lat: number, lng: number, place?: string): Promise<ChatMessage> {
+  const { data, error } = await supabase
+    .from("chat_messages")
+    .insert({ conversation_id: conversationId, kind: "location", body: place || "My location", lat, lng })
+    .select()
+    .single();
+  if (error) throw error;
+  return data as ChatMessage;
+}
+
+// ---------- people you can chat with ----------
+/**
+ * Everyone you've interacted with on StromPulse who is on the app:
+ * emergency contacts, community members (and community creators),
+ * people who sent you alerts and people you sent alerts to.
+ */
+export async function getChatSuggestions(): Promise<ChatSuggestion[]> {
+  const me = await getMyIdentity();
+  const byPhone = new Map<string, { name: string; phone: string; sources: Set<string> }>();
+  const byUser = new Map<string, ChatSuggestion>();
+
+  const addPhone = (name: string, phone: string, source: string) => {
+    const k = phoneKey(phone);
+    if (!k || k === me.phoneKey) return;
+    const cur = byPhone.get(k);
+    if (cur) cur.sources.add(source);
+    else byPhone.set(k, { name: name || phone, phone: normalizePhone(phone), sources: new Set([source]) });
+  };
+  const addUser = (userId: string, name: string, source: string) => {
+    if (!userId || userId === me.userId) return;
+    const cur = byUser.get(userId);
+    if (cur) { if (!cur.sources.includes(source)) cur.sources.push(source); }
+    else byUser.set(userId, { user_id: userId, name: name || "StromPulse user", sources: [source] });
+  };
+
+  // 1) Contacts saved in the app
+  try {
+    const saved = JSON.parse((await AsyncStorage.getItem(CONTACTS_KEY)) || "[]");
+    for (const c of saved) if (c?.phone) addPhone(c.name, c.phone, c.isEmergency ? "Emergency contact" : "Contact");
+  } catch {}
+
+  // 2) Communities
+  let groups: { mine: SafetyGroup[]; memberOf: SafetyGroup[] } = { mine: [], memberOf: [] };
+  try { groups = await loadGroups(); } catch {}
+  for (const g of [...groups.mine, ...groups.memberOf]) {
+    for (const m of g.members || []) addPhone(m.name, m.phone, `In ${g.name}`);
+  }
+  for (const g of groups.memberOf) addUser(g.owner_id, g.owner_name || "Community creator", `Created ${g.name}`);
+
+  // 3) Alerts (SOS, journeys, locations) — RLS only returns ones sent to me or by me
+  try {
+    const { data } = await supabase
+      .from("alerts")
+      .select("user_id, data, recipient_phones, type")
+      .order("created_at", { ascending: false })
+      .limit(150);
+    for (const a of data || []) {
+      const meta = (a as any).data || {};
+      if ((a as any).user_id && (a as any).user_id !== me.userId) {
+        addUser((a as any).user_id, meta.senderName || "", "Shared with you");
+      } else if ((a as any).user_id === me.userId) {
+        const phones: string[] = Array.isArray((a as any).recipient_phones) ? (a as any).recipient_phones : [];
+        const names: string[] = Array.isArray(meta.recipientNames) ? meta.recipientNames : [];
+        phones.forEach((p, i) => addPhone(names[i] || p, p, "You shared with them"));
+      }
+    }
+  } catch {}
+
+  // Which of those phone numbers are on StromPulse?
+  const phones = [...byPhone.values()].map((p) => p.phone);
+  if (phones.length) {
+    try {
+      const { data } = await supabase.rpc("chat_find_users", { p_phones: phones });
+      for (const row of (data || []) as { phone_key: string; user_id: string; display_name: string }[]) {
+        const local = byPhone.get(row.phone_key);
+        if (!local) continue;
+        const existing = byUser.get(row.user_id);
+        // Prefer the name saved on this phone (how you know them)
+        const name = local.name && local.name !== local.phone ? local.name : row.display_name;
+        if (existing) {
+          existing.name = name || existing.name;
+          existing.phone = local.phone;
+          local.sources.forEach((s) => { if (!existing.sources.includes(s)) existing.sources.push(s); });
+        } else {
+          byUser.set(row.user_id, { user_id: row.user_id, name, phone: local.phone, sources: [...local.sources] });
+        }
+      }
+    } catch {}
+  }
+
+  return [...byUser.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Communities you created or belong to (each has its own chat). */
+export async function getChatCommunities(): Promise<SafetyGroup[]> {
+  try {
+    const { mine, memberOf } = await loadGroups();
+    return [...mine, ...memberOf];
+  } catch {
+    return [];
+  }
+}
+
+// ---------- realtime ----------
+/** Every new message in any of my chats (RLS filters to mine). Returns an unsubscribe function. */
+export function subscribeToAllMessages(onMessage: (m: ChatMessage) => void) {
+  const channel = supabase
+    .channel(`chat-all-${Math.random().toString(36).slice(2)}`)
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_messages" }, (payload) => {
+      onMessage(payload.new as ChatMessage);
+    })
+    .subscribe();
+  return () => { supabase.removeChannel(channel); };
+}
+
+/** New messages in one conversation. Returns an unsubscribe function. */
+export function subscribeToConversation(conversationId: string, onMessage: (m: ChatMessage) => void) {
+  const channel = supabase
+    .channel(`chat-${conversationId}-${Math.random().toString(36).slice(2)}`)
+    .on(
+      "postgres_changes",
+      { event: "INSERT", schema: "public", table: "chat_messages", filter: `conversation_id=eq.${conversationId}` },
+      (payload) => onMessage(payload.new as ChatMessage)
+    )
+    .subscribe();
+  return () => { supabase.removeChannel(channel); };
+}
+
+/** Total unread chat messages; updates live. */
+export function useChatUnreadTotal() {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    const refresh = () => getUnreadTotal().then((n) => { if (alive) setCount(n); });
+    refresh();
+    const off = onChatChanged(refresh);
+    const sub = AppState.addEventListener("change", (s) => { if (s === "active") refresh(); });
+    return () => { alive = false; off(); sub.remove(); };
+  }, []);
+  return count;
+}
+
+// ---------- formatting ----------
+export const chatTimeLabel = (iso: string) => {
+  const d = new Date(iso);
+  const now = new Date();
+  const sameDay = d.toDateString() === now.toDateString();
+  const yesterday = new Date(now); yesterday.setDate(now.getDate() - 1);
+  if (sameDay) return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  if (d.toDateString() === yesterday.toDateString()) return "Yesterday";
+  const days = (now.getTime() - d.getTime()) / 86400000;
+  if (days < 7) return d.toLocaleDateString("en-US", { weekday: "short" });
+  return d.toLocaleDateString("en-US", { day: "numeric", month: "short" });
+};
+
+export const chatDayLabel = (iso: string) => {
+  const d = new Date(iso);
+  const now = new Date();
+  const yesterday = new Date(now); yesterday.setDate(now.getDate() - 1);
+  if (d.toDateString() === now.toDateString()) return "Today";
+  if (d.toDateString() === yesterday.toDateString()) return "Yesterday";
+  return d.toLocaleDateString("en-US", { weekday: "long", day: "numeric", month: "long" });
+};
+
+const AVATAR_COLORS = ["#00C48A", "#3B82F6", "#8B5CF6", "#F59E0B", "#EF4444", "#0EA5E9", "#EC4899"];
+export const avatarColor = (seed: string) =>
+  AVATAR_COLORS[Math.abs([...(seed || "?")].reduce((a, c) => a + c.charCodeAt(0), 0)) % AVATAR_COLORS.length];

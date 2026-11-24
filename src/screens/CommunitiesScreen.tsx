@@ -13,7 +13,7 @@ import { useFocusEffect } from "@react-navigation/native";
 import { useTheme } from "../theme/ThemeContext";
 import AuthService from "../services/authService";
 import { CONTACTS_KEY, isValidPhone, normalizePhone } from "../utils/securityConfig";
-import { phoneKey } from "../utils/myIdentity";
+import { phoneKey, getMyIdentity } from "../utils/myIdentity";
 import { loadGroups, saveGroup, deleteGroup, leaveGroup, SafetyGroup, GroupMember, GROUP_EMOJIS } from "../utils/safetyGroups";
 
 const PALETTE = ["#00C48A", "#3B82F6", "#8B5CF6", "#F59E0B", "#EF4444", "#0EA5E9"];
@@ -22,8 +22,8 @@ const colorFor = (s: string) => PALETTE[Math.abs([...s].reduce((a, c) => a + c.c
 const CommunitiesScreen = ({ navigation }: any) => {
   const { theme, isDarkMode } = useTheme();
   const cardBg = isDarkMode ? "#121A16" : "#FFFFFF";
-  const divider = isDarkMode ? "#2D3B34" : "#E2E8F0";
-  const soft = isDarkMode ? "#1A221E" : "#F8FAFC";
+  const divider = isDarkMode ? "#2D3B34" : theme.divider;
+  const soft = isDarkMode ? "#1A221E" : theme.softAlt;
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -40,6 +40,7 @@ const CommunitiesScreen = ({ navigation }: any) => {
   const [emoji, setEmoji] = useState(GROUP_EMOJIS[0]);
   const [members, setMembers] = useState<GroupMember[]>([]);
   const [alertOnSos, setAlertOnSos] = useState(false);
+  const [alertOnJourney, setAlertOnJourney] = useState(false);
   const [newName, setNewName] = useState("");
   const [newPhone, setNewPhone] = useState("");
   const [saving, setSaving] = useState(false);
@@ -47,7 +48,11 @@ const CommunitiesScreen = ({ navigation }: any) => {
   // viewer (groups I'm in)
   const [viewing, setViewing] = useState<SafetyGroup | null>(null);
 
+  const [myKey, setMyKey] = useState("");
+  const isMe = (phone: string) => !!myKey && phoneKey(phone) === myKey;
+
   const refresh = async () => {
+    getMyIdentity().then((me) => setMyKey(me.phoneKey || "")).catch(() => {});
     const res = await loadGroups();
     setMine(res.mine);
     setMemberOf(res.memberOf);
@@ -82,6 +87,7 @@ const CommunitiesScreen = ({ navigation }: any) => {
     setEmoji(g?.emoji || GROUP_EMOJIS[0]);
     setMembers(g?.members ? [...g.members] : []);
     setAlertOnSos(!!g?.alert_on_sos);
+    setAlertOnJourney(!!g?.alert_on_journey);
     setNewName("");
     setNewPhone("");
     setEditorOpen(true);
@@ -124,7 +130,7 @@ const CommunitiesScreen = ({ navigation }: any) => {
     if (members.length === 0) { Alert.alert("Add members", "Add at least one person to this community."); return; }
     setSaving(true);
     try {
-      await saveGroup({ id: editId, name, emoji, members, alert_on_sos: alertOnSos }, ownerName);
+      await saveGroup({ id: editId, name, emoji, members, alert_on_sos: alertOnSos, alert_on_journey: alertOnJourney }, ownerName);
       setEditorOpen(false);
       await refresh();
     } catch (e: any) {
@@ -193,6 +199,11 @@ const CommunitiesScreen = ({ navigation }: any) => {
                 <TText fontFamily="Chirp-Bold" fontSize={8} color="#EF4444">SOS</TText>
               </YStack>
             )}
+            {g.alert_on_journey && (
+              <YStack backgroundColor={isDarkMode ? "rgba(0,196,138,0.15)" : "#ECFDF5"} paddingHorizontal={6} paddingVertical={2} borderRadius={6}>
+                <TText fontFamily="Chirp-Bold" fontSize={8} color="#00C48A">JOURNEY</TText>
+              </YStack>
+            )}
           </XStack>
           <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary} marginTop={2} numberOfLines={1}>
             {owned ? `${g.members.length} member${g.members.length === 1 ? "" : "s"}` : `Created by ${g.owner_name || "a contact"} · ${g.members.length} members`}
@@ -205,7 +216,7 @@ const CommunitiesScreen = ({ navigation }: any) => {
   );
 
   return (
-    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : "#F8FAFC"}>
+    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg}>
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
       <SafeAreaView style={{ flex: 1 }}>
         <XStack alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={16}>
@@ -270,7 +281,7 @@ const CommunitiesScreen = ({ navigation }: any) => {
       {/* ---------- Create / edit community ---------- */}
       <Modal visible={editorOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setEditorOpen(false)}>
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
-          <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : "#F8FAFC"}>
+          <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg}>
             <XStack alignItems="center" justifyContent="space-between" paddingHorizontal={20} paddingTop={20} paddingBottom={12}>
               <TouchableOpacity onPress={() => setEditorOpen(false)}><TText fontFamily="Chirp-Bold" fontSize={14} color={theme.textSecondary}>Cancel</TText></TouchableOpacity>
               <TText fontFamily="Chirp-Heavy" fontSize={16} color={theme.textPrimary}>{editId ? "Edit Community" : "New Community"}</TText>
@@ -304,6 +315,17 @@ const CommunitiesScreen = ({ navigation }: any) => {
                   <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary}>Everyone here also gets your SOS, with your live location</TText>
                 </YStack>
                 <Switch value={alertOnSos} onValueChange={setAlertOnSos} trackColor={{ false: divider, true: "#EF4444" }} thumbColor="#FFF" />
+              </XStack>
+
+              <XStack backgroundColor={cardBg} borderRadius={18} borderWidth={1} borderColor={alertOnJourney ? "#00C48A" : divider} padding={14} alignItems="center" marginTop={-10} marginBottom={20}>
+                <YStack width={36} height={36} borderRadius={18} backgroundColor={isDarkMode ? "rgba(0,196,138,0.15)" : "#ECFDF5"} justifyContent="center" alignItems="center" marginRight={12}>
+                  <Feather name="navigation" size={16} color="#00C48A" />
+                </YStack>
+                <YStack flex={1} paddingRight={8}>
+                  <TText fontFamily="Chirp-Heavy" fontSize={14} color={theme.textPrimary}>Share my journeys with this community</TText>
+                  <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary}>Selected automatically every time you start Share My Journey</TText>
+                </YStack>
+                <Switch value={alertOnJourney} onValueChange={setAlertOnJourney} trackColor={{ false: divider, true: "#00C48A" }} thumbColor="#FFF" />
               </XStack>
 
               <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textSecondary} letterSpacing={1.5} marginBottom={8}>MEMBERS ({members.length})</TText>
@@ -371,7 +393,7 @@ const CommunitiesScreen = ({ navigation }: any) => {
               <XStack backgroundColor={soft} borderRadius={14} padding={12} gap={8} marginBottom={20}>
                 <Feather name="info" size={13} color={theme.textSecondary} style={{ marginTop: 2 }} />
                 <TText flex={1} fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary} lineHeight={16}>
-                  Members on StromPulse see this community and who else is in it. They receive in-app alerts when you share with the community, as long as their phone number is verified in the app.
+                  Members on StromPulse get a notification that you added them, and can see this community and everyone in it. They receive in-app alerts when you share with the community, as long as their phone number is verified in the app.
                 </TText>
               </XStack>
 
@@ -390,23 +412,38 @@ const CommunitiesScreen = ({ navigation }: any) => {
 
       {/* ---------- View a community I'm in ---------- */}
       <Modal visible={!!viewing} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setViewing(null)}>
-        <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : "#F8FAFC"} padding={20}>
+        <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg} padding={20}>
           <XStack justifyContent="space-between" alignItems="center" marginBottom={20}>
             <TText fontFamily="Chirp-Heavy" fontSize={16} color={theme.textPrimary}>{viewing?.emoji} {viewing?.name}</TText>
             <TouchableOpacity onPress={() => setViewing(null)}><Feather name="x" size={22} color={theme.textPrimary} /></TouchableOpacity>
           </XStack>
           <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary} marginBottom={16}>
-            Created by {viewing?.owner_name || "a contact"}. You'll get journey shares{viewing?.alert_on_sos ? " and SOS alerts" : ""} sent to this community.
+            Created by {viewing?.owner_name || "a contact"}. You'll get {viewing?.alert_on_journey ? "their journeys automatically" : "journey shares sent to this community"}{viewing?.alert_on_sos ? ", plus their SOS alerts" : ""}.
           </TText>
-          <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textSecondary} letterSpacing={1.5} marginBottom={8}>MEMBERS ({viewing?.members.length || 0})</TText>
+          <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textSecondary} letterSpacing={1.5} marginBottom={8}>MEMBERS ({(viewing?.members.length || 0) + 1})</TText>
           <ScrollView>
             <YStack backgroundColor={cardBg} borderRadius={18} borderWidth={1} borderColor={divider} overflow="hidden" marginBottom={20}>
-              {viewing?.members.map((m, i) => (
-                <XStack key={m.phone} alignItems="center" padding={12} borderTopWidth={i === 0 ? 0 : 1} borderColor={divider}>
+              {/* The creator first, then everyone else in the community */}
+              <XStack alignItems="center" padding={12}>
+                <YStack width={34} height={34} borderRadius={17} backgroundColor={colorFor(viewing?.owner_name || "C")} justifyContent="center" alignItems="center" marginRight={10}>
+                  <TText fontFamily="Chirp-Heavy" fontSize={13} color="#FFF">{(viewing?.owner_name || "C").charAt(0).toUpperCase()}</TText>
+                </YStack>
+                <TText flex={1} fontFamily="Chirp-Bold" fontSize={13} color={theme.textPrimary}>{viewing?.owner_name || "Creator"}</TText>
+                <YStack backgroundColor={isDarkMode ? "rgba(0,196,138,0.15)" : "#ECFDF5"} paddingHorizontal={8} paddingVertical={3} borderRadius={8}>
+                  <TText fontFamily="Chirp-Bold" fontSize={10} color="#00C48A">Creator</TText>
+                </YStack>
+              </XStack>
+              {viewing?.members.map((m) => (
+                <XStack key={m.phone} alignItems="center" padding={12} borderTopWidth={1} borderColor={divider}>
                   <YStack width={34} height={34} borderRadius={17} backgroundColor={colorFor(m.name)} justifyContent="center" alignItems="center" marginRight={10}>
                     <TText fontFamily="Chirp-Heavy" fontSize={13} color="#FFF">{m.name.charAt(0).toUpperCase()}</TText>
                   </YStack>
                   <TText flex={1} fontFamily="Chirp-Bold" fontSize={13} color={theme.textPrimary}>{m.name}</TText>
+                  {isMe(m.phone) && (
+                    <YStack backgroundColor={isDarkMode ? "#2D3B34" : theme.soft} paddingHorizontal={8} paddingVertical={3} borderRadius={8}>
+                      <TText fontFamily="Chirp-Bold" fontSize={10} color={theme.textSecondary}>You</TText>
+                    </YStack>
+                  )}
                 </XStack>
               ))}
             </YStack>

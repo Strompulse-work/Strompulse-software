@@ -7,7 +7,7 @@ const MySubscriptionsScreen = ({ navigation }: any) => {
   const { theme, isDarkMode } = useTheme();
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: isDarkMode ? "#0B0F0D" : "#F4F6F8" }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: isDarkMode ? "#0B0F0D" : theme.pageBg }}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.goBack()}>
           <MaterialCommunityIcons name="arrow-left" size={24} color={theme.textPrimary} />
@@ -36,14 +36,14 @@ const MySubscriptionsScreen = ({ navigation }: any) => {
 
         {/* Upgrade Plan */}
         <Text style={[styles.sectionTitle, { color: theme.textSecondary, marginTop: 12 }]}>AVAILABLE UPGRADES</Text>
-        <View style={[styles.card, { backgroundColor: isDarkMode ? "#121A16" : "#FFFFFF", borderColor: isDarkMode ? "#2D3B34" : "#E2E8F0", opacity: 0.8 }]}>
+        <View style={[styles.card, { backgroundColor: isDarkMode ? "#121A16" : "#FFFFFF", borderColor: isDarkMode ? "#2D3B34" : theme.divider, opacity: 0.8 }]}>
           <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 12 }}>
             <MaterialCommunityIcons name="cpu-64-bit" size={24} color={theme.textPrimary} style={{ marginRight: 8 }} />
             <Text style={[styles.planTitle, { color: theme.textPrimary }]}>Personal Hardware Node</Text>
           </View>
           <Text style={[styles.planDesc, { color: theme.textSecondary }]}>Install a physical node in your home. Get 100% accurate private analytics, cost tracking, and precise 1-second outage alerts.</Text>
           <TouchableOpacity 
-            style={[styles.upgradeBtn, { backgroundColor: isDarkMode ? "#1A221E" : "#F1F5F9" }]} 
+            style={[styles.upgradeBtn, { backgroundColor: isDarkMode ? "#1A221E" : theme.soft }]} 
             onPress={() => navigation.navigate("RequestDeviceScreen")}
           >
             <Text style={[styles.upgradeBtnText, { color: theme.textPrimary }]}>Learn More • ₦50,000</Text>

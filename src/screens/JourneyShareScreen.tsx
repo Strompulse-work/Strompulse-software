@@ -44,7 +44,7 @@ const delayToMs = (d: string) => ({ "15 min": 15, "30 min": 30, "1 hr": 60, "2 h
 const JourneyShareScreen = ({ navigation, route }: any) => {
   const { theme, isDarkMode } = useTheme();
   const cardBg = isDarkMode ? "#121A16" : "#FFFFFF";
-  const divider = isDarkMode ? "#2D3B34" : "#E2E8F0";
+  const divider = isDarkMode ? "#2D3B34" : theme.divider;
 
   const mapRef = useRef<MapView>(null);
   const subRef = useRef<Location.LocationSubscription | null>(null);
@@ -174,7 +174,13 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
         setAutoAlertEnabled(s.autoAlertEnabled);
         setAutoAlertDelay(s.autoAlertDelay);
 
-        loadGroups().then(({ mine }) => setMyGroups(mine.filter((g) => g.members.length > 0))).catch(() => {});
+        // Load communities first so the "Share my journeys" ones can be pre-selected below
+        let usableGroups: SafetyGroup[] = [];
+        try {
+          const { mine } = await loadGroups();
+          usableGroups = mine.filter((g) => g.members.length > 0);
+          setMyGroups(usableGroups);
+        } catch {}
 
         const saved = await AsyncStorage.getItem(CONTACTS_KEY);
         let contacts: any[] = [];
@@ -211,6 +217,9 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
             if (Array.isArray(meta.groupIds)) setSelectedGroups(new Set(meta.groupIds));
           }
           startLiveTracking();
+        } else {
+          // New journey: communities set to "Share my journeys with this community" are selected automatically
+          setSelectedGroups(new Set(usableGroups.filter((g) => g.alert_on_journey).map((g) => g.id)));
         }
       };
       init();
@@ -538,7 +547,7 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
   const hasDestination = !!destinationCoords && calculatedEtaMs > 0;
 
   return (
-    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : "#F8FAFC"}>
+    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg}>
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
       <SafeAreaView style={{ flex: 1 }}>
         <XStack alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={16} borderBottomWidth={1} borderBottomColor={divider}>
@@ -590,7 +599,7 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
                 {routeCoords.length > 0 && <Polyline coordinates={routeCoords} strokeColor="#00C48A" strokeWidth={4} />}
               </MapView>
             ) : (
-              <YStack flex={1} justifyContent="center" alignItems="center" backgroundColor={isDarkMode ? "#121A16" : "#F1F5F9"}>
+              <YStack flex={1} justifyContent="center" alignItems="center" backgroundColor={isDarkMode ? "#121A16" : theme.soft}>
                 <ActivityIndicator size="small" color="#00C48A" />
               </YStack>
             )}
@@ -736,11 +745,19 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
                           <TText fontSize={14}>{g.emoji || "👥"}</TText>
                           <TText fontFamily="Chirp-Bold" fontSize={12} color={on ? "#00C48A" : theme.textPrimary}>{g.name}</TText>
                           <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary}>· {g.members.length}</TText>
+                          {g.alert_on_journey && <Feather name="repeat" size={11} color={theme.textSecondary} />}
                           {on && <Feather name="check" size={13} color="#00C48A" />}
                         </XStack>
                       </TouchableOpacity>
                     );
                   })}
+                </XStack>
+              )}
+
+              {myGroups.some((g) => g.alert_on_journey) && (
+                <XStack alignItems="center" gap={6} marginLeft={4} marginTop={-12} marginBottom={16}>
+                  <Feather name="repeat" size={11} color={theme.textSecondary} />
+                  <TText flex={1} fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary}>Communities set to share your journeys are selected automatically. Tap to remove for this trip.</TText>
                 </XStack>
               )}
 
@@ -767,7 +784,7 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
                   <Switch trackColor={{ false: divider, true: "#00C48A" }} thumbColor="#FFFFFF" value={autoAlertEnabled} onValueChange={setAutoAlertEnabled} />
                 </XStack>
                 {autoAlertEnabled && (
-                  <YStack borderTopWidth={1} borderTopColor={isDarkMode ? "#2D3B34" : "#F1F5F9"} paddingTop={16}>
+                  <YStack borderTopWidth={1} borderTopColor={isDarkMode ? "#2D3B34" : theme.soft} paddingTop={16}>
                     <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary} lineHeight={18} marginBottom={16}>
                       If you haven't tapped "I've Arrived" this long after your ETA, we'll alert {alertText} with your last known location.
                     </TText>
@@ -787,7 +804,7 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
               )}
 
               <TouchableOpacity activeOpacity={0.8} onPress={startSharing} disabled={!canStart}>
-                <YStack backgroundColor={canStart ? "#00C48A" : (isDarkMode ? "#1A221E" : "#E2E8F0")} borderRadius={20} paddingVertical={18} alignItems="center">
+                <YStack backgroundColor={canStart ? "#00C48A" : (isDarkMode ? "#1A221E" : theme.divider)} borderRadius={20} paddingVertical={18} alignItems="center">
                   <TText fontSize={16} fontFamily="Chirp-Bold" color={canStart ? "#FFFFFF" : theme.textSecondary}>Start Journey Share</TText>
                 </YStack>
               </TouchableOpacity>
@@ -813,7 +830,7 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
                 </XStack>
                 {!!journeyEndTime && (
                   <>
-                    <YStack height={8} borderRadius={4} backgroundColor={isDarkMode ? "#1A221E" : "#F1F5F9"} overflow="hidden" marginBottom={8}>
+                    <YStack height={8} borderRadius={4} backgroundColor={isDarkMode ? "#1A221E" : theme.soft} overflow="hidden" marginBottom={8}>
                       <YStack height={8} width={`${Math.round(progress * 100)}%`} backgroundColor="#00C48A" borderRadius={4} />
                     </YStack>
                     <XStack justifyContent="space-between">
