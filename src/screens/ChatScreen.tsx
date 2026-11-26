@@ -1,12 +1,15 @@
 // src/screens/ChatScreen.tsx — one conversation (route: "ChatScreen")
 // Params: { conversationId, title?, kind?, emoji? }
+// Ticks (✓ sent · ✓✓ delivered · blue ✓✓ read), "typing…", shared posts, group admin tools,
+// and messages that disappear after 24 hours.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   StatusBar, SafeAreaView, Platform, FlatList, TouchableOpacity, TextInput, ActivityIndicator,
-  KeyboardAvoidingView, Alert, Linking, Modal, ScrollView, Switch,
+  KeyboardAvoidingView, Alert, Linking, Modal, ScrollView, Switch, Animated, Image,
 } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { XStack, YStack, Text as TText } from "tamagui";
-import { Feather } from "@expo/vector-icons";
+import { Feather, Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import { useFocusEffect } from "@react-navigation/native";
 import { useTheme } from "../theme/ThemeContext";
@@ -14,7 +17,54 @@ import {
   ChatMessage, ChatSummary, ChatMember, getMyUserId, getChatSummary, getChatMembers, loadMessages,
   sendTextMessage, sendLocationMessage, markChatRead, subscribeToConversation, setActiveConversation,
   setChatMuted, leaveChat, chatErrorMessage, chatDayLabel, avatarColor, notifyChatChanged,
+  Receipt, getReceipts, subscribeToReceipts, messageStatus, joinTypingChannel, TypingPerson, isExpired,
+  setChatAdmin, removeChatMember, renameGroupChat, openDirectChat, DISAPPEAR_HOURS,
 } from "../utils/chat";
+import { blockUser, communityErrorMessage } from "../utils/communities";
+
+const READ_BLUE = "#1D4ED8";
+
+// Three dots that jump one after another (shown bottom-left while someone types)
+const TypingDots = ({ color }: { color: string }) => {
+  const dots = useRef([0, 1, 2].map(() => new Animated.Value(0))).current;
+  useEffect(() => {
+    const anims = dots.map((v, i) =>
+      Animated.loop(
+        Animated.sequence([
+          Animated.delay(i * 150),
+          Animated.timing(v, { toValue: 1, duration: 280, useNativeDriver: true }),
+          Animated.timing(v, { toValue: 0, duration: 280, useNativeDriver: true }),
+          Animated.delay((2 - i) * 150 + 200),
+        ])
+      )
+    );
+    anims.forEach((a) => a.start());
+    return () => anims.forEach((a) => a.stop());
+  }, []);
+  return (
+    <XStack alignItems="center" gap={4} height={14}>
+      {dots.map((v, i) => (
+        <Animated.View
+          key={i}
+          style={{
+            width: 7, height: 7, borderRadius: 4, backgroundColor: color,
+            opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }),
+            transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -5] }) }],
+          }}
+        />
+      ))}
+    </XStack>
+  );
+};
+
+// ✓ / ✓✓ / blue ✓✓
+const Ticks = ({ status, color }: { status: string; color: string }) => {
+  if (status === "pending") return <Feather name="clock" size={10} color={color} />;
+  if (status === "failed") return <Feather name="alert-circle" size={11} color="#FEE2E2" />;
+  if (status === "read") return <Ionicons name="checkmark-done" size={15} color={READ_BLUE} />;
+  if (status === "delivered") return <Ionicons name="checkmark-done" size={15} color={color} />;
+  return <Ionicons name="checkmark" size={14} color={color} />;
+};
 
 const PAGE = 40;
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
@@ -39,6 +89,10 @@ const ChatScreen = ({ navigation, route }: any) => {
   const [sharingLocation, setSharingLocation] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const [receipts, setReceipts] = useState<Receipt[]>([]);
+  const [typingPeople, setTypingPeople] = useState<TypingPerson[]>([]);
+  const [editingName, setEditingName] = useState<string | null>(null);
+  const typingRef = useRef<ReturnType<typeof joinTypingChannel> | null>(null);
 
   const membersRef = useRef<ChatMember[]>([]);
   membersRef.current = members;
@@ -98,10 +152,48 @@ const ChatScreen = ({ navigation, route }: any) => {
         return [m, ...prev];
       });
       if (!membersRef.current.some((x) => x.user_id === m.sender_id)) refreshMeta(); // someone new joined
+      if (m.kind === "system") refreshMeta(); // admin changes, renames, people added/removed
+      setTypingPeople((prev) => prev.filter((p) => p.user_id !== m.sender_id));
       markReadSoon();
     });
     return off;
   }, [conversationId]);
+
+  // Ticks: when the others received / read my messages
+  useEffect(() => {
+    let alive = true;
+    getReceipts(conversationId).then((r) => { if (alive) setReceipts(r); });
+    const off = subscribeToReceipts(conversationId, (r) => {
+      setReceipts((prev) => {
+        if (r.user_id === me) return prev;
+        const rest = prev.filter((x) => x.user_id !== r.user_id);
+        return [...rest, r];
+      });
+    });
+    return () => { alive = false; off(); };
+  }, [conversationId, me]);
+
+  // "typing…"
+  useEffect(() => {
+    if (!me) return;
+    let alive = true;
+    (async () => {
+      const name = (await AsyncStorage.getItem("global_name").catch(() => null)) || "Someone";
+      if (!alive) return;
+      typingRef.current = joinTypingChannel(conversationId, { user_id: me, name }, setTypingPeople);
+    })();
+    return () => {
+      alive = false;
+      typingRef.current?.leave();
+      typingRef.current = null;
+    };
+  }, [conversationId, me]);
+
+  // Messages disappear 24 hours after they're sent
+  useEffect(() => {
+    const t = setInterval(() => setMessages((prev) => (prev.some(isExpired) ? prev.filter((m) => !isExpired(m)) : prev)), 60000);
+    return () => clearInterval(t);
+  }, []);
 
   // While this chat is on screen: no banners/pushes for it, and it counts as read
   useFocusEffect(useCallback(() => {
@@ -148,6 +240,7 @@ const ChatScreen = ({ navigation, route }: any) => {
     const body = text.trim();
     if (!body || !me) return;
     setText("");
+    typingRef.current?.stopped();
     const temp: ChatMessage = {
       id: `tmp-${Date.now()}`, conversation_id: conversationId, sender_id: me, kind: "text",
       body, lat: null, lng: null, created_at: new Date().toISOString(), pending: true,
@@ -234,7 +327,59 @@ const ChatScreen = ({ navigation, route }: any) => {
     );
   };
 
+  // ---------- group admin tools ----------
+  const amAdmin = kind === "group" && !!members.find((m) => m.user_id === me)?.is_admin;
+
+  const messageMember = async (m: ChatMember) => {
+    try {
+      const id = await openDirectChat(m.user_id);
+      setInfoOpen(false);
+      navigation.push("ChatScreen", { conversationId: id, title: m.display_name, kind: "direct" });
+    } catch (e) {
+      Alert.alert("Couldn't open chat", chatErrorMessage(e));
+    }
+  };
+
+  const runAdmin = async (fn: () => Promise<void>) => {
+    try { await fn(); await refreshMeta(); } catch (e) { Alert.alert("Couldn't update the group", chatErrorMessage(e)); }
+  };
+
+  const onMemberPress = (m: ChatMember) => {
+    if (m.user_id === me) return;
+    const buttons: any[] = [{ text: `Message ${m.display_name.split(" ")[0]}`, onPress: () => messageMember(m) }];
+    if (amAdmin && !m.is_creator) {
+      buttons.push(
+        m.is_admin
+          ? { text: "Dismiss as admin", onPress: () => runAdmin(() => setChatAdmin(conversationId, m.user_id, false)) }
+          : { text: "Make group admin", onPress: () => runAdmin(() => setChatAdmin(conversationId, m.user_id, true)) },
+        {
+          text: "Remove from group", style: "destructive",
+          onPress: () => Alert.alert("Remove from group?", `${m.display_name} will stop getting messages from "${title}".`, [
+            { text: "Cancel", style: "cancel" },
+            { text: "Remove", style: "destructive", onPress: () => runAdmin(() => removeChatMember(conversationId, m.user_id)) },
+          ]),
+        }
+      );
+    }
+    buttons.push({ text: "Cancel", style: "cancel" });
+    Alert.alert(m.display_name, m.is_creator ? "Group creator" : m.is_admin ? "Group admin" : "Member", buttons);
+  };
+
+  const saveGroupName = async () => {
+    const t = (editingName || "").trim();
+    if (!t) return;
+    await runAdmin(() => renameGroupChat(conversationId, t));
+    setEditingName(null);
+  };
+
   // ---------- rendering ----------
+  const typingLabel = useMemo(() => {
+    if (!typingPeople.length) return null;
+    if (kind === "direct") return "typing…";
+    const first = typingPeople[0].name.split(" ")[0];
+    return typingPeople.length === 1 ? `${first} is typing…` : `${first} and ${typingPeople.length - 1} more are typing…`;
+  }, [typingPeople, kind]);
+
   const headerSubtitle = useMemo(() => {
     if (kind === "direct") return "Tap for info";
     if (members.length) return `${members.length} members · tap for info`;
@@ -270,7 +415,7 @@ const ChatScreen = ({ navigation, route }: any) => {
     const meta = (
       <XStack alignItems="center" gap={4} alignSelf="flex-end" marginTop={3}>
         <TText fontFamily="Chirp-Medium" fontSize={10} color={metaColor}>{item.failed ? "Not sent" : timeOf(item.created_at)}</TText>
-        {mine && (item.pending ? <Feather name="clock" size={10} color={metaColor} /> : item.failed ? <Feather name="alert-circle" size={11} color="#FEE2E2" /> : <Feather name="check" size={11} color={metaColor} />)}
+        {mine && <Ticks status={messageStatus(item, receipts)} color={metaColor} />}
       </XStack>
     );
 
@@ -288,9 +433,13 @@ const ChatScreen = ({ navigation, route }: any) => {
             </YStack>
           )}
           <TouchableOpacity
-            activeOpacity={item.failed || item.kind === "location" ? 0.7 : 1}
-            disabled={!item.failed && item.kind !== "location"}
-            onPress={() => (item.failed ? retry(item) : openMap(item))}
+            activeOpacity={item.failed || item.kind === "location" || item.kind === "post" ? 0.7 : 1}
+            disabled={!item.failed && item.kind !== "location" && item.kind !== "post"}
+            onPress={() =>
+              item.failed ? retry(item)
+              : item.kind === "post" && item.meta ? navigation.navigate("PostDetailScreen", { postId: item.meta.post_id })
+              : openMap(item)
+            }
             style={{ maxWidth: "78%" }}
           >
             <YStack
@@ -305,7 +454,35 @@ const ChatScreen = ({ navigation, route }: any) => {
               opacity={item.pending ? 0.75 : 1}
             >
               {showName && <TText fontFamily="Chirp-Bold" fontSize={11} color={avatarColor(senderName)} marginBottom={2}>{senderName}</TText>}
-              {item.kind === "location" ? (
+              {item.kind === "post" && item.meta ? (
+                <YStack minWidth={220}>
+                  <YStack borderRadius={12} overflow="hidden" backgroundColor={mine ? "rgba(255,255,255,0.18)" : (isDarkMode ? "#121A16" : theme.soft)} marginBottom={2}>
+                    {item.meta.image ? (
+                      <YStack>
+                        <Image source={{ uri: item.meta.image }} style={{ width: "100%", height: 130 }} resizeMode="cover" />
+                        {item.meta.is_video && (
+                          <YStack position="absolute" top={0} left={0} right={0} bottom={0} justifyContent="center" alignItems="center">
+                            <YStack width={38} height={38} borderRadius={19} backgroundColor="rgba(0,0,0,0.55)" justifyContent="center" alignItems="center">
+                              <Feather name="play" size={18} color="#FFF" />
+                            </YStack>
+                          </YStack>
+                        )}
+                      </YStack>
+                    ) : item.meta.is_video ? (
+                      <YStack height={90} backgroundColor="#0B0F0D" justifyContent="center" alignItems="center"><Feather name="play-circle" size={30} color="#FFF" /></YStack>
+                    ) : null}
+                    <YStack padding={10}>
+                      <XStack alignItems="center" gap={5} marginBottom={3}>
+                        <Feather name="users" size={10} color={mine ? "#FFF" : "#00C48A"} />
+                        <TText fontFamily="Chirp-Bold" fontSize={10} color={mine ? "#FFF" : "#00C48A"} numberOfLines={1}>{item.meta.community_name || "Community post"}</TText>
+                      </XStack>
+                      <TText fontFamily="Chirp-Heavy" fontSize={14} color={textColor} numberOfLines={2}>{item.meta.title}</TText>
+                      {!!item.meta.excerpt && <TText fontFamily="Chirp-Medium" fontSize={12} color={metaColor} numberOfLines={2} marginTop={2}>{item.meta.excerpt}</TText>}
+                      <TText fontFamily="Chirp-Bold" fontSize={11} color={mine ? "#FFF" : "#00C48A"} marginTop={6}>View post ›</TText>
+                    </YStack>
+                  </YStack>
+                </YStack>
+              ) : item.kind === "location" ? (
                 <YStack minWidth={190}>
                   <XStack alignItems="center" gap={8} marginBottom={6}>
                     <YStack width={32} height={32} borderRadius={16} backgroundColor={mine ? "rgba(255,255,255,0.22)" : (isDarkMode ? "rgba(0,196,138,0.15)" : "#ECFDF5")} justifyContent="center" alignItems="center">
@@ -360,7 +537,7 @@ const ChatScreen = ({ navigation, route }: any) => {
             {headerAvatar}
             <YStack marginLeft={10} flex={1}>
               <TText fontFamily="Chirp-Heavy" fontSize={16} color={theme.textPrimary} numberOfLines={1}>{title}</TText>
-              <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary} numberOfLines={1}>{headerSubtitle}</TText>
+              <TText fontFamily={typingLabel ? "Chirp-Bold" : "Chirp-Medium"} fontSize={11} color={typingLabel ? "#00C48A" : theme.textSecondary} numberOfLines={1}>{typingLabel || headerSubtitle}</TText>
             </YStack>
           </TouchableOpacity>
           {summary?.muted && <Feather name="bell-off" size={16} color={theme.textSecondary} style={{ marginRight: 6 }} />}
@@ -384,7 +561,32 @@ const ChatScreen = ({ navigation, route }: any) => {
               onEndReachedThreshold={0.3}
               contentContainerStyle={{ paddingVertical: 10, flexGrow: 1 }}
               keyboardShouldPersistTaps="handled"
-              ListFooterComponent={loadingOlder ? <ActivityIndicator color="#00C48A" style={{ marginVertical: 10 }} /> : null}
+              ListHeaderComponent={
+                // inverted list → the header sits at the bottom, just above the composer
+                typingPeople.length ? (
+                  <XStack paddingHorizontal={12} marginTop={6} alignItems="flex-end" gap={6}>
+                    {kind !== "direct" && (
+                      <YStack width={28} height={28} borderRadius={14} backgroundColor={avatarColor(typingPeople[0].name)} justifyContent="center" alignItems="center">
+                        <TText fontFamily="Chirp-Heavy" fontSize={11} color="#FFF">{typingPeople[0].name.charAt(0).toUpperCase()}</TText>
+                      </YStack>
+                    )}
+                    <YStack backgroundColor={theirBubble} borderRadius={18} borderBottomLeftRadius={6} borderWidth={1} borderColor={divider} paddingHorizontal={14} paddingVertical={11}>
+                      <TypingDots color={theme.textSecondary} />
+                    </YStack>
+                  </XStack>
+                ) : null
+              }
+              ListFooterComponent={
+                <YStack>
+                  {loadingOlder && <ActivityIndicator color="#00C48A" style={{ marginVertical: 10 }} />}
+                  {!hasMore && messages.length > 0 && (
+                    <XStack alignSelf="center" alignItems="center" gap={6} backgroundColor={isDarkMode ? "#1A221E" : "#FEF9C3"} paddingHorizontal={12} paddingVertical={6} borderRadius={10} marginTop={8} marginBottom={4} marginHorizontal={30}>
+                      <Feather name="clock" size={11} color={isDarkMode ? "#FACC15" : "#854D0E"} />
+                      <TText fontFamily="Chirp-Medium" fontSize={11} color={isDarkMode ? "#FACC15" : "#854D0E"} textAlign="center">Messages disappear {DISAPPEAR_HOURS} hours after they're sent.</TText>
+                    </XStack>
+                  )}
+                </YStack>
+              }
               ListEmptyComponent={
                 // inverted list → flip the empty state back upright
                 <YStack flex={1} justifyContent="center" alignItems="center" paddingHorizontal={30} style={{ transform: [{ scaleY: -1 }] }}>
@@ -392,7 +594,7 @@ const ChatScreen = ({ navigation, route }: any) => {
                     <Feather name="message-circle" size={26} color="#00C48A" />
                   </YStack>
                   <TText fontFamily="Chirp-Heavy" fontSize={15} color={theme.textPrimary} marginBottom={4}>No messages yet</TText>
-                  <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary} textAlign="center">Say hi 👋 or share your location.</TText>
+                  <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary} textAlign="center">Say hi 👋 or share your location.{"\n"}Messages disappear after {DISAPPEAR_HOURS} hours.</TText>
                 </YStack>
               }
             />
@@ -411,7 +613,12 @@ const ChatScreen = ({ navigation, route }: any) => {
                 placeholder="Message"
                 placeholderTextColor={theme.textSecondary}
                 value={text}
-                onChangeText={setText}
+                onChangeText={(v) => {
+                  setText(v);
+                  if (v.trim()) typingRef.current?.typing();
+                  else typingRef.current?.stopped();
+                }}
+                onBlur={() => typingRef.current?.stopped()}
                 multiline
                 maxLength={2000}
               />
@@ -435,7 +642,30 @@ const ChatScreen = ({ navigation, route }: any) => {
           <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}>
             <YStack alignItems="center" marginVertical={14}>
               <YStack transform={[{ scale: 1.6 }]} marginBottom={22} marginTop={10}>{headerAvatar}</YStack>
-              <TText fontFamily="Chirp-Heavy" fontSize={20} color={theme.textPrimary} textAlign="center">{title}</TText>
+              {editingName !== null ? (
+                <XStack alignItems="center" gap={8} marginTop={4} width="100%">
+                  <TextInput
+                    value={editingName}
+                    onChangeText={setEditingName}
+                    autoFocus
+                    maxLength={60}
+                    placeholder="Group name"
+                    placeholderTextColor={theme.textSecondary}
+                    style={{ flex: 1, fontFamily: "Chirp-Bold", fontSize: 16, color: theme.textPrimary, backgroundColor: cardBg, borderWidth: 1, borderColor: divider, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10 }}
+                  />
+                  <TouchableOpacity onPress={saveGroupName}><Feather name="check" size={22} color="#00C48A" /></TouchableOpacity>
+                  <TouchableOpacity onPress={() => setEditingName(null)}><Feather name="x" size={22} color={theme.textSecondary} /></TouchableOpacity>
+                </XStack>
+              ) : (
+                <XStack alignItems="center" gap={8}>
+                  <TText fontFamily="Chirp-Heavy" fontSize={20} color={theme.textPrimary} textAlign="center">{title}</TText>
+                  {amAdmin && (
+                    <TouchableOpacity onPress={() => setEditingName(title)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                      <Feather name="edit-2" size={15} color={theme.textSecondary} />
+                    </TouchableOpacity>
+                  )}
+                </XStack>
+              )}
               <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary} marginTop={2}>
                 {kind === "direct" ? "Direct chat" : kind === "community" ? "Community chat · follows the community's members" : "Group chat"}
               </TText>
@@ -450,11 +680,52 @@ const ChatScreen = ({ navigation, route }: any) => {
               <Switch value={!!summary?.muted} onValueChange={toggleMute} trackColor={{ false: divider, true: "#00C48A" }} thumbColor="#FFF" />
             </XStack>
 
+            {kind === "direct" && summary?.other_user_id && (
+              <YStack backgroundColor={cardBg} borderRadius={18} borderWidth={1} borderColor={divider} overflow="hidden" marginBottom={16}>
+                <TouchableOpacity onPress={() => { setInfoOpen(false); navigation.navigate("UserProfileScreen", { userId: summary.other_user_id, name: title }); }}>
+                  <XStack alignItems="center" padding={14}>
+                    <Feather name="user" size={17} color={theme.textSecondary} style={{ marginRight: 12 }} />
+                    <TText flex={1} fontFamily="Chirp-Bold" fontSize={14} color={theme.textPrimary}>View profile & posts</TText>
+                    <Feather name="chevron-right" size={16} color={theme.textSecondary} />
+                  </XStack>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() =>
+                    Alert.alert(`Block ${title}?`, "They won't be able to message you, and you won't see each other's posts or comments.", [
+                      { text: "Cancel", style: "cancel" },
+                      {
+                        text: "Block", style: "destructive",
+                        onPress: async () => {
+                          try {
+                            await blockUser(summary.other_user_id!);
+                            setInfoOpen(false);
+                            Alert.alert("Blocked", `${title} is blocked. You can unblock them from their profile.`);
+                          } catch (e) {
+                            Alert.alert("Couldn't block", communityErrorMessage(e));
+                          }
+                        },
+                      },
+                    ])
+                  }
+                >
+                  <XStack alignItems="center" padding={14} borderTopWidth={1} borderColor={divider}>
+                    <Feather name="slash" size={17} color="#EF4444" style={{ marginRight: 12 }} />
+                    <TText flex={1} fontFamily="Chirp-Bold" fontSize={14} color="#EF4444">Block {title}</TText>
+                  </XStack>
+                </TouchableOpacity>
+              </YStack>
+            )}
+
             {kind !== "direct" && (
               <>
+                {amAdmin && (
+                  <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary} marginBottom={8} marginLeft={4}>
+                    You're an admin. Tap someone to make them admin or remove them.
+                  </TText>
+                )}
                 <XStack justifyContent="space-between" alignItems="center" marginBottom={8} marginLeft={4}>
                   <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textSecondary} letterSpacing={1.5}>MEMBERS ({members.length})</TText>
-                  {kind === "group" && summary?.is_admin && (
+                  {amAdmin && (
                     <TouchableOpacity onPress={() => { setInfoOpen(false); navigation.navigate("NewChatScreen", { addToConversationId: conversationId, existingMemberIds: members.map((m) => m.user_id) }); }}>
                       <TText fontFamily="Chirp-Bold" fontSize={12} color="#00C48A">+ Add people</TText>
                     </TouchableOpacity>
@@ -462,17 +733,20 @@ const ChatScreen = ({ navigation, route }: any) => {
                 </XStack>
                 <YStack backgroundColor={cardBg} borderRadius={18} borderWidth={1} borderColor={divider} overflow="hidden" marginBottom={16}>
                   {members.map((m, i) => (
-                    <XStack key={m.user_id} alignItems="center" padding={12} borderTopWidth={i === 0 ? 0 : 1} borderColor={divider}>
+                    <TouchableOpacity key={m.user_id} activeOpacity={0.7} disabled={m.user_id === me} onPress={() => onMemberPress(m)}>
+                    <XStack alignItems="center" padding={12} borderTopWidth={i === 0 ? 0 : 1} borderColor={divider}>
                       <YStack width={34} height={34} borderRadius={17} backgroundColor={avatarColor(m.display_name)} justifyContent="center" alignItems="center" marginRight={10}>
                         <TText fontFamily="Chirp-Heavy" fontSize={13} color="#FFF">{m.display_name.charAt(0).toUpperCase()}</TText>
                       </YStack>
                       <TText flex={1} fontFamily="Chirp-Bold" fontSize={13} color={theme.textPrimary}>{m.user_id === me ? `${m.display_name} (You)` : m.display_name}</TText>
                       {m.is_admin && (
                         <YStack backgroundColor={isDarkMode ? "rgba(0,196,138,0.15)" : "#ECFDF5"} paddingHorizontal={8} paddingVertical={3} borderRadius={8}>
-                          <TText fontFamily="Chirp-Bold" fontSize={10} color="#00C48A">{kind === "community" ? "Creator" : "Admin"}</TText>
+                          <TText fontFamily="Chirp-Bold" fontSize={10} color="#00C48A">{kind === "community" || m.is_creator ? "Creator" : "Admin"}</TText>
                         </YStack>
                       )}
+                      {m.user_id !== me && <Feather name="more-vertical" size={15} color={theme.textSecondary} style={{ marginLeft: 6 }} />}
                     </XStack>
+                    </TouchableOpacity>
                   ))}
                 </YStack>
               </>

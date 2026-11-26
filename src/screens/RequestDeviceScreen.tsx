@@ -109,20 +109,6 @@ const RequestDeviceScreen = ({ navigation }: any) => {
             </View>
           </LinearGradient>
 
-          {/* Already own a device? Link it with the access code */}
-          <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate("MainTabs", { screen: "Stromer" })} style={styles.accessCard}>
-            <View style={[styles.listIconBox, { backgroundColor: isDarkMode ? "rgba(0,196,138,0.12)" : "#ECFDF5" }]}>
-              <MaterialCommunityIcons name="key-variant" size={18} color="#00C48A" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.listRowTitle}>Already have a device?</Text>
-              <Text style={styles.listRowSubtitle}>Enter your access code to view its live data</Text>
-            </View>
-            <View style={styles.accessArrow}>
-              <MaterialCommunityIcons name="arrow-right" size={14} color="#FFFFFF" />
-            </View>
-          </TouchableOpacity>
-
           {/* Massive Hero Title */}
           <View style={styles.heroSection}>
             <Text style={styles.heroTitle}>Power your peace of mind.</Text>

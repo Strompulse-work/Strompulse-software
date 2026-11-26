@@ -64,7 +64,7 @@ const ChatListScreen = ({ navigation }: any) => {
   };
 
   const previewFor = (c: ChatSummary) => {
-    if (!c.last_message_preview) return c.kind === "direct" ? "Say hi 👋" : "No messages yet";
+    if (!c.last_message_preview) return Date.now() - new Date(c.last_message_at).getTime() > 24 * 3600 * 1000 ? "No messages in the last 24 hours" : c.kind === "direct" ? "Say hi 👋" : "No messages yet";
     if (c.last_sender_id && c.last_sender_id === me) return `You: ${c.last_message_preview}`;
     if (c.kind !== "direct" && c.last_sender_name) return `${c.last_sender_name.split(" ")[0]}: ${c.last_message_preview}`;
     return c.last_message_preview;
@@ -115,7 +115,7 @@ const ChatListScreen = ({ navigation }: any) => {
           </TouchableOpacity>
           <YStack marginLeft={14} flex={1}>
             <TText fontFamily="Chirp-Heavy" fontSize={20} color={theme.textPrimary}>Chats</TText>
-            <TText fontFamily="Chirp-Medium" fontSize={10} color={theme.textSecondary} letterSpacing={1} marginTop={1}>PEOPLE & COMMUNITIES ON STROMPULSE</TText>
+            <TText fontFamily="Chirp-Medium" fontSize={10} color={theme.textSecondary} letterSpacing={1} marginTop={1}>MESSAGES DISAPPEAR AFTER 24 HOURS</TText>
           </YStack>
           <TouchableOpacity onPress={() => navigation.navigate("NewChatScreen")}>
             <YStack width={42} height={42} borderRadius={21} backgroundColor="#00C48A" justifyContent="center" alignItems="center">

@@ -231,10 +231,10 @@ const ProfileScreen = ({ navigation, route }: any) => {
           <MenuCard icon="shield-lock" title="Security Preferences" subtitle="SOS delivery, emergency numbers, auto-sharing" onPress={() => navigation.navigate("SafetySettingsScreen")} />
           <MenuCard
             icon="chip"
-            title="My Devices"
-            subtitle={deviceCount > 0 ? `${deviceCount} linked device${deviceCount === 1 ? "" : "s"}` : "Link your StromPulse device with its access code"}
+            title="Get Personal Hardware"
+            subtitle="100% accurate power alerts for your address"
             isLast={true}
-            onPress={() => navigation.navigate("Stromer")}
+            onPress={() => navigation.navigate("RequestDeviceScreen")}
           />
         </MenuGroup>
 

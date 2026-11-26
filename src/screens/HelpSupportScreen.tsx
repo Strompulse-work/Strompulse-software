@@ -12,7 +12,7 @@ const HelpSupportScreen = ({ navigation }: any) => {
 
   const faqs = [
     { q: "How accurate is the grid map?", a: "Regional grid accuracy is approximately 70% based on crowd-sourced sensors. For 100% accuracy, purchase a Personal Hardware Node." },
-    { q: "How do I request a hardware node?", a: "Navigate to the 'Stromer' tab or check 'My Subscriptions' to order a plug-and-play device." },
+    { q: "How do I request a hardware node?", a: "Tap 'Get Personal Hardware' on the Electricity tab or in your Profile to order a plug-and-play device." },
     { q: "Is the app totally free?", a: "Yes, the digital tracking app and community alerts are completely free to use." },
   ];
 

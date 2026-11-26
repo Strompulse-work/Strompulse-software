@@ -20,7 +20,7 @@ import { registerForPushNotificationsAsync } from "../utils/pushRegistration";
 // --- TAB SCREENS ---
 import SafetyScreen from "../screens/SafetyScreen";
 import ElectricityScreen from "../screens/ElectricityScreen"; 
-import PrivateDashboardScreen from "../screens/PrivateDashboardScreen"; 
+import CommunityHubScreen from "../screens/CommunityHubScreen";
 import NotificationsScreen from "../screens/NotificationsScreen"; 
 import ProfileScreen from "../screens/ProfileScreen";
 
@@ -33,7 +33,6 @@ import EditProfileScreen from "../screens/EditProfileScreen";
 import AboutScreen from "../screens/AboutScreen";
 import RequestDeviceScreen from "../screens/RequestDeviceScreen";
 import CommunityZonesScreen from "../screens/CommunityZonesScreen";
-import PrivateDashboardInternalScreen from "../screens/PrivateDashboardInternalScreen";
 import LinkPhoneScreen from "../screens/LinkPhoneScreen";
 import LiveTrackingScreen from "../screens/LiveTrackingScreen";
 import EmergencyMapScreen from "../screens/EmergencyMapScreen";
@@ -49,6 +48,15 @@ import SafetyAnalyticsScreen from "../screens/SafetyAnalyticsScreen";
 import ChatListScreen from "../screens/ChatListScreen";
 import ChatScreen from "../screens/ChatScreen";
 import NewChatScreen from "../screens/NewChatScreen";
+
+// --- STROMER COMMUNITIES ---
+import CommunitySearchScreen from "../screens/CommunitySearchScreen";
+import CommunityDetailScreen from "../screens/CommunityDetailScreen";
+import CreatePostScreen from "../screens/CreatePostScreen";
+import PostDetailScreen from "../screens/PostDetailScreen";
+import StromerGuidelinesScreen from "../screens/StromerGuidelinesScreen";
+import UserProfileScreen from  "../screens/UserProfileScreen";
+import SavedPostsScreen from "../screens/SavedPostsScreen";
 
 // --- NEW PROFILE SUB-SCREENS ---
 import MyActivityScreen from "../screens/MyActivityScreen";
@@ -181,6 +189,11 @@ const MainTabs = () => {
         navigation.navigate("ChatScreen", { conversationId: data.conversationId });
         return;
       }
+      // New post in a community I joined, comment, reply or ⚠️ alert → open the post
+      if ((type === "post_new" || type === "post_comment" || type === "post_alert") && data.postId) {
+        navigation.navigate("PostDetailScreen", { postId: data.postId });
+        return;
+      }
       // "Taiwo added you to Family" → open Communities
       if (type.startsWith("community") || data.kind === "community_added") {
         navigation.navigate("CommunitiesScreen");
@@ -264,11 +277,11 @@ const MainTabs = () => {
         }}
       />
       <Tab.Screen
-        name="Stromer"
-        component={PrivateDashboardScreen}
+        name="Communities"
+        component={CommunityHubScreen}
         options={{
           tabBarIcon: ({ focused }) => (
-            <TabIcon focused={focused} iconOutline="hardware-chip-outline" iconFilled="hardware-chip" isDarkMode={isDarkMode} label="Stromer" />
+            <TabIcon focused={focused} iconOutline="people-outline" iconFilled="people" isDarkMode={isDarkMode} label="Communities" />
           ),
         }}
       />
@@ -312,11 +325,17 @@ const RootNavigator = ({ isSignedIn }: { isSignedIn: boolean }) => {
       <Stack.Screen name="ChatListScreen" component={ChatListScreen} />
       <Stack.Screen name="ChatScreen" component={ChatScreen} />
       <Stack.Screen name="NewChatScreen" component={NewChatScreen} />
+      <Stack.Screen name="CommunitySearchScreen" component={CommunitySearchScreen} />
+      <Stack.Screen name="CommunityDetailScreen" component={CommunityDetailScreen} />
+      <Stack.Screen name="CreatePostScreen" component={CreatePostScreen} options={{ presentation: "modal", gestureEnabled: false }} />
+      <Stack.Screen name="PostDetailScreen" component={PostDetailScreen} />
+      <Stack.Screen name="StromerGuidelinesScreen" component={StromerGuidelinesScreen} />
+      <Stack.Screen name="UserProfileScreen" component={UserProfileScreen} />
+      <Stack.Screen name="SavedPostsScreen" component={SavedPostsScreen} />
       <Stack.Screen name="EditProfileScreen" component={EditProfileScreen} />
       <Stack.Screen name="AboutScreen" component={AboutScreen} />
       <Stack.Screen name="RequestDeviceScreen" component={RequestDeviceScreen} />
       <Stack.Screen name="LinkPhone" component={LinkPhoneScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="PrivateDashboardInternal" component={PrivateDashboardInternalScreen} options={{ headerShown: false }} />
       <Stack.Screen name="PlaceDetailScreen" component={PlaceDetailScreen} />
       <Stack.Screen name="CommunityZonesScreen" component={CommunityZonesScreen} />
       <Stack.Screen name="LiveTrackingScreen" component={LiveTrackingScreen} />

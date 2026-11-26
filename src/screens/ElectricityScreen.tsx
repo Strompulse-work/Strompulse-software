@@ -816,8 +816,8 @@ const ElectricityScreen = ({ navigation }: any) => {
                   }}
                 />
 
-                <XStack position="absolute" top={16} left={16} right={16} zIndex={100} backgroundColor={softBg} borderRadius={16} paddingHorizontal={16} height={52} alignItems="center" borderWidth={1} borderColor={divider}>
-                  <Feather name="search" size={18} color={theme.textSecondary} />
+                <XStack position="absolute" top={16} left={16} right={16} zIndex={100} backgroundColor={softBg} borderRadius={16} paddingHorizontal={16} height={52} alignItems="center" borderWidth={1.5} borderColor="#00C48A">
+                  <Feather name="search" size={18} color="#00C48A" />
                   <TextInput
                     placeholder={`Search streets in ${selectedCity}...`}
                     placeholderTextColor={theme.textSecondary}

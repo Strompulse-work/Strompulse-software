@@ -606,8 +606,8 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
 
             {!isActive && (
               <YStack position="absolute" top={16} left={16} right={16} zIndex={100}>
-                <XStack backgroundColor={isDarkMode ? "#1A221E" : "#FFFFFF"} borderRadius={16} paddingHorizontal={16} height={52} alignItems="center" borderWidth={1} borderColor={divider}>
-                  <Feather name="search" size={16} color={theme.textSecondary} />
+                <XStack backgroundColor={isDarkMode ? "#1A221E" : "#FFFFFF"} borderRadius={16} paddingHorizontal={16} height={52} alignItems="center" borderWidth={1.5} borderColor="#00C48A">
+                  <Feather name="search" size={16} color="#00C48A" />
                   <TextInput
                     style={{ flex: 1, marginLeft: 12, fontSize: 14, fontFamily: "Chirp-Medium", color: theme.textPrimary }}
                     placeholder="Search destination..."

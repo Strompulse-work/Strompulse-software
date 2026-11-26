@@ -1,7 +1,8 @@
 // src/components/FloatingChatButton.tsx
-// A chat bubble that floats over every screen (drag it up/down or to either side),
-// shows how many chat messages are unread, and drops a banner from the top when a
-// new message arrives. Rendered once in App.tsx, outside the navigators.
+// Drops a banner from the top when a new chat message arrives, and marks messages as
+// delivered (grey ✓✓ for the sender). Rendered once in App.tsx, outside the navigators.
+// The floating bubble is switched off — chats now open from the button at the top right
+// of the Communities tab. Set SHOW_FLOATING_BUBBLE to true to bring it back.
 import React, { useEffect, useRef, useState } from "react";
 import {
   Animated, PanResponder, Dimensions, Platform, StatusBar, TouchableOpacity, Vibration, Keyboard, View,
@@ -14,9 +15,10 @@ import { useTheme } from "../theme/ThemeContext";
 import AuthService from "../services/authService";
 import {
   ChatMessage, getMyUserId, clearChatIdentity, syncMyChatProfile, subscribeToAllMessages, notifyChatChanged,
-  getActiveConversation, listChats, useChatUnreadTotal, avatarColor,
+  getActiveConversation, listChats, useChatUnreadTotal, avatarColor, markChatsDelivered,
 } from "../utils/chat";
 
+const SHOW_FLOATING_BUBBLE = false;
 const SIZE = 56;
 const MARGIN = 14;
 const POS_KEY = "strompulse_chat_bubble_pos";
@@ -110,6 +112,7 @@ const FloatingChatButton = ({ navigationRef, currentRoute }: { navigationRef: an
         if (name) syncMyChatProfile(name).catch(() => {});
       } catch {}
       off = subscribeToAllMessages(onIncoming);
+      markChatsDelivered();
     })();
     return () => {
       off?.();
@@ -121,11 +124,12 @@ const FloatingChatButton = ({ navigationRef, currentRoute }: { navigationRef: an
   const onIncoming = async (m: ChatMessage) => {
     notifyChatChanged(m);
     if (m.kind === "system" || m.sender_id === meRef.current) return;
+    markChatsDelivered(); // the sender sees grey ✓✓
     if (getActiveConversation() === m.conversation_id) return; // already looking at it
     const { chats } = await listChats();
     const chat = chats.find((c) => c.id === m.conversation_id);
     if (!chat || chat.muted) return;
-    const preview = m.kind === "location" ? "📍 Shared a location" : (m.body || "");
+    const preview = m.kind === "location" ? "📍 Shared a location" : m.kind === "post" ? `📰 Shared a post: ${m.body || ""}` : (m.body || "");
     const sender = chat.last_sender_name || "New message";
     showToast({
       conversationId: chat.id,
@@ -162,7 +166,7 @@ const FloatingChatButton = ({ navigationRef, currentRoute }: { navigationRef: an
     else navigationRef.navigate("ChatScreen", params);
   };
 
-  const showBubble = !HIDDEN_ON.has(currentRoute || "") && !keyboardOpen;
+  const showBubble = SHOW_FLOATING_BUBBLE && !HIDDEN_ON.has(currentRoute || "") && !keyboardOpen;
   const topInset = Platform.OS === "ios" ? 54 : (StatusBar.currentHeight || 24) + 8;
 
   return (

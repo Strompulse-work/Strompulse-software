@@ -1,6 +1,7 @@
 // src/utils/chat.ts
 // StromPulse Chat — 1-to-1, community and group chats (Supabase, realtime).
-// Database setup: chat_v1.sql. Only members of a conversation can read or send in it.
+// Database setup: chat_v1.sql + chat_v2.sql. Only members of a conversation can read or send in it.
+// Messages disappear 24 hours after they are sent. Ticks: ✓ sent · ✓✓ delivered · blue ✓✓ read.
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -33,8 +34,9 @@ export type ChatMessage = {
   id: string;
   conversation_id: string;
   sender_id: string;
-  kind: "text" | "location" | "system";
+  kind: "text" | "location" | "system" | "post";
   body: string | null;
+  meta?: SharedPostMeta | null;
   lat: number | null;
   lng: number | null;
   created_at: string;
@@ -43,7 +45,25 @@ export type ChatMessage = {
   failed?: boolean;
 };
 
-export type ChatMember = { user_id: string; display_name: string; is_admin: boolean };
+export type ChatMember = { user_id: string; display_name: string; is_admin: boolean; is_creator?: boolean };
+
+/** A community post shared into a chat. */
+export type SharedPostMeta = {
+  post_id: string;
+  title: string;
+  excerpt?: string;
+  image?: string | null;
+  is_video?: boolean;
+  community_name?: string;
+  author_name?: string;
+  category?: string;
+};
+
+export type Receipt = { user_id: string; last_read_at: string; last_delivered_at: string };
+export type MessageStatus = "pending" | "failed" | "sent" | "delivered" | "read";
+
+export const DISAPPEAR_HOURS = 24;
+const disappearCutoff = () => new Date(Date.now() - DISAPPEAR_HOURS * 3600 * 1000).toISOString();
 
 export type ChatSuggestion = {
   user_id: string;
@@ -97,6 +117,9 @@ export function chatErrorMessage(e: any): string {
   if (/not_allowed/.test(msg)) return "Only the group admin can do that.";
   if (/title_required/.test(msg)) return "Give the group a name.";
   if (/members_required/.test(msg)) return "Add at least one person to the group.";
+  if (/blocked/.test(msg)) return "You can't message this person.";
+  if (/cannot_change_creator/.test(msg)) return "The group creator can't be removed or dismissed.";
+  if (/use_leave/.test(msg)) return "Use \"Leave group\" to leave.";
   if (/function .* does not exist|relation .* does not exist|PGRST20[0-9]/i.test(msg)) return "Chat isn't set up yet. Run chat_v1.sql in Supabase.";
   if (/JWT|not_authenticated|row-level security/i.test(msg)) return "Your login needs refreshing. Sign out and sign back in.";
   return "Something went wrong. Check your internet connection and try again.";
@@ -109,6 +132,7 @@ export async function listChats(): Promise<{ chats: ChatSummary[]; offline: bool
     const { data, error } = await supabase.rpc("my_chats");
     if (error) throw error;
     const chats = (data || []) as ChatSummary[];
+    markChatsDelivered();
     AsyncStorage.setItem(CHATS_CACHE_KEY, JSON.stringify({ userId: await getMyUserId(), chats })).catch(() => {});
     return { chats, offline: false };
   } catch {
@@ -163,6 +187,115 @@ export async function markChatRead(conversationId: string) {
   } catch {}
   notifyChatChanged();
 }
+export async function setChatAdmin(conversationId: string, userId: string, admin: boolean) {
+  const { error } = await supabase.rpc("set_chat_admin", { p_conv: conversationId, p_user: userId, p_admin: admin });
+  if (error) throw error;
+  notifyChatChanged();
+}
+export async function removeChatMember(conversationId: string, userId: string) {
+  const { error } = await supabase.rpc("remove_chat_member", { p_conv: conversationId, p_user: userId });
+  if (error) throw error;
+  notifyChatChanged();
+}
+export async function renameGroupChat(conversationId: string, title: string, emoji?: string) {
+  const { error } = await supabase.rpc("rename_group_chat", { p_conv: conversationId, p_title: title, p_emoji: emoji || "" });
+  if (error) throw error;
+  notifyChatChanged();
+}
+
+// ---------- ticks ----------
+let deliveredTimer: ReturnType<typeof setTimeout> | null = null;
+/** Tells senders my phone has received their messages (grey ✓✓). Debounced. */
+export function markChatsDelivered() {
+  if (deliveredTimer) clearTimeout(deliveredTimer);
+  deliveredTimer = setTimeout(() => {
+    supabase.rpc("mark_chats_delivered").then(() => {}, () => {});
+  }, 800);
+}
+
+export async function getReceipts(conversationId: string): Promise<Receipt[]> {
+  try {
+    const { data, error } = await supabase.rpc("chat_receipts", { p_conv: conversationId });
+    if (error) throw error;
+    return (data || []) as Receipt[];
+  } catch {
+    return [];
+  }
+}
+
+/** The other members' read/delivered times change (ticks turn grey ✓✓ / blue). */
+export function subscribeToReceipts(conversationId: string, onChange: (r: Receipt) => void) {
+  const channel = supabase
+    .channel(`chat-receipts-${conversationId}-${Math.random().toString(36).slice(2)}`)
+    .on(
+      "postgres_changes",
+      { event: "UPDATE", schema: "public", table: "chat_members", filter: `conversation_id=eq.${conversationId}` },
+      (payload) => {
+        const n: any = payload.new;
+        if (n?.user_id) onChange({ user_id: n.user_id, last_read_at: n.last_read_at, last_delivered_at: n.last_delivered_at });
+      }
+    )
+    .subscribe();
+  return () => { supabase.removeChannel(channel); };
+}
+
+/** Status of one of MY messages, given the other members' receipts. */
+export function messageStatus(m: ChatMessage, receipts: Receipt[]): MessageStatus {
+  if (m.pending) return "pending";
+  if (m.failed) return "failed";
+  if (!receipts.length) return "sent";
+  const t = new Date(m.created_at).getTime();
+  if (receipts.every((r) => new Date(r.last_read_at).getTime() >= t)) return "read";
+  if (receipts.every((r) => new Date(r.last_delivered_at).getTime() >= t || new Date(r.last_read_at).getTime() >= t)) return "delivered";
+  return "sent";
+}
+
+// ---------- typing… ----------
+export type TypingPerson = { user_id: string; name: string };
+
+/**
+ * Live "typing…" for one conversation (Supabase Realtime broadcast — nothing is stored).
+ * Call `typing()` on every keystroke; it is throttled. `onChange` gets who is typing right now.
+ */
+export function joinTypingChannel(conversationId: string, me: { user_id: string; name: string }, onChange: (people: TypingPerson[]) => void) {
+  const active = new Map<string, { name: string; until: number }>();
+  let lastSent = 0;
+  let sweep: ReturnType<typeof setInterval> | null = null;
+
+  const emit = () => {
+    const now = Date.now();
+    for (const [id, v] of active) if (v.until < now) active.delete(id);
+    onChange([...active.entries()].map(([user_id, v]) => ({ user_id, name: v.name })));
+  };
+
+  const channel = supabase.channel(`typing:${conversationId}`, { config: { broadcast: { self: false } } });
+  channel
+    .on("broadcast", { event: "typing" }, ({ payload }: any) => {
+      if (!payload?.user_id || payload.user_id === me.user_id) return;
+      if (payload.typing) active.set(payload.user_id, { name: payload.name || "Someone", until: Date.now() + 4000 });
+      else active.delete(payload.user_id);
+      emit();
+    })
+    .subscribe();
+  sweep = setInterval(emit, 1500);
+
+  const send = (typing: boolean) =>
+    channel.send({ type: "broadcast", event: "typing", payload: { user_id: me.user_id, name: me.name, typing } }).catch(() => {});
+
+  return {
+    typing: () => {
+      const now = Date.now();
+      if (now - lastSent > 2500) { lastSent = now; send(true); }
+    },
+    stopped: () => { if (lastSent) { lastSent = 0; send(false); } },
+    leave: () => {
+      if (sweep) clearInterval(sweep);
+      if (lastSent) send(false);
+      supabase.removeChannel(channel);
+    },
+  };
+}
+
 export async function getChatMembers(conversationId: string): Promise<ChatMember[]> {
   const { data, error } = await supabase.rpc("chat_members_of", { p_conv: conversationId });
   if (error) throw error;
@@ -182,6 +315,7 @@ export async function loadMessages(conversationId: string, before?: string, limi
     .from("chat_messages")
     .select("*")
     .eq("conversation_id", conversationId)
+    .gt("created_at", disappearCutoff())
     .order("created_at", { ascending: false })
     .limit(limit);
   if (before) q = q.lt("created_at", before);
@@ -210,6 +344,22 @@ export async function sendLocationMessage(conversationId: string, lat: number, l
   if (error) throw error;
   return data as ChatMessage;
 }
+
+/** Shares a community post into a chat (with an optional note sent just before it). */
+export async function sendPostMessage(conversationId: string, meta: SharedPostMeta, note?: string): Promise<ChatMessage> {
+  if (note?.trim()) await sendTextMessage(conversationId, note);
+  const { data, error } = await supabase
+    .from("chat_messages")
+    .insert({ conversation_id: conversationId, kind: "post", body: meta.title.slice(0, 300), meta })
+    .select()
+    .single();
+  if (error) throw error;
+  notifyChatChanged();
+  return data as ChatMessage;
+}
+
+/** Hides anything older than 24 hours (the database deletes it every few minutes). */
+export const isExpired = (m: ChatMessage) => new Date(m.created_at).getTime() < Date.now() - DISAPPEAR_HOURS * 3600 * 1000;
 
 // ---------- people you can chat with ----------
 /**
