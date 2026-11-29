@@ -1,13 +1,20 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
 import {
   Platform, StatusBar, Animated, SafeAreaView, Dimensions, Easing,
-  ScrollView, Alert, TouchableOpacity, View, Image, Switch, StyleSheet, Modal, Vibration, RefreshControl
+  ScrollView, Alert, TouchableOpacity, View, Image, Switch, StyleSheet, Modal, Vibration, RefreshControl, ActivityIndicator
 } from "react-native";
 import { XStack, YStack, Text as TText } from "tamagui";
 import { Feather } from "@expo/vector-icons";
 import Svg, { Circle } from "react-native-svg";
 import { useTheme } from "../theme/ThemeContext";
-import ThemeModeSelector from "../components/ThemeModeSelector";
+import { F, useFreshFonts, useFresh } from "../theme/fresh";
+import { FreshHeader, Title, SeeAll, GlowCard, PillButton, StatRow, Bubble, FreshSidebar } from "../components/fresh";
+import SafetyToolsStrip from "../components/SafetyToolsStrip";
+import { LinearGradient } from "expo-linear-gradient";
+import {
+  ArrowLeft, ArrowRight, Siren, WhatsappLogo, ChatText, Shield, ShieldCheck, FirstAidKit, Pill, CheckCircle, MapPin, UserPlus,
+  Broadcast, NavigationArrow, GearSix, ChartLineUp, Lightbulb, CaretRight, UsersThree,
+} from "phosphor-react-native";
 import * as Location from "expo-location";
 import * as Linking from "expo-linking";
 import * as SMS from "expo-sms";
@@ -32,6 +39,8 @@ const { width } = Dimensions.get("window");
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const JOURNEY_KEY = "strompulse_journey_active";
 const SOS_COUNTDOWN_SECONDS = 5;
+const DEEP_GREENS = ["#00875F", "#00553B"] as const;
+const AVATAR_COLORS = ["#3B82F6", "#8B5CF6", "#F59E0B", "#EC4899", "#14B8A6"];
 
 const GOOGLE_API_KEY = Platform.OS === "ios" ? "AIzaSyCeWigeIvMAGJ_X-qj8UqY6CoGTbzBSHfA" : "AIzaSyB76SNOlgP1dkPZXhlPPIU_650y45Cd1Mo";
 
@@ -44,10 +53,9 @@ const getDistanceFromLatLonInKm = (lat1: number, lon1: number, lat2: number, lon
 };
 
 const SafetyScreen = ({ navigation, route }: any) => {
-  const { theme, isDarkMode } = useTheme();
-  const cardBg = isDarkMode ? "#121A16" : "#FFFFFF";
-  const divider = isDarkMode ? "#2D3B34" : theme.divider;
-  const soft = isDarkMode ? "#1F2E27" : theme.soft;
+  const { isDarkMode } = useTheme();
+  const T = useFresh();
+  const fontsReady = useFreshFonts();
 
   const [isJourneyActive, setIsJourneyActive] = useState(false);
   const [alertSent, setAlertSent] = useState(false);
@@ -431,377 +439,323 @@ const SafetyScreen = ({ navigation, route }: any) => {
     });
   };
 
+  if (!fontsReady) {
+    return (
+      <YStack flex={1} backgroundColor={T.page} justifyContent="center" alignItems="center">
+        <ActivityIndicator size="large" color={T.accent} />
+      </YStack>
+    );
+  }
+
   // ---------------- SOS SENT SCREEN ----------------
   if (alertSent) {
+    const delivered = sosChannels.length > 0;
     return (
-      <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg}>
+      <YStack flex={1} backgroundColor={T.page}>
         <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
         <SafeAreaView style={{ flex: 1 }}>
-          <XStack alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={16}>
-            <TouchableOpacity onPress={() => setAlertSent(false)} style={{ padding: 8, backgroundColor: isDarkMode ? "#1A221E" : "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: divider }}>
-              <Feather name="chevron-left" size={20} color={theme.textPrimary} />
+          <XStack alignItems="center" paddingHorizontal={18} paddingTop={Platform.OS === "android" ? 16 : 6} paddingBottom={6}>
+            <TouchableOpacity onPress={() => setAlertSent(false)}>
+              <Bubble size={44}><ArrowLeft size={19} color={T.ink} weight="bold" /></Bubble>
             </TouchableOpacity>
-            <YStack marginLeft={16}>
-              <TText fontFamily="Chirp-Heavy" fontSize={18} color={theme.textPrimary}>SOS Sent</TText>
-              <TText fontFamily="Chirp-Medium" fontSize={10} color={theme.textSecondary} marginTop={2} letterSpacing={1}>{sosWasOnline ? "ONLINE DELIVERY" : "OFFLINE DELIVERY"}</TText>
-            </YStack>
           </XStack>
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40, paddingHorizontal: 24 }}>
-            <YStack alignItems="center" marginTop={16} marginBottom={24}>
-              <YStack width={96} height={96} borderRadius={48} backgroundColor="#EF4444" justifyContent="center" alignItems="center" marginBottom={18}>
-                <Feather name="alert-triangle" size={44} color="#FFFFFF" />
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40, paddingHorizontal: 18 }}>
+            <YStack alignItems="center" marginTop={10}>
+              <YStack width={104} height={104} borderRadius={52} backgroundColor={delivered ? T.dangerSoft : T.soft} justifyContent="center" alignItems="center">
+                <YStack width={76} height={76} borderRadius={38} backgroundColor={delivered ? T.danger : T.sub} justifyContent="center" alignItems="center">
+                  <Siren size={36} color="#FFFFFF" weight="fill" />
+                </YStack>
               </YStack>
-              <TText fontFamily="Chirp-Heavy" fontSize={24} color={theme.textPrimary} marginBottom={8} textAlign="center">
-                {sosChannels.length > 0 ? "Broadcast Active" : "Alert Not Delivered"}
+              <TText fontFamily={F.b} fontSize={30} color={T.ink} textAlign="center" letterSpacing={-0.8} marginTop={18} lineHeight={36}>
+                {delivered ? "SOS sent" : "Not delivered"}
               </TText>
-              <TText fontFamily="Chirp-Medium" fontSize={13} color={theme.textSecondary} textAlign="center" lineHeight={20}>
-                {sosChannels.length > 0
+              <TText fontFamily={F.r} fontSize={15} color={T.sub} textAlign="center" lineHeight={22} marginTop={6} paddingHorizontal={20}>
+                {delivered
                   ? `${sosRecipients.length} ${sosRecipients.length === 1 ? "person was" : "people were"} alerted via ${sosChannels.join(", ")}.`
                   : "No alert could be sent. Please call emergency services directly."}
               </TText>
             </YStack>
 
-            {sosLiveOn && (
-              <YStack backgroundColor={isDarkMode ? "rgba(239,68,68,0.10)" : "#FEF2F2"} borderRadius={20} borderWidth={1} borderColor={isDarkMode ? "rgba(239,68,68,0.45)" : "#FECACA"} padding={16} marginBottom={16}>
-                <XStack alignItems="center" gap={10} marginBottom={10}>
-                  <YStack width={10} height={10} borderRadius={5} backgroundColor="#DC2626" />
-                  <YStack flex={1}>
-                    <TText fontFamily="Chirp-Heavy" fontSize={14} color={theme.textPrimary}>Sharing your live location</TText>
-                    <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary}>The people alerted can see you move for the next hour</TText>
-                  </YStack>
-                </XStack>
-                <TouchableOpacity onPress={async () => { await stopSosLiveSharing(); setSosLiveOn(false); }}>
-                  <XStack backgroundColor="#00C48A" borderRadius={14} paddingVertical={12} justifyContent="center" alignItems="center" gap={8}>
-                    <Feather name="check-circle" size={14} color="#FFF" />
-                    <TText fontFamily="Chirp-Bold" fontSize={13} color="#FFF">I'm Safe — Stop Sharing</TText>
-                  </XStack>
-                </TouchableOpacity>
-              </YStack>
-            )}
+            <GlowCard style={{ marginTop: 22 }}>
+              <StatRow items={[
+                { label: "Connection", value: sosWasOnline ? "Online" : "Offline" },
+                { label: "Alerted", value: String(sosRecipients.length) },
+                { label: "Live location", value: sosLiveOn ? "On · 1 hr" : "Off", color: sosLiveOn ? T.danger : undefined },
+              ]} />
+            </GlowCard>
 
             {sosRecipients.length > 0 && !!sosMessage && (
-              <YStack backgroundColor={cardBg} borderRadius={20} borderWidth={1} borderColor={divider} padding={16} marginBottom={16}>
-                <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textSecondary} letterSpacing={1} marginBottom={12}>SEND TO EACH PERSON</TText>
-                {sosRecipients.map((c, i) => (
-                  <XStack key={c.phone} alignItems="center" paddingVertical={8} borderTopWidth={i === 0 ? 0 : 1} borderColor={soft}>
-                    <TText flex={1} fontFamily="Chirp-Bold" fontSize={14} color={theme.textPrimary} numberOfLines={1}>{c.name}</TText>
-                    <TouchableOpacity onPress={() => openWhatsApp(c.phone, sosMessage)}>
-                      <XStack backgroundColor="#25D366" borderRadius={12} paddingHorizontal={12} paddingVertical={8} alignItems="center" gap={6} marginRight={8}>
-                        <Feather name="message-circle" size={12} color="#FFF" />
-                        <TText fontFamily="Chirp-Bold" fontSize={11} color="#FFF">WhatsApp</TText>
-                      </XStack>
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={async () => { if (await SMS.isAvailableAsync()) SMS.sendSMSAsync([c.phone], sosMessage); }}>
-                      <XStack backgroundColor="#3B82F6" borderRadius={12} paddingHorizontal={12} paddingVertical={8} alignItems="center" gap={6}>
-                        <Feather name="message-square" size={12} color="#FFF" />
-                        <TText fontFamily="Chirp-Bold" fontSize={11} color="#FFF">SMS</TText>
-                      </XStack>
-                    </TouchableOpacity>
-                  </XStack>
-                ))}
-              </YStack>
+              <>
+                <Title size={18}>Message each person</Title>
+                <YStack gap={10}>
+                  {sosRecipients.map((c, i) => (
+                    <XStack key={c.phone} backgroundColor={T.card} borderRadius={22} padding={10} alignItems="center" gap={10} {...T.shadow}>
+                      <YStack width={42} height={42} borderRadius={21} backgroundColor={AVATAR_COLORS[i % AVATAR_COLORS.length]} justifyContent="center" alignItems="center">
+                        <TText fontFamily={F.b} fontSize={16} color="#FFF">{c.name.charAt(0).toUpperCase()}</TText>
+                      </YStack>
+                      <TText flex={1} fontFamily={F.b} fontSize={15} color={T.ink} numberOfLines={1}>{c.name}</TText>
+                      <TouchableOpacity onPress={() => openWhatsApp(c.phone, sosMessage)}>
+                        <Bubble size={40} bg="#25D366"><WhatsappLogo size={20} color="#FFF" weight="fill" /></Bubble>
+                      </TouchableOpacity>
+                      <TouchableOpacity onPress={async () => { if (await SMS.isAvailableAsync()) SMS.sendSMSAsync([c.phone], sosMessage); }}>
+                        <Bubble size={40} bg={T.soft}><ChatText size={19} color={T.ink} weight="fill" /></Bubble>
+                      </TouchableOpacity>
+                    </XStack>
+                  ))}
+                </YStack>
+              </>
             )}
 
-            <XStack gap={12} marginBottom={16}>
-              <TouchableOpacity style={{ flex: 1 }} onPress={() => Linking.openURL(`tel:${settings.policeNumber}`).catch(() => {})}>
-                <XStack backgroundColor="#3B82F6" borderRadius={16} paddingVertical={14} justifyContent="center" alignItems="center" gap={8}>
-                  <Feather name="phone" size={14} color="#FFF" />
-                  <TText fontFamily="Chirp-Bold" fontSize={13} color="#FFF">Police {settings.policeNumber}</TText>
-                </XStack>
-              </TouchableOpacity>
-              <TouchableOpacity style={{ flex: 1 }} onPress={() => Linking.openURL(`tel:${settings.ambulanceNumber}`).catch(() => {})}>
-                <XStack backgroundColor="#EF4444" borderRadius={16} paddingVertical={14} justifyContent="center" alignItems="center" gap={8}>
-                  <Feather name="phone" size={14} color="#FFF" />
-                  <TText fontFamily="Chirp-Bold" fontSize={13} color="#FFF">Ambulance {settings.ambulanceNumber}</TText>
-                </XStack>
-              </TouchableOpacity>
+            <Title size={18}>Call for help</Title>
+            <XStack gap={10}>
+              <YStack flex={1}>
+                <PillButton label={`Police ${settings.policeNumber}`} variant="soft" icon={<Shield size={18} color={T.ink} weight="fill" />} onPress={() => Linking.openURL(`tel:${settings.policeNumber}`).catch(() => {})} />
+              </YStack>
+              <YStack flex={1}>
+                <PillButton label={`Ambulance ${settings.ambulanceNumber}`} variant="soft" icon={<FirstAidKit size={18} color={T.danger} weight="fill" />} onPress={() => Linking.openURL(`tel:${settings.ambulanceNumber}`).catch(() => {})} />
+              </YStack>
             </XStack>
 
-            <TouchableOpacity onPress={() => setAlertSent(false)}>
-              <YStack backgroundColor={cardBg} borderWidth={1} borderColor={divider} borderRadius={20} paddingVertical={18} alignItems="center">
-                <TText fontFamily="Chirp-Bold" fontSize={15} color={theme.textPrimary}>Close Alert Interface</TText>
-              </YStack>
-            </TouchableOpacity>
+            <YStack marginTop={22} gap={10}>
+              {sosLiveOn && (
+                <PillButton label="I'm safe — stop sharing" variant="green" icon={<CheckCircle size={19} color="#FFF" weight="fill" />} onPress={async () => { await stopSosLiveSharing(); setSosLiveOn(false); }} />
+              )}
+              <PillButton label="Close" onPress={() => setAlertSent(false)} />
+            </YStack>
           </ScrollView>
         </SafeAreaView>
       </YStack>
     );
   }
 
-  // ---------------- Nearby help: closest of each, side by side ----------------
+  // ---------------- Nearby help ----------------
   const NEARBY_CATEGORIES = [
-    { key: "hospital", label: "HOSPITAL", icon: "plus", color: "#EF4444", list: nearbyHospitals },
-    { key: "pharmacy", label: "PHARMACY", icon: "package", color: "#8B5CF6", list: nearbyPharmacies },
-    { key: "police", label: "POLICE", icon: "shield", color: "#3B82F6", list: nearbyPolice },
+    { key: "hospital", label: "Hospital", Icon: FirstAidKit, color: "#EF4444", list: nearbyHospitals },
+    { key: "pharmacy", label: "Pharmacy", Icon: Pill, color: "#8B5CF6", list: nearbyPharmacies },
+    { key: "police", label: "Police", Icon: Shield, color: "#3B82F6", list: nearbyPolice },
   ];
 
   const openEmergencyMap = (focus?: string) =>
     navigation.navigate("EmergencyMapScreen", { userLat: currentCoords?.lat, userLng: currentCoords?.lng, focus });
 
-  const renderClosestTile = (cat: (typeof NEARBY_CATEGORIES)[number]) => {
-    const p = cat.list[0];
-    return (
-      <TouchableOpacity key={cat.key} activeOpacity={0.85} style={{ flex: 1 }} onPress={() => openEmergencyMap(cat.key)}>
-        <YStack flex={1} backgroundColor={isDarkMode ? "#1A221E" : theme.softAlt} borderRadius={14} padding={10} borderWidth={1} borderColor={soft}>
-          <XStack alignItems="center" gap={6} marginBottom={6}>
-            <YStack width={22} height={22} borderRadius={11} backgroundColor={`${cat.color}1A`} justifyContent="center" alignItems="center">
-              <Feather name={cat.icon as any} size={11} color={cat.color} />
-            </YStack>
-            <TText fontFamily="Chirp-Bold" fontSize={8} color={cat.color} letterSpacing={0.6}>{cat.label}</TText>
-          </XStack>
-          {nearbyLoading ? (
-            <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary}>Searching...</TText>
-          ) : p ? (
-            <>
-              <TText fontFamily="Chirp-Heavy" fontSize={11} color={theme.textPrimary} numberOfLines={2} lineHeight={14} minHeight={28}>{p.name}</TText>
-              <TText fontFamily="Chirp-Medium" fontSize={10} color={theme.textSecondary} marginTop={2}>{p.dist} km · ~{p.time} min</TText>
-              <TouchableOpacity onPress={() => openDirections(p)} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
-                <XStack marginTop={8} backgroundColor="#00C48A" borderRadius={10} paddingVertical={5} justifyContent="center" alignItems="center" gap={4}>
-                  <Feather name="navigation" size={10} color="#FFF" />
-                  <TText fontFamily="Chirp-Bold" fontSize={10} color="#FFF">Go</TText>
-                </XStack>
-              </TouchableOpacity>
-            </>
-          ) : (
-            <TText fontFamily="Chirp-Medium" fontSize={10} color={theme.textSecondary}>None within 8 km</TText>
-          )}
-        </YStack>
-      </TouchableOpacity>
-    );
-  };
-
   const smsUsed = smsQuota.used > 0;
   const sosNames = recipientsForSos().map((r) => r.name.split(" ")[0]);
-  const AVATAR_COLORS = ["#3B82F6", "#8B5CF6", "#F59E0B", "#EC4899", "#14B8A6"];
   const securityKey = localSecurity ? normalizePhone(localSecurity.phone) : "";
   const sosRecipientsPreview = recipientsForSos().map((r) => ({
     ...r,
     isSecurity: !!securityKey && normalizePhone(r.phone) === securityKey,
     short: r.name.split(" ")[0],
   }));
-
-  const QuickCard = ({ icon, iconBg, iconColor, title, subtitle, onPress, badge }: any) => (
-    <TouchableOpacity activeOpacity={0.9} onPress={onPress}>
-      <XStack backgroundColor={cardBg} borderRadius={20} paddingVertical={12} paddingHorizontal={14} alignItems="center" marginBottom={10} borderWidth={1} borderColor="#00C48A">
-        <YStack width={40} height={40} borderRadius={20} backgroundColor={iconBg} justifyContent="center" alignItems="center" marginRight={12}>
-          <Feather name={icon} size={18} color={iconColor} />
-        </YStack>
-        <YStack flex={1}>
-          <XStack alignItems="center" gap={8}>
-            <TText fontFamily="Chirp-Heavy" fontSize={15} color={theme.textPrimary}>{title}</TText>
-            {badge}
-          </XStack>
-          <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary} numberOfLines={1}>{subtitle}</TText>
-        </YStack>
-        <YStack width={28} height={28} borderRadius={14} backgroundColor="#00C48A" justifyContent="center" alignItems="center">
-          <Feather name="arrow-right" size={13} color="#FFF" />
-        </YStack>
-      </XStack>
-    </TouchableOpacity>
-  );
+  const firstName = (fullName || "there").split(" ")[0];
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
   return (
-    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg}>
+    <YStack flex={1} backgroundColor={T.page}>
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
       <SafeAreaView style={{ flex: 1 }}>
-        {/* Header */}
-        <YStack paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={12} borderBottomWidth={1} borderBottomColor={divider}>
-          <XStack justifyContent="space-between" alignItems="center">
-            <Image source={require("../../assets/images/strompulselogo.png")} style={{ width: 40, height: 40, resizeMode: "contain" }} />
-            <YStack position="absolute" left={0} right={0} alignItems="center" pointerEvents="none">
-              <TText style={{ fontFamily: "SoraTitle-Bold", fontSize: 22 }} color={theme.textPrimary}>Strompulse</TText>
-            </YStack>
-            <TouchableOpacity onPress={() => toggleSidebar(true)} style={{ padding: 4 }}>
-              <Feather name="menu" size={24} color={theme.textPrimary} />
-            </TouchableOpacity>
-          </XStack>
-        </YStack>
+        <FreshHeader onMenu={() => toggleSidebar(true)} />
 
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 120 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#00C48A" colors={["#00C48A"]} />}
+          contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 130 }}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={T.accent} colors={[T.accent]} />}
         >
-          {/* 1. Security Preferences (white, like before) */}
-          <QuickCard
-            icon="settings" iconColor="#00C48A" iconBg={isDarkMode ? "rgba(0,196,138,0.2)" : "#C6E8D9"}
-            title="Security Preferences" subtitle="Contacts, alert delivery, emergency numbers"
-            onPress={() => navigation.navigate("SafetySettingsScreen")}
-          />
+          {/* Greeting */}
+          <YStack marginTop={10}>
+            <TText fontFamily={F.r} fontSize={15} color={T.sub}>{greeting}, {firstName}</TText>
+            <TText fontFamily={F.b} fontSize={30} color={T.ink} letterSpacing={-0.9} lineHeight={36} marginTop={2}>Stay safe out there</TText>
+            <XStack alignItems="center" gap={6} marginTop={6}>
+              <MapPin size={14} color={T.accentText} weight="fill" />
+              <TText fontFamily={F.m} fontSize={13} color={T.sub} numberOfLines={1}>{currentLocation}</TText>
+            </XStack>
+          </YStack>
 
-          {/* 2. Tools · Communities · Analytics */}
-          <XStack marginBottom={10} justifyContent="space-between" gap={8}>
-            {[
-              { label: "Tools", icon: "briefcase", onPress: () => navigation.navigate("SafetyToolsScreen") },
-              { label: "Communities", icon: "users", onPress: () => navigation.navigate("CommunitiesScreen") },
-              { label: "Analytics", icon: "bar-chart-2", onPress: () => navigation.navigate("SafetyAnalyticsScreen") },
-            ].map((a) => (
-              <TouchableOpacity key={a.label} onPress={a.onPress} style={{ flex: 1 }} activeOpacity={0.8}>
-                <XStack paddingVertical={11} paddingHorizontal={6} alignItems="center" justifyContent="center" borderRadius={24} borderWidth={1} borderColor={divider} backgroundColor={cardBg} gap={6}>
-                  <Feather name={a.icon as any} size={15} color="#00C48A" />
-                  <TText fontFamily="Chirp-Bold" fontSize={13.5} color={theme.textPrimary} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} flexShrink={1}>{a.label}</TText>
+          {/* SOS hero card */}
+          <GlowCard style={{ marginTop: 18 }} colors={isDarkMode ? [T.card, "#211715"] : ["#FFFFFF", "#FDF1EF"]} padding={18}>
+            <XStack alignItems="flex-start" justifyContent="space-between">
+              <YStack flex={1}>
+                <TText fontFamily={F.b} fontSize={20} color={T.ink} letterSpacing={-0.4}>Emergency SOS</TText>
+                <TText fontFamily={F.r} fontSize={13} color={T.sub} marginTop={2}>Tap once · 5 seconds to cancel</TText>
+                {smsUsed && (
+                  <XStack alignItems="center" gap={5} marginTop={8}>
+                    <ChatText size={13} color={smsQuota.remaining > 0 ? T.sub : T.danger} weight="fill" />
+                    <TText fontFamily={F.m} fontSize={12} color={smsQuota.remaining > 0 ? T.sub : T.danger}>{smsQuota.remaining}/{smsQuota.limit} SMS left this month</TText>
+                  </XStack>
+                )}
+              </YStack>
+              {/* Who gets it */}
+              <TouchableOpacity activeOpacity={0.8} onPress={() => navigation.navigate("SafetySettingsScreen")} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} style={{ alignItems: "flex-end" }}>
+                {sosRecipientsPreview.length > 0 ? (
+                  <>
+                    <XStack>
+                      {sosRecipientsPreview.slice(0, 3).map((r, i) => (
+                        <YStack
+                          key={r.phone} width={30} height={30} borderRadius={15} marginLeft={i === 0 ? 0 : -9}
+                          backgroundColor={r.isSecurity ? T.primary : AVATAR_COLORS[i % AVATAR_COLORS.length]}
+                          borderWidth={2} borderColor={T.card} justifyContent="center" alignItems="center"
+                        >
+                          {r.isSecurity ? <ShieldCheck size={13} color={T.onPrimary} weight="fill" /> : <TText fontFamily={F.b} fontSize={12} color="#FFF">{r.name.charAt(0).toUpperCase()}</TText>}
+                        </YStack>
+                      ))}
+                      {sosRecipientsPreview.length > 3 && (
+                        <YStack width={30} height={30} borderRadius={15} marginLeft={-9} backgroundColor={T.soft} borderWidth={2} borderColor={T.card} justifyContent="center" alignItems="center">
+                          <TText fontFamily={F.b} fontSize={10} color={T.ink}>+{sosRecipientsPreview.length - 3}</TText>
+                        </YStack>
+                      )}
+                    </XStack>
+                    <TText fontFamily={F.r} fontSize={11} color={T.sub} marginTop={4} maxWidth={110} numberOfLines={1} textAlign="right">
+                      {sosRecipientsPreview.slice(0, 2).map((r) => r.short).join(", ")}{sosRecipientsPreview.length > 2 ? ` +${sosRecipientsPreview.length - 2}` : ""}
+                    </TText>
+                  </>
+                ) : (
+                  <XStack alignItems="center" gap={5} backgroundColor={T.soft} paddingHorizontal={12} height={32} borderRadius={16}>
+                    <UserPlus size={14} color={T.ink} weight="bold" />
+                    <TText fontFamily={F.m} fontSize={12} color={T.ink}>Add contacts</TText>
+                  </XStack>
+                )}
+              </TouchableOpacity>
+            </XStack>
+
+            <YStack alignItems="center" justifyContent="center" height={176} marginTop={6}>
+              <View style={{ position: "absolute", width: 164, height: 164, borderRadius: 82, backgroundColor: isDarkMode ? "rgba(239,68,68,0.08)" : "rgba(239,68,68,0.07)" }} />
+              <View style={{ position: "absolute", width: 136, height: 136, borderRadius: 68, backgroundColor: isDarkMode ? "rgba(239,68,68,0.16)" : "rgba(239,68,68,0.13)" }} />
+              <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>
+                <TouchableOpacity activeOpacity={0.85} onPress={onSosPress} style={{ width: 108, height: 108, borderRadius: 54, backgroundColor: "#E5484D", justifyContent: "center", alignItems: "center", shadowColor: "#E5484D", shadowOpacity: 0.4, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 8 }}>
+                  <Siren size={26} color="#FFFFFF" weight="fill" />
+                  <TText fontFamily={F.b} fontSize={24} color="#FFFFFF" letterSpacing={1.5} marginTop={-2}>SOS</TText>
+                </TouchableOpacity>
+              </Animated.View>
+            </YStack>
+            <TText fontFamily={F.m} fontSize={13} color={T.sub} textAlign="center">Tap to send emergency notification</TText>
+
+            {sosLiveOn && (
+              <XStack marginTop={14} alignItems="center" justifyContent="space-between" backgroundColor={T.dangerSoft} borderRadius={18} height={44} paddingHorizontal={14}>
+                <XStack alignItems="center" gap={8} flex={1}>
+                  <Broadcast size={16} color={T.danger} weight="fill" />
+                  <TText fontFamily={F.m} fontSize={12.5} color={T.ink} numberOfLines={1}>SOS live location is on</TText>
                 </XStack>
+                <TouchableOpacity onPress={async () => { await stopSosLiveSharing(); setSosLiveOn(false); }}>
+                  <TText fontFamily={F.b} fontSize={12.5} color={T.accentText}>I'm safe · Stop</TText>
+                </TouchableOpacity>
+              </XStack>
+            )}
+          </GlowCard>
+
+          {/* Share my journey — wide card */}
+          <TouchableOpacity activeOpacity={0.9} onPress={() => navigation.navigate("JourneyShareScreen", { isJourneyActive })} style={{ marginTop: 14 }}>
+            <LinearGradient colors={DEEP_GREENS as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 28, padding: 16, flexDirection: "row", alignItems: "center", gap: 14, overflow: "hidden" }}>
+              <YStack position="absolute" right={-30} top={-50} width={150} height={150} borderRadius={75} backgroundColor="rgba(255,255,255,0.08)" />
+              <Bubble size={52} bg="rgba(255,255,255,0.18)"><NavigationArrow size={24} color="#FFF" weight="fill" /></Bubble>
+              <YStack flex={1}>
+                <XStack alignItems="center" gap={8}>
+                  <TText fontFamily={F.b} fontSize={17} color="#FFFFFF" letterSpacing={-0.3}>Share my journey</TText>
+                  {isJourneyActive && (
+                    <XStack alignItems="center" gap={4} backgroundColor="rgba(255,255,255,0.22)" paddingHorizontal={8} paddingVertical={2} borderRadius={8}>
+                      <YStack width={5} height={5} borderRadius={3} backgroundColor="#FFF" />
+                      <TText fontFamily={F.b} fontSize={10} color="#FFF">LIVE</TText>
+                    </XStack>
+                  )}
+                </XStack>
+                <TText fontFamily={F.r} fontSize={12.5} color="rgba(255,255,255,0.7)" marginTop={2}>Live trip tracking until you check in</TText>
+              </YStack>
+              <Bubble size={36} bg="rgba(255,255,255,0.16)"><ArrowRight size={16} color="#FFF" weight="bold" /></Bubble>
+            </LinearGradient>
+          </TouchableOpacity>
+
+          {/* Quick actions & Safety tools */}
+          <Title>Quick actions & Safety tools</Title>
+          <XStack gap={10}>
+            {[
+              { label: "Preferences", sub: "SOS & contacts", Icon: GearSix, onPress: () => navigation.navigate("SafetySettingsScreen") },
+              // Safety groups (Family, Work…) that can share journeys and receive SOS together
+              { label: "Groups", sub: "Family, work…", Icon: UsersThree, onPress: () => navigation.navigate("CommunitiesScreen") },
+              { label: "Analytics", sub: "Safety history", Icon: ChartLineUp, onPress: () => navigation.navigate("SafetyAnalyticsScreen") },
+            ].map((a) => (
+              <TouchableOpacity key={a.label} onPress={a.onPress} style={{ flex: 1 }} activeOpacity={0.85}>
+                <YStack backgroundColor={T.card} borderRadius={24} paddingVertical={14} paddingHorizontal={8} alignItems="center" gap={8} {...T.shadow}>
+                  <Bubble size={44} bg={T.accentSoft}><a.Icon size={22} color={T.accentText} weight="duotone" /></Bubble>
+                  <YStack alignItems="center">
+                    <TText fontFamily={F.b} fontSize={14} color={T.ink} numberOfLines={1}>{a.label}</TText>
+                    <TText fontFamily={F.r} fontSize={11.5} color={T.sub} numberOfLines={1}>{a.sub}</TText>
+                  </YStack>
+                </YStack>
               </TouchableOpacity>
             ))}
           </XStack>
 
-          {/* 3. Share My Journey */}
-          <QuickCard
-            icon="navigation" iconColor="#00C48A" iconBg={isDarkMode ? "rgba(0,196,138,0.2)" : "#C6E8D9"}
-            title="Share My Journey" subtitle="Live trip tracking until you check in"
-            onPress={() => navigation.navigate("JourneyShareScreen", { isJourneyActive })}
-            badge={isJourneyActive ? (
-              <YStack backgroundColor="#00C48A" paddingHorizontal={6} paddingVertical={2} borderRadius={6}>
-                <TText fontFamily="Chirp-Bold" fontSize={9} color="#FFF">LIVE</TText>
-              </YStack>
-            ) : null}
-          />
+          {/* Every safety feature — tools, emergency calls and tips — in one horizontal line */}
+          <SafetyToolsStrip navigation={navigation} />
 
-          {/* 4. SOS — tap once, 5 s to cancel */}
-          <YStack backgroundColor={cardBg} borderRadius={20} paddingVertical={14} paddingHorizontal={16} marginBottom={10} borderWidth={1} borderColor={isDarkMode ? "rgba(239,68,68,0.45)" : "#FECACA"} overflow="hidden">
-            {/* soft decorative corners, as in the reference */}
-            <View pointerEvents="none" style={{ position: "absolute", top: -40, left: -40, width: 110, height: 110, borderRadius: 55, backgroundColor: isDarkMode ? "rgba(239,68,68,0.08)" : "#FEF2F2" }} />
-            <View pointerEvents="none" style={{ position: "absolute", bottom: -50, right: -40, width: 130, height: 130, borderRadius: 65, backgroundColor: isDarkMode ? "rgba(0,196,138,0.06)" : "#F0FDF4" }} />
-
-            <XStack alignItems="center" justifyContent="center" marginBottom={10}>
-              {smsUsed && (
-                <XStack position="absolute" left={0} alignItems="center" gap={4} backgroundColor={smsQuota.remaining > 0 ? (isDarkMode ? "rgba(59,130,246,0.15)" : "#EFF6FF") : (isDarkMode ? "rgba(239,68,68,0.15)" : "#FEE2E2")} paddingHorizontal={7} paddingVertical={3} borderRadius={8}>
-                  <Feather name="message-square" size={9} color={smsQuota.remaining > 0 ? "#3B82F6" : "#EF4444"} />
-                  <TText fontFamily="Chirp-Bold" fontSize={9} color={smsQuota.remaining > 0 ? "#3B82F6" : "#EF4444"}>{smsQuota.remaining}/{smsQuota.limit} left</TText>
-                </XStack>
-              )}
-              <YStack backgroundColor={isDarkMode ? "rgba(239,68,68,0.18)" : "#FEE2E2"} paddingHorizontal={10} paddingVertical={4} borderRadius={8}>
-                <TText fontFamily="Chirp-Bold" fontSize={10} color="#DC2626" letterSpacing={0.8}>SOS · EMERGENCY ALERT</TText>
-              </YStack>
-            </XStack>
-
-            {/* Who gets the SOS — tiny avatars in the top-right corner of the circle area */}
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => navigation.navigate("SafetySettingsScreen")}
-              style={{ position: "absolute", top: 46, right: 12, zIndex: 2, alignItems: "flex-end" }}
-              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-            >
-              {sosRecipientsPreview.length > 0 ? (
-                <>
-                  <XStack>
-                    {sosRecipientsPreview.slice(0, 3).map((r, i) => (
-                      <YStack
-                        key={r.phone}
-                        width={24} height={24} borderRadius={12}
-                        marginLeft={i === 0 ? 0 : -7}
-                        backgroundColor={r.isSecurity ? "#00C48A" : AVATAR_COLORS[i % AVATAR_COLORS.length]}
-                        borderWidth={1.5} borderColor={cardBg}
-                        justifyContent="center" alignItems="center"
-                      >
-                        {r.isSecurity
-                          ? <Feather name="shield" size={10} color="#FFF" />
-                          : <TText fontFamily="Chirp-Heavy" fontSize={10} color="#FFF">{r.name.charAt(0).toUpperCase()}</TText>}
-                      </YStack>
-                    ))}
-                    {sosRecipientsPreview.length > 3 && (
-                      <YStack width={24} height={24} borderRadius={12} marginLeft={-7} backgroundColor={isDarkMode ? "#2D3B34" : theme.divider} borderWidth={1.5} borderColor={cardBg} justifyContent="center" alignItems="center">
-                        <TText fontFamily="Chirp-Heavy" fontSize={9} color={theme.textPrimary}>+{sosRecipientsPreview.length - 3}</TText>
-                      </YStack>
-                    )}
-                  </XStack>
-                  <TText fontFamily="Chirp-Medium" fontSize={9} color={theme.textSecondary} marginTop={3} maxWidth={90} numberOfLines={1} textAlign="right">
-                    {sosRecipientsPreview.slice(0, 2).map((r) => r.short).join(", ")}{sosRecipientsPreview.length > 2 ? ` +${sosRecipientsPreview.length - 2}` : ""}
-                  </TText>
-                </>
-              ) : (
-                <XStack alignItems="center" gap={4} backgroundColor={isDarkMode ? "#1A221E" : theme.soft} paddingHorizontal={8} paddingVertical={4} borderRadius={10}>
-                  <Feather name="user-plus" size={10} color="#00C48A" />
-                  <TText fontFamily="Chirp-Bold" fontSize={9} color="#00C48A">Add contacts</TText>
-                </XStack>
-              )}
-            </TouchableOpacity>
-
-            <YStack alignItems="center" justifyContent="center" height={124}>
-              <View style={{ position: "absolute", width: 124, height: 124, borderRadius: 62, backgroundColor: isDarkMode ? "rgba(239,68,68,0.12)" : "#FEE2E2" }} />
-              <View style={{ position: "absolute", width: 106, height: 106, borderRadius: 53, backgroundColor: isDarkMode ? "rgba(239,68,68,0.2)" : "#FECACA" }} />
-              <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>
-                <TouchableOpacity activeOpacity={0.85} onPress={onSosPress} style={{ width: 90, height: 90, borderRadius: 45, backgroundColor: "#DC2626", justifyContent: "center", alignItems: "center", shadowColor: "#DC2626", shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 6 }}>
-                  <Feather name="phone-call" size={20} color="#FFFFFF" style={{ marginBottom: 2 }} />
-                  <TText fontFamily="Chirp-Heavy" fontSize={22} color="#FFFFFF" letterSpacing={1}>SOS</TText>
-                </TouchableOpacity>
-              </Animated.View>
-            </YStack>
-
-            <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary} textAlign="center" marginTop={6}>
-              Tap to send emergency notification
-            </TText>
-
-            {sosLiveOn && (
-              <XStack marginTop={10} alignItems="center" justifyContent="space-between" backgroundColor={isDarkMode ? "#1A221E" : "#FFFFFF"} borderRadius={12} paddingVertical={8} paddingHorizontal={12} borderWidth={1} borderColor={isDarkMode ? "rgba(239,68,68,0.45)" : "#FECACA"}>
-                <XStack alignItems="center" gap={8} flex={1}>
-                  <YStack width={8} height={8} borderRadius={4} backgroundColor="#DC2626" />
-                  <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textPrimary} numberOfLines={1}>SOS live location is ON</TText>
-                </XStack>
-                <TouchableOpacity onPress={async () => { await stopSosLiveSharing(); setSosLiveOn(false); }}>
-                  <TText fontFamily="Chirp-Bold" fontSize={11} color="#00C48A">I'm Safe · Stop</TText>
-                </TouchableOpacity>
-              </XStack>
-            )}
-          </YStack>
-
-          {/* 5. Nearby Help — closest hospital, pharmacy & police in one row */}
-          <YStack backgroundColor={cardBg} borderRadius={20} borderWidth={1} borderColor="#00C48A" paddingVertical={12} paddingHorizontal={14}>
-            <TouchableOpacity activeOpacity={0.8} onPress={() => openEmergencyMap()}>
-              <XStack justifyContent="space-between" alignItems="center" marginBottom={10}>
-                <YStack flex={1}>
-                  <TText fontFamily="Chirp-Heavy" fontSize={15} color={theme.textPrimary}>Nearby Help</TText>
-                  <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary}>Tap to see the 3 closest of each</TText>
-                </YStack>
-                <YStack width={28} height={28} borderRadius={14} backgroundColor="#00C48A" justifyContent="center" alignItems="center">
-                  <Feather name="arrow-right" size={13} color="#FFF" />
-                </YStack>
-              </XStack>
-            </TouchableOpacity>
-
-            <TouchableOpacity activeOpacity={0.9} onPress={() => openEmergencyMap()}>
-              <YStack height={96} borderRadius={14} overflow="hidden" backgroundColor={isDarkMode ? "#1A221E" : theme.softAlt} marginBottom={10}>
-                {currentCoords ? (
-                  <MapView
-                    style={{ ...StyleSheet.absoluteFillObject }}
-                    provider={PROVIDER_GOOGLE}
-                    initialRegion={{ latitude: currentCoords.lat, longitude: currentCoords.lng, latitudeDelta: 0.04, longitudeDelta: 0.04 }}
-                    scrollEnabled={false} zoomEnabled={false} pitchEnabled={false} rotateEnabled={false} pointerEvents="none"
-                  >
-                    <Marker coordinate={{ latitude: currentCoords.lat, longitude: currentCoords.lng }}>
-                      <YStack width={20} height={20} borderRadius={10} backgroundColor="rgba(0,196,138,0.3)" justifyContent="center" alignItems="center">
-                        <YStack width={10} height={10} borderRadius={5} backgroundColor="#00C48A" borderWidth={1.5} borderColor="#FFF" />
+          {/* Nearby help */}
+          <Title right={<SeeAll label="Open map" onPress={() => openEmergencyMap()} />}>Nearby help</Title>
+          <TouchableOpacity activeOpacity={0.9} onPress={() => openEmergencyMap()}>
+            <YStack height={150} borderRadius={28} overflow="hidden" backgroundColor={T.card} {...T.shadow}>
+              {currentCoords ? (
+                <MapView
+                  style={{ ...StyleSheet.absoluteFillObject }}
+                  provider={PROVIDER_GOOGLE}
+                  initialRegion={{ latitude: currentCoords.lat, longitude: currentCoords.lng, latitudeDelta: 0.04, longitudeDelta: 0.04 }}
+                  scrollEnabled={false} zoomEnabled={false} pitchEnabled={false} rotateEnabled={false} pointerEvents="none"
+                >
+                  <Marker coordinate={{ latitude: currentCoords.lat, longitude: currentCoords.lng }}>
+                    <YStack width={22} height={22} borderRadius={11} backgroundColor="rgba(0,168,120,0.3)" justifyContent="center" alignItems="center">
+                      <YStack width={11} height={11} borderRadius={6} backgroundColor={T.accent} borderWidth={2} borderColor="#FFF" />
+                    </YStack>
+                  </Marker>
+                  {NEARBY_CATEGORIES.map((cat) => cat.list[0] ? (
+                    <Marker key={cat.key} coordinate={{ latitude: cat.list[0].lat, longitude: cat.list[0].lng }}>
+                      <YStack width={22} height={22} borderRadius={11} backgroundColor={cat.color} justifyContent="center" alignItems="center" borderWidth={2} borderColor="#FFF">
+                        <cat.Icon size={11} color="#FFF" weight="fill" />
                       </YStack>
                     </Marker>
-                    {NEARBY_CATEGORIES.map((cat) => cat.list[0] ? (
-                      <Marker key={cat.key} coordinate={{ latitude: cat.list[0].lat, longitude: cat.list[0].lng }}>
-                        <YStack width={18} height={18} borderRadius={9} backgroundColor={cat.color} justifyContent="center" alignItems="center" borderWidth={2} borderColor="#FFF">
-                          <Feather name={cat.icon as any} size={9} color="#FFF" />
-                        </YStack>
-                      </Marker>
-                    ) : null)}
-                  </MapView>
-                ) : (
-                  <YStack flex={1} justifyContent="center" alignItems="center">
-                    <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary}>Loading map...</TText>
-                  </YStack>
-                )}
-              </YStack>
-            </TouchableOpacity>
-
-            <XStack gap={8}>
-              {NEARBY_CATEGORIES.map(renderClosestTile)}
-            </XStack>
+                  ) : null)}
+                </MapView>
+              ) : (
+                <YStack flex={1} justifyContent="center" alignItems="center">
+                  <TText fontFamily={F.r} fontSize={13} color={T.sub}>Loading map…</TText>
+                </YStack>
+              )}
+            </YStack>
+          </TouchableOpacity>
+          <YStack gap={10} marginTop={12}>
+            {NEARBY_CATEGORIES.map((cat) => {
+              const p = cat.list[0];
+              return (
+                <TouchableOpacity key={cat.key} activeOpacity={0.9} onPress={() => openEmergencyMap(cat.key)}>
+                  <XStack backgroundColor={T.card} borderRadius={24} padding={12} alignItems="center" gap={12} {...T.shadow}>
+                    <YStack width={50} height={50} borderRadius={25} backgroundColor={`${cat.color}1C`} justifyContent="center" alignItems="center">
+                      <cat.Icon size={24} color={cat.color} weight="fill" />
+                    </YStack>
+                    <YStack flex={1}>
+                      <TText fontFamily={F.r} fontSize={12} color={T.sub}>Closest {cat.label.toLowerCase()}</TText>
+                      <TText fontFamily={F.b} fontSize={15} color={T.ink} numberOfLines={1}>
+                        {nearbyLoading ? "Searching…" : p ? p.name : "None within 8 km"}
+                      </TText>
+                      {!!p && !nearbyLoading && <TText fontFamily={F.m} fontSize={12} color={T.accentText}>{p.dist} km · ~{p.time} min</TText>}
+                    </YStack>
+                    {!!p && !nearbyLoading && (
+                      <TouchableOpacity onPress={() => openDirections(p)} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
+                        <LinearGradient colors={DEEP_GREENS as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 18, height: 38, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", gap: 6 }}>
+                          <NavigationArrow size={14} color="#FFFFFF" weight="fill" />
+                          <TText fontFamily={F.b} fontSize={13} color="#FFFFFF">Go</TText>
+                        </LinearGradient>
+                      </TouchableOpacity>
+                    )}
+                  </XStack>
+                </TouchableOpacity>
+              );
+            })}
           </YStack>
         </ScrollView>
       </SafeAreaView>
 
-      {/* ---------- SOS countdown (red, 5 s, cancel) ---------- */}
+      {/* ---------- SOS countdown ---------- */}
       <Modal visible={countdown !== null} animationType="fade" transparent={false} onRequestClose={cancelSos} statusBarTranslucent>
-        <YStack flex={1} backgroundColor="#DC1F1F" alignItems="center" justifyContent="space-between" paddingTop={Platform.OS === "ios" ? 90 : 60} paddingBottom={Platform.OS === "ios" ? 50 : 30} paddingHorizontal={28}>
+        <YStack flex={1} backgroundColor="#E5484D" alignItems="center" justifyContent="space-between" paddingTop={Platform.OS === "ios" ? 90 : 60} paddingBottom={Platform.OS === "ios" ? 50 : 30} paddingHorizontal={28}>
           <YStack alignItems="center">
-            <TText fontFamily="Chirp-Heavy" fontSize={26} color="#FFFFFF" textAlign="center" marginBottom={8}>Sending an SOS alert</TText>
-            <TText fontFamily="Chirp-Medium" fontSize={15} color="rgba(255,255,255,0.9)" textAlign="center" lineHeight={22}>
+            <TText fontFamily={F.b} fontSize={32} color="#FFFFFF" textAlign="center" letterSpacing={-0.8} lineHeight={38} marginBottom={8}>Sending an{"\n"}SOS alert</TText>
+            <TText fontFamily={F.r} fontSize={15} color="rgba(255,255,255,0.9)" textAlign="center" lineHeight={22}>
               {sosNames.length > 0
                 ? `Alerting ${sosNames.slice(0, 3).join(", ")}${sosNames.length > 3 ? ` +${sosNames.length - 3} more` : ""}${sosGroups.length ? ` (incl. ${sosGroups.map((g) => g.name).join(", ")})` : ""}`
                 : "Alerting your emergency contacts"}
@@ -813,89 +767,27 @@ const SafetyScreen = ({ navigation, route }: any) => {
               <Circle cx={RING / 2} cy={RING / 2} r={RING_R} stroke="rgba(255,255,255,0.25)" strokeWidth={8} fill="none" />
               <AnimatedCircle cx={RING / 2} cy={RING / 2} r={RING_R} stroke="#FFFFFF" strokeWidth={8} fill="none" strokeDasharray={RING_C} strokeDashoffset={ringOffset} strokeLinecap="round" transform={`rotate(-90 ${RING / 2} ${RING / 2})`} />
             </Svg>
-            <YStack width={RING - 44} height={RING - 44} borderRadius={(RING - 44) / 2} backgroundColor="#E53935" justifyContent="center" alignItems="center" borderWidth={2} borderColor="rgba(255,255,255,0.35)">
-              <TText fontFamily="Chirp-Heavy" fontSize={64} color="#FFFFFF">{countdown ?? ""}</TText>
+            <YStack width={RING - 44} height={RING - 44} borderRadius={(RING - 44) / 2} backgroundColor="rgba(255,255,255,0.14)" justifyContent="center" alignItems="center">
+              <TText fontFamily={F.b} fontSize={70} color="#FFFFFF">{countdown ?? ""}</TText>
             </YStack>
           </YStack>
 
           <YStack width="100%" alignItems="center">
-            <TText fontFamily="Chirp-Medium" fontSize={14} color="rgba(255,255,255,0.9)" marginBottom={14}>Are you sure you need help?</TText>
+            <TText fontFamily={F.r} fontSize={14} color="rgba(255,255,255,0.9)" marginBottom={14}>Are you sure you need help?</TText>
             <TouchableOpacity onPress={cancelSos} style={{ width: "100%" }} activeOpacity={0.85}>
-              <YStack backgroundColor="#FFFFFF" borderRadius={28} paddingVertical={16} alignItems="center">
-                <TText fontFamily="Chirp-Heavy" fontSize={16} color="#DC1F1F">Cancel</TText>
+              <YStack backgroundColor="#FFFFFF" borderRadius={22} height={58} justifyContent="center" alignItems="center">
+                <TText fontFamily={F.b} fontSize={17} color="#E5484D">Cancel</TText>
               </YStack>
             </TouchableOpacity>
             <TouchableOpacity onPress={sendSosNow} style={{ marginTop: 16 }}>
-              <TText fontFamily="Chirp-Bold" fontSize={13} color="#FFFFFF" textDecorationLine="underline">Send now</TText>
+              <TText fontFamily={F.m} fontSize={14} color="#FFFFFF" textDecorationLine="underline">Send now</TText>
             </TouchableOpacity>
           </YStack>
         </YStack>
       </Modal>
 
       {isSidebarOpen && (
-        <YStack position="absolute" top={0} left={0} right={0} bottom={0} zIndex={99999}>
-          <TouchableOpacity style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)" }} activeOpacity={1} onPress={() => toggleSidebar(false)} />
-          <Animated.View style={{ position: "absolute", top: 0, bottom: 0, right: 0, width: width * 0.78, backgroundColor: cardBg, transform: [{ translateX: sidebarAnim }], paddingTop: Platform.OS === "android" ? StatusBar.currentHeight || 24 : 50, paddingHorizontal: 20, borderLeftWidth: 1, borderLeftColor: divider, elevation: 20, shadowColor: "#000", shadowOffset: { width: -5, height: 0 }, shadowOpacity: 0.3, shadowRadius: 15 }}>
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-              <TouchableOpacity onPress={() => toggleSidebar(false)} style={{ alignSelf: "flex-end", padding: 8, marginBottom: 12 }}>
-                <Feather name="x" size={24} color={theme.textPrimary} />
-              </TouchableOpacity>
-
-              <TouchableOpacity activeOpacity={0.8} onPress={() => { toggleSidebar(false); navigation.navigate("Profile"); }} style={{ flexDirection: "row", alignItems: "center", marginBottom: 28, paddingBottom: 20, borderBottomWidth: 1, borderBottomColor: isDarkMode ? "#1F2E27" : theme.soft }}>
-                {displayAvatar ? (
-                  <Image source={{ uri: displayAvatar }} style={{ width: 56, height: 56, borderRadius: 28, borderWidth: 2, borderColor: "#00C48A", marginRight: 14 }} />
-                ) : (
-                  <YStack width={56} height={56} borderRadius={28} backgroundColor="#064E3B" justifyContent="center" alignItems="center" borderWidth={2} borderColor="#00C48A" marginRight={14}>
-                    <TText fontFamily="Chirp-Heavy" fontSize={22} color="#FFFFFF">{fullName.charAt(0).toUpperCase()}</TText>
-                  </YStack>
-                )}
-                <YStack flex={1}>
-                  <TText fontFamily="Chirp-Heavy" fontSize={16} color={theme.textPrimary} numberOfLines={1}>{fullName}</TText>
-                  <TText fontFamily="Chirp-Medium" fontSize={12} color="#00C48A" marginTop={2}>View Profile →</TText>
-                </YStack>
-              </TouchableOpacity>
-
-              <YStack gap={4} marginBottom={28} paddingBottom={20} borderBottomWidth={1} borderBottomColor={isDarkMode ? "#1F2E27" : theme.soft}>
-                <TouchableOpacity onPress={() => { toggleSidebar(false); navigation.navigate("Profile"); }} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 16 }}>
-                  <Feather name="user" size={20} color={theme.textPrimary} />
-                  <TText fontFamily="Chirp-Bold" fontSize={15} color={theme.textPrimary}>Profile</TText>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => { toggleSidebar(false); navigation.navigate("RequestDeviceScreen"); }} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 16 }}>
-                  <Feather name="cpu" size={20} color="#00C48A" />
-                  <TText fontFamily="Chirp-Bold" fontSize={15} color="#00C48A">Become a Stromer</TText>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => { toggleSidebar(false); navigation.navigate("MySubscriptionsScreen"); }} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 16 }}>
-                  <Feather name="bookmark" size={20} color={theme.textPrimary} />
-                  <TText fontFamily="Chirp-Bold" fontSize={15} color={theme.textPrimary}>My Subscriptions</TText>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => { toggleSidebar(false); navigation.navigate("AboutScreen"); }} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 16 }}>
-                  <Feather name="info" size={20} color={theme.textPrimary} />
-                  <TText fontFamily="Chirp-Bold" fontSize={15} color={theme.textPrimary}>About Strompulse</TText>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => { toggleSidebar(false); navigation.navigate("PrivacySecurityScreen"); }} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 16 }}>
-                  <Feather name="shield" size={20} color={theme.textPrimary} />
-                  <TText fontFamily="Chirp-Bold" fontSize={15} color={theme.textPrimary}>Privacy and Security</TText>
-                </TouchableOpacity>
-              </YStack>
-
-              <YStack gap={4}>
-                <ThemeModeSelector />
-                <TouchableOpacity onPress={() => { toggleSidebar(false); navigation.navigate("SettingsScreen", { currentName: fullName, currentImage: displayAvatar }); }} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 16 }}>
-                  <Feather name="settings" size={20} color={theme.textPrimary} />
-                  <TText fontFamily="Chirp-Bold" fontSize={15} color={theme.textPrimary}>Settings</TText>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => { toggleSidebar(false); navigation.navigate("HelpSupportScreen"); }} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 16 }}>
-                  <Feather name="help-circle" size={20} color={theme.textPrimary} />
-                  <TText fontFamily="Chirp-Bold" fontSize={15} color={theme.textPrimary}>Help Center</TText>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={handleLogoutPress} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 16, marginTop: 10 }}>
-                  <Feather name="log-out" size={20} color="#EF4444" />
-                  <TText fontFamily="Chirp-Bold" fontSize={15} color="#EF4444">Log out</TText>
-                </TouchableOpacity>
-              </YStack>
-            </ScrollView>
-          </Animated.View>
-        </YStack>
+        <FreshSidebar anim={sidebarAnim} onClose={() => toggleSidebar(false)} navigation={navigation} fullName={fullName} avatar={displayAvatar} onLogout={handleLogoutPress} />
       )}
     </YStack>
   );

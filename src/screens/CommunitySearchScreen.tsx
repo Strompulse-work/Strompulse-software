@@ -1,29 +1,31 @@
 // src/screens/CommunitySearchScreen.tsx — find communities near you or anywhere in the world
-// Params: { startOn?: "nearby" | "mine" }
+// Params: { startOn?: "nearby" | "mine", pickHome?: boolean }
+// pickHome: tapping a community makes it "My community" (where I live) and goes back.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   StatusBar, SafeAreaView, Platform, TouchableOpacity, TextInput, ActivityIndicator, Alert, ScrollView, SectionList, Keyboard,
 } from "react-native";
 import { XStack, YStack, Text as TText } from "tamagui";
+import { GXStack, GYStack, GradientFill } from "../components/GreenGradient";
 import { Feather } from "@expo/vector-icons";
 import {
   Community, CommunityTier, Coords, PlaceSuggestion, getMyCoords, getNearbyCommunities, myCommunities, searchSavedCommunities,
   searchPlaces, resolvePlace, joinCommunity, newSessionToken, communityErrorMessage, distanceLabel, compactCount, TIER_LABEL,
-  onCommunitiesChanged,
+  onCommunitiesChanged, setHomeCommunity, isTopTier, isSubTier, uplineOf,
 } from "../utils/communities";
 import { useCColors, GREEN, CommunityIcon, Chip, EmptyState } from "../components/community/ui";
 
-type TierFilter = "all" | "city" | "district" | "neighbourhood" | "street" | "place";
+// Only the three top tiers are searchable and joinable here. Streets, landmarks, buildings and
+// businesses are listed inside their area (city, district or estate) once you've joined it.
+type TierFilter = "all" | "city" | "district" | "neighbourhood";
 const TIER_FILTERS: { id: TierFilter; label: string; tiers: CommunityTier[] }[] = [
-  { id: "all", label: "All", tiers: [] },
-  { id: "city", label: "Cities & LGAs", tiers: ["region", "city"] },
-  { id: "district", label: "Districts", tiers: ["district"] },
-  { id: "neighbourhood", label: "Estates & Campuses", tiers: ["neighbourhood"] },
-  { id: "street", label: "Streets & Landmarks", tiers: ["street"] },
-  { id: "place", label: "Buildings & Businesses", tiers: ["place"] },
+  { id: "all", label: "All", tiers: ["city", "district", "neighbourhood"] },
+  { id: "city", label: "Major Cities & LGAs", tiers: ["city"] },
+  { id: "district", label: "Districts & Sub-localities", tiers: ["district"] },
+  { id: "neighbourhood", label: "Neighbourhoods, Estates & Campuses", tiers: ["neighbourhood"] },
 ];
 
-type Row = { kind: "community"; c: Community } | { kind: "place"; p: PlaceSuggestion };
+type Row = { kind: "community"; c: Community; child?: boolean } | { kind: "place"; p: PlaceSuggestion };
 
 const CommunitySearchScreen = ({ navigation, route }: any) => {
   const c = useCColors();
@@ -72,7 +74,7 @@ const CommunitySearchScreen = ({ navigation, route }: any) => {
     return () => { if (timer.current) clearTimeout(timer.current); };
   }, [q, coords]);
 
-  const tierOk = (t: CommunityTier) => tier === "all" || TIER_FILTERS.find((f) => f.id === tier)!.tiers.includes(t);
+  const tierOk = (t: CommunityTier) => TIER_FILTERS.find((f) => f.id === tier)!.tiers.includes(t);
 
   const markJoined = (key: string, id: string, member_count: number) => {
     const patch = (list: Community[]) => list.map((x) => (x.key === key ? { ...x, id, member_count, is_member: true } : x));
@@ -91,7 +93,31 @@ const CommunitySearchScreen = ({ navigation, route }: any) => {
     }
   };
 
+  const pickHome = !!route.params?.pickHome;
+
+  const chooseHome = (comm: Community) => {
+    Keyboard.dismiss();
+    Alert.alert("Set as my community?", `${comm.name} will be your community — where you live now. You'll join it and get its posts and alerts. You can change it any time.`, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Set as my community",
+        onPress: async () => {
+          setBusyKey(comm.key);
+          try {
+            await setHomeCommunity(comm);
+            navigation.goBack();
+          } catch (e) {
+            Alert.alert("Couldn't set your community", communityErrorMessage(e));
+          } finally {
+            setBusyKey(null);
+          }
+        },
+      },
+    ]);
+  };
+
   const open = (comm: Community) => {
+    if (pickHome) { chooseHome(comm); return; }
     Keyboard.dismiss();
     navigation.navigate("CommunityDetailScreen", { communityId: comm.id, community: comm, name: comm.name });
   };
@@ -121,9 +147,26 @@ const CommunitySearchScreen = ({ navigation, route }: any) => {
         ...(p.length ? [{ title: "Places worldwide", data: p.map((x) => ({ kind: "place", p: x }) as Row) }] : []),
       ];
     }
-    const list = (view === "mine" ? mine : nearby).filter((x) => tierOk(x.tier));
-    if (view === "mine") return list.length ? [{ title: `Joined (${list.length})`, data: list.map((x) => ({ kind: "community", c: x }) as Row) }] : [];
-    const order: CommunityTier[] = ["neighbourhood", "district", "street", "place", "city", "region"];
+    if (view === "mine") {
+      // Each area I joined, with the streets & buildings I joined inside it listed underneath
+      const tops = mine.filter((x) => tierOk(x.tier));
+      const subs = mine.filter((x) => isSubTier(x.tier));
+      const placed = new Set<string>();
+      const rows: Row[] = [];
+      tops.forEach((t) => {
+        rows.push({ kind: "community", c: t });
+        subs.filter((sc) => !placed.has(sc.key) && uplineOf(sc, mine)?.key === t.key).forEach((sc) => {
+          placed.add(sc.key);
+          rows.push({ kind: "community", c: sc, child: true });
+        });
+      });
+      const out = rows.length ? [{ title: `Joined (${tops.length})`, data: rows }] : [];
+      const orphans = tier === "all" ? subs.filter((sc) => !placed.has(sc.key)) : [];
+      if (orphans.length) out.push({ title: "Streets & buildings you joined", data: orphans.map((x) => ({ kind: "community", c: x }) as Row) });
+      return out;
+    }
+    const list = nearby.filter((x) => tierOk(x.tier));
+    const order: CommunityTier[] = ["neighbourhood", "district", "city"];
     return order
       .map((t) => ({ title: TIER_LABEL[t], data: list.filter((x) => x.tier === t).map((x) => ({ kind: "community", c: x }) as Row) }))
       .filter((s) => s.data.length);
@@ -148,7 +191,7 @@ const CommunitySearchScreen = ({ navigation, route }: any) => {
     }
     const m = item.c;
     return (
-      <TouchableOpacity onPress={() => open(m)} activeOpacity={0.8}>
+      <TouchableOpacity onPress={() => open(m)} activeOpacity={0.8} style={item.child ? { marginLeft: 26 } : undefined}>
         <XStack alignItems="center" backgroundColor={c.cardBg} borderRadius={18} borderWidth={1} borderColor={m.is_member ? GREEN : c.divider} padding={12} marginBottom={8} gap={12}>
           <CommunityIcon tier={m.tier} size={40} />
           <YStack flex={1}>
@@ -164,9 +207,9 @@ const CommunitySearchScreen = ({ navigation, route }: any) => {
             </XStack>
           ) : (
             <TouchableOpacity onPress={() => onJoin(m)} disabled={busyKey === m.key}>
-              <XStack backgroundColor={GREEN} borderRadius={12} paddingHorizontal={16} paddingVertical={7} minWidth={64} justifyContent="center">
+              <GXStack backgroundColor={GREEN} borderRadius={12} paddingHorizontal={16} paddingVertical={7} minWidth={64} justifyContent="center">
                 {busyKey === m.key ? <ActivityIndicator size="small" color="#FFF" /> : <TText fontFamily="Chirp-Bold" fontSize={12} color="#FFF">Join</TText>}
-              </XStack>
+              </GXStack>
             </TouchableOpacity>
           )}
         </XStack>
@@ -189,8 +232,8 @@ const CommunitySearchScreen = ({ navigation, route }: any) => {
             <TextInput
               value={q}
               onChangeText={setQ}
-              autoFocus={route.params?.startOn !== "mine"}
-              placeholder="City, LGA, estate, campus, street…"
+              autoFocus={route.params?.startOn !== "mine" && !pickHome}
+              placeholder="City, LGA, district, estate or campus…"
               placeholderTextColor={c.sub}
               returnKeyType="search"
               style={{ flex: 1, paddingVertical: Platform.OS === "ios" ? 12 : 8, paddingHorizontal: 10, fontFamily: "Chirp-Medium", fontSize: 15, color: c.text }}
@@ -199,11 +242,18 @@ const CommunitySearchScreen = ({ navigation, route }: any) => {
           </XStack>
         </XStack>
 
+        {pickHome && (
+          <YStack marginHorizontal={16} marginBottom={10} backgroundColor={c.greenSoft} borderRadius={18} padding={12}>
+            <TText fontFamily="Chirp-Bold" fontSize={14} color={c.text}>Choose my community</TText>
+            <TText fontFamily="Chirp-Medium" fontSize={12} color={c.sub} marginTop={2}>Pick the estate, neighbourhood or area where you live now. Search above if you've moved.</TText>
+          </YStack>
+        )}
+
         {!searchingNow && (
           <XStack marginHorizontal={16} backgroundColor={c.cardBg} borderRadius={14} borderWidth={1} borderColor={c.divider} padding={3} marginBottom={8}>
             {(["nearby", "mine"] as const).map((v) => (
               <TouchableOpacity key={v} style={{ flex: 1 }} onPress={() => setView(v)}>
-                <YStack paddingVertical={8} borderRadius={11} alignItems="center" backgroundColor={view === v ? GREEN : "transparent"}>
+                <YStack paddingVertical={8} borderRadius={11} alignItems="center" backgroundColor={view === v ? GREEN : "transparent"}>{(view === v) && <GradientFill radius={11} />}
                   <TText fontFamily="Chirp-Bold" fontSize={13} color={view === v ? "#FFF" : c.sub}>{v === "nearby" ? "Near me" : "My communities"}</TText>
                 </YStack>
               </TouchableOpacity>
@@ -236,7 +286,7 @@ const CommunitySearchScreen = ({ navigation, route }: any) => {
             ListHeaderComponent={searchingNow && searching ? <ActivityIndicator color={GREEN} style={{ marginTop: 14 }} /> : null}
             ListEmptyComponent={
               searchingNow ? (
-                searching ? null : <EmptyState icon="map" title="No matches" body="Try a city, LGA, district, estate, campus, street or landmark name — anywhere in the world." />
+                searching ? null : <EmptyState icon="map" title="No matches" body="Try a city, LGA, district, estate or campus name — anywhere in the world. Streets and buildings are inside each area once you join it." />
               ) : view === "mine" ? (
                 <EmptyState icon="users" title="You haven't joined any community" body="Join the communities where you live, work or study to see and share their posts." />
               ) : coords ? (

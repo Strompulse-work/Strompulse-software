@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Modal, TouchableOpacity, TextInput, Alert, ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Share } from "react-native";
 import { XStack, YStack, Text as TText } from "tamagui";
+import { GXStack, GYStack } from "../GreenGradient";
 import { Feather } from "@expo/vector-icons";
 import { ChatSummary, listChats, sendPostMessage, SharedPostMeta, avatarColor, chatErrorMessage } from "../../utils/chat";
 import { Post, recordShare, shareTextFor } from "../../utils/communities";
@@ -152,10 +153,10 @@ const SharePostSheet = ({ post, onClose, navigation }: { post: Post | null; onCl
               <TextInput value={note} onChangeText={setNote} placeholder="Add a message (optional)" placeholderTextColor={c.sub} maxLength={500}
                 style={{ flex: 1, backgroundColor: c.cardBg, borderWidth: 1, borderColor: c.divider, borderRadius: 22, paddingHorizontal: 14, paddingVertical: Platform.OS === "ios" ? 11 : 7, fontFamily: "Chirp-Medium", fontSize: 14, color: c.text }} />
               <TouchableOpacity onPress={send} disabled={sending}>
-                <XStack backgroundColor={GREEN} borderRadius={22} paddingHorizontal={16} height={44} alignItems="center" gap={6}>
+                <GXStack backgroundColor={GREEN} borderRadius={22} paddingHorizontal={16} height={44} alignItems="center" gap={6}>
                   {sending ? <ActivityIndicator color="#FFF" /> : <Feather name="send" size={15} color="#FFF" />}
                   <TText fontFamily="Chirp-Bold" fontSize={13} color="#FFF">Send{selected.length > 1 ? ` (${selected.length})` : ""}</TText>
-                </XStack>
+                </GXStack>
               </TouchableOpacity>
             </XStack>
           )}

@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { StatusBar, SafeAreaView, Platform, TouchableOpacity, ScrollView, ActivityIndicator, Alert, Image } from "react-native";
 import { XStack, YStack, Text as TText } from "tamagui";
+import { GXStack, GYStack } from "../components/GreenGradient";
 import { Feather } from "@expo/vector-icons";
 import { GUIDELINES, hasAcceptedGuidelines, acceptGuidelines, communityErrorMessage } from "../utils/communities";
 import { useCColors, GREEN } from "../components/community/ui";
@@ -79,10 +80,10 @@ const StromerGuidelinesScreen = ({ navigation, route }: any) => {
             </XStack>
           ) : (
             <TouchableOpacity onPress={onAccept} disabled={saving} style={{ marginTop: 22 }}>
-              <XStack backgroundColor={GREEN} borderRadius={16} paddingVertical={15} justifyContent="center" alignItems="center" gap={8}>
+              <GXStack backgroundColor={GREEN} borderRadius={16} paddingVertical={15} justifyContent="center" alignItems="center" gap={8}>
                 {saving ? <ActivityIndicator color="#FFF" /> : <Feather name="check" size={16} color="#FFF" />}
                 <TText fontFamily="Chirp-Bold" fontSize={15} color="#FFF">{route.params?.requireAccept ? "I agree — let me post" : "I agree to the guidelines"}</TText>
-              </XStack>
+              </GXStack>
             </TouchableOpacity>
           )}
         </ScrollView>

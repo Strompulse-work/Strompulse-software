@@ -1,5 +1,6 @@
 import React from "react";
 import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, ScrollView, Platform, Linking, Alert } from "react-native";
+import { GradientFill } from "../components/GreenGradient";
 import { MaterialCommunityIcons, Feather } from "@expo/vector-icons";
 import { useTheme } from "../theme/ThemeContext";
 
@@ -11,13 +12,12 @@ const HelpSupportScreen = ({ navigation }: any) => {
   };
 
   const faqs = [
-    { q: "How accurate is the grid map?", a: "Regional grid accuracy is approximately 70% based on crowd-sourced sensors. For 100% accuracy, purchase a Personal Hardware Node." },
-    { q: "How do I request a hardware node?", a: "Tap 'Get Personal Hardware' on the Electricity tab or in your Profile to order a plug-and-play device." },
+    { q: "How accurate is the grid map?", a: "The live grid map is built from StromPulse sensors across each city, so it shows the status of the area around your address." },
     { q: "Is the app totally free?", a: "Yes, the digital tracking app and community alerts are completely free to use." },
   ];
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: isDarkMode ? "#0B0F0D" : theme.pageBg }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: isDarkMode ? "#0E110F" : theme.pageBg }}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.goBack()}>
           <MaterialCommunityIcons name="arrow-left" size={24} color={theme.textPrimary} />
@@ -29,23 +29,23 @@ const HelpSupportScreen = ({ navigation }: any) => {
       <ScrollView contentContainerStyle={{ padding: 24 }}>
         
         {/* Contact Support Card */}
-        <View style={[styles.contactCard, { backgroundColor: isDarkMode ? "#121A16" : "#FFFFFF", borderColor: isDarkMode ? "#2D3B34" : theme.divider }]}>
-          <View style={[styles.iconWrapper, { backgroundColor: isDarkMode ? "rgba(0,196,138,0.1)" : "#ECFDF5" }]}>
-            <MaterialCommunityIcons name="chat-question" size={28} color="#00C48A" />
+        <View style={[styles.contactCard, { backgroundColor: isDarkMode ? "#171C19" : "#FFFFFF", borderColor: isDarkMode ? "#252C28" : theme.divider }]}>
+          <View style={[styles.iconWrapper, { backgroundColor: isDarkMode ? "rgba(0,168,120,0.1)" : "#ECFDF5" }]}>
+            <MaterialCommunityIcons name="chat-question" size={28} color="#00A878" />
           </View>
           <Text style={[styles.title, { color: theme.textPrimary }]}>Need immediate help?</Text>
           <Text style={[styles.subtitle, { color: theme.textSecondary }]}>Our support team is available 24/7 to assist you with your devices and app issues.</Text>
           
-          <TouchableOpacity style={[styles.chatBtn, { backgroundColor: isDarkMode ? "#FFFFFF" : "#000000" }]} onPress={handleSupport}>
-            <Feather name="message-circle" size={18} color={isDarkMode ? "#000" : "#FFF"} style={{ marginRight: 8 }} />
-            <Text style={[styles.chatText, { color: isDarkMode ? "#000" : "#FFF" }]}>Chat with us</Text>
+          <TouchableOpacity style={[styles.chatBtn, { backgroundColor: "#00A878" }]} onPress={handleSupport}><GradientFill radius={16} />
+            <Feather name="message-circle" size={18} color="#FFF" style={{ marginRight: 8 }} />
+            <Text style={[styles.chatText, { color: "#FFF" }]}>Chat with us</Text>
           </TouchableOpacity>
         </View>
 
         <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>FREQUENTLY ASKED QUESTIONS</Text>
         
         {faqs.map((faq, idx) => (
-          <View key={idx} style={[styles.faqCard, { backgroundColor: isDarkMode ? "#1A221E" : "#FFFFFF" }]}>
+          <View key={idx} style={[styles.faqCard, { backgroundColor: isDarkMode ? "#1F2622" : "#FFFFFF" }]}>
             <Text style={[styles.faqQ, { color: theme.textPrimary }]}>{faq.q}</Text>
             <Text style={[styles.faqA, { color: theme.textSecondary }]}>{faq.a}</Text>
           </View>

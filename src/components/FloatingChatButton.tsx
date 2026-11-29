@@ -23,7 +23,7 @@ const SIZE = 56;
 const MARGIN = 14;
 const POS_KEY = "strompulse_chat_bubble_pos";
 // Screens where the bubble would be in the way
-const HIDDEN_ON = new Set(["ChatListScreen", "ChatScreen", "NewChatScreen"]);
+const HIDDEN_ON = new Set(["ChatListScreen", "Messages", "ChatScreen", "NewChatScreen"]);
 
 type Toast = { conversationId: string; title: string; body: string; emoji: string | null; kind: string };
 
@@ -182,9 +182,9 @@ const FloatingChatButton = ({ navigationRef, currentRoute }: { navigationRef: an
           }}
         >
           <YStack
-            width={SIZE} height={SIZE} borderRadius={SIZE / 2} backgroundColor="#00C48A"
+            width={SIZE} height={SIZE} borderRadius={SIZE / 2} backgroundColor="#00A878"
             justifyContent="center" alignItems="center"
-            borderWidth={2} borderColor={isDarkMode ? "#0B0F0D" : "#FFFFFF"}
+            borderWidth={2} borderColor={isDarkMode ? "#0E110F" : "#FFFFFF"}
             shadowColor="#000" shadowOpacity={0.25} shadowRadius={10} shadowOffset={{ width: 0, height: 5 }} elevation={10}
           >
             <Feather name="message-circle" size={25} color="#FFFFFF" />
@@ -192,7 +192,7 @@ const FloatingChatButton = ({ navigationRef, currentRoute }: { navigationRef: an
               <YStack
                 position="absolute" top={-4} right={-4} minWidth={22} height={22} borderRadius={11}
                 backgroundColor="#EF4444" justifyContent="center" alignItems="center" paddingHorizontal={5}
-                borderWidth={2} borderColor={isDarkMode ? "#0B0F0D" : "#FFFFFF"}
+                borderWidth={2} borderColor={isDarkMode ? "#0E110F" : "#FFFFFF"}
               >
                 <TText fontFamily="Chirp-Heavy" fontSize={10} color="#FFFFFF">{unread > 99 ? "99+" : unread}</TText>
               </YStack>
@@ -205,8 +205,8 @@ const FloatingChatButton = ({ navigationRef, currentRoute }: { navigationRef: an
         <Animated.View style={{ position: "absolute", top: topInset, left: 12, right: 12, transform: [{ translateY: toastY }] }}>
           <TouchableOpacity activeOpacity={0.92} onPress={openToastChat}>
             <XStack
-              backgroundColor={isDarkMode ? "#1A221E" : "#FFFFFF"} borderRadius={20} padding={12} alignItems="center"
-              borderWidth={1} borderColor={isDarkMode ? "#2D3B34" : theme.divider}
+              backgroundColor={isDarkMode ? "#1F2622" : "#FFFFFF"} borderRadius={20} padding={12} alignItems="center"
+              borderWidth={1} borderColor={isDarkMode ? "#252C28" : theme.divider}
               shadowColor="#000" shadowOpacity={0.18} shadowRadius={16} shadowOffset={{ width: 0, height: 8 }} elevation={12}
             >
               {toast.kind === "direct" ? (
@@ -214,14 +214,14 @@ const FloatingChatButton = ({ navigationRef, currentRoute }: { navigationRef: an
                   <TText fontFamily="Chirp-Heavy" fontSize={16} color="#FFF">{toast.title.charAt(0).toUpperCase()}</TText>
                 </YStack>
               ) : (
-                <YStack width={42} height={42} borderRadius={21} backgroundColor={isDarkMode ? "rgba(0,196,138,0.15)" : "#ECFDF5"} justifyContent="center" alignItems="center" marginRight={12}>
+                <YStack width={42} height={42} borderRadius={21} backgroundColor={isDarkMode ? "rgba(0,168,120,0.15)" : "#ECFDF5"} justifyContent="center" alignItems="center" marginRight={12}>
                   <TText fontSize={19}>{toast.emoji || "💬"}</TText>
                 </YStack>
               )}
               <YStack flex={1} paddingRight={6}>
                 <XStack alignItems="center" gap={6}>
-                  <Feather name="message-circle" size={11} color="#00C48A" />
-                  <TText fontFamily="Chirp-Bold" fontSize={10} color="#00C48A" letterSpacing={0.6}>NEW MESSAGE</TText>
+                  <Feather name="message-circle" size={11} color="#00A878" />
+                  <TText fontFamily="Chirp-Bold" fontSize={10} color="#00A878" letterSpacing={0.6}>NEW MESSAGE</TText>
                 </XStack>
                 <TText fontFamily="Chirp-Heavy" fontSize={14} color={theme.textPrimary} numberOfLines={1} marginTop={1}>{toast.title}</TText>
                 <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary} numberOfLines={2}>{toast.body}</TText>

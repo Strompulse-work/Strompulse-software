@@ -3,6 +3,7 @@
 // Save as: src/screens/SafetyAnalyticsScreen.tsx  (route name: "SafetyAnalyticsScreen")
 import React, { useCallback, useMemo, useState } from "react";
 import { StatusBar, SafeAreaView, Platform, ScrollView, TouchableOpacity, ActivityIndicator, Dimensions, RefreshControl } from "react-native";
+import { GradientFill } from "../components/GreenGradient";
 import { XStack, YStack, Text as TText } from "tamagui";
 import { Feather } from "@expo/vector-icons";
 import Svg, { Rect, Line, Text as SvgText } from "react-native-svg";
@@ -20,7 +21,7 @@ type Kind = "sos" | "journey" | "arrived" | "location" | "delay" | "received";
 type Item = { id: string; kind: Kind; at: number; title: string; who: string[]; group?: string; sent: boolean };
 
 const { width } = Dimensions.get("window");
-const COLORS: Record<Kind, string> = { sos: "#EF4444", journey: "#00C48A", arrived: "#10B981", location: "#3B82F6", delay: "#F59E0B", received: "#8B5CF6" };
+const COLORS: Record<Kind, string> = { sos: "#EF4444", journey: "#00A878", arrived: "#10B981", location: "#3B82F6", delay: "#F59E0B", received: "#8B5CF6" };
 const ICONS: Record<Kind, any> = { sos: "alert-triangle", journey: "navigation", arrived: "check-circle", location: "map-pin", delay: "clock", received: "bell" };
 const DAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -58,9 +59,9 @@ const fmtDuration = (ms: number) => {
 
 const SafetyAnalyticsScreen = ({ navigation }: any) => {
   const { theme, isDarkMode } = useTheme();
-  const cardBg = isDarkMode ? "#121A16" : "#FFFFFF";
-  const divider = isDarkMode ? "#2D3B34" : theme.divider;
-  const soft = isDarkMode ? "#1A221E" : theme.soft;
+  const cardBg = isDarkMode ? "#171C19" : "#FFFFFF";
+  const divider = isDarkMode ? "#252C28" : theme.divider;
+  const soft = isDarkMode ? "#1F2622" : theme.soft;
 
   const [range, setRange] = useState<Range>("This Week");
   const [loading, setLoading] = useState(true);
@@ -181,7 +182,7 @@ const SafetyAnalyticsScreen = ({ navigation }: any) => {
   );
 
   return (
-    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg}>
+    <YStack flex={1} backgroundColor={isDarkMode ? "#0E110F" : theme.pageBg}>
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
       <SafeAreaView style={{ flex: 1 }}>
         <XStack alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={16}>
@@ -195,11 +196,11 @@ const SafetyAnalyticsScreen = ({ navigation }: any) => {
         </XStack>
 
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#00C48A" />}>
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#00A878" />}>
           <XStack backgroundColor={soft} borderRadius={14} padding={4} marginBottom={16}>
             {(["Today", "This Week", "This Month"] as Range[]).map((r) => (
               <TouchableOpacity key={r} style={{ flex: 1 }} onPress={() => setRange(r)}>
-                <YStack paddingVertical={8} borderRadius={10} alignItems="center" backgroundColor={range === r ? "#00C48A" : "transparent"}>
+                <YStack paddingVertical={8} borderRadius={10} alignItems="center" backgroundColor={range === r ? "#00A878" : "transparent"}>{(range === r) && <GradientFill radius={10} />}
                   <TText fontFamily="Chirp-Bold" fontSize={12} color={range === r ? "#FFF" : theme.textSecondary}>{r}</TText>
                 </YStack>
               </TouchableOpacity>
@@ -214,12 +215,12 @@ const SafetyAnalyticsScreen = ({ navigation }: any) => {
           )}
 
           {loading ? (
-            <YStack paddingVertical={60} alignItems="center"><ActivityIndicator color="#00C48A" /></YStack>
+            <YStack paddingVertical={60} alignItems="center"><ActivityIndicator color="#00A878" /></YStack>
           ) : (
             <>
               <XStack flexWrap="wrap" justifyContent="space-between">
                 <Stat label="SOS SENT" value={count("sos")} color="#EF4444" icon="alert-triangle" />
-                <Stat label="JOURNEYS SHARED" value={count("journey")} color="#00C48A" icon="navigation" />
+                <Stat label="JOURNEYS SHARED" value={count("journey")} color="#00A878" icon="navigation" />
                 <Stat label="SAFE ARRIVALS" value={count("arrived")} color="#10B981" icon="check-circle" />
                 <Stat label="LOCATION SHARES" value={count("location")} color="#3B82F6" icon="map-pin" />
                 <Stat label="ALERTS RECEIVED" value={count("received")} color="#8B5CF6" icon="bell" />
@@ -283,8 +284,8 @@ const SafetyAnalyticsScreen = ({ navigation }: any) => {
                   <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary}>Nothing shared in this period.</TText>
                 ) : topPeople.map(([n, c], i) => (
                   <XStack key={n} alignItems="center" paddingVertical={8} borderTopWidth={i === 0 ? 0 : 1} borderColor={soft}>
-                    <YStack width={30} height={30} borderRadius={15} backgroundColor={isDarkMode ? "rgba(0,196,138,0.15)" : "#ECFDF5"} justifyContent="center" alignItems="center" marginRight={10}>
-                      <TText fontFamily="Chirp-Heavy" fontSize={12} color="#00C48A">{n.charAt(0).toUpperCase()}</TText>
+                    <YStack width={30} height={30} borderRadius={15} backgroundColor={isDarkMode ? "rgba(0,168,120,0.15)" : "#ECFDF5"} justifyContent="center" alignItems="center" marginRight={10}>
+                      <TText fontFamily="Chirp-Heavy" fontSize={12} color="#00A878">{n.charAt(0).toUpperCase()}</TText>
                     </YStack>
                     <TText flex={1} fontFamily="Chirp-Bold" fontSize={13} color={theme.textPrimary} numberOfLines={1}>{n}</TText>
                     <TText fontFamily="Chirp-Heavy" fontSize={13} color={theme.textSecondary}>{c}×</TText>

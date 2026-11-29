@@ -68,7 +68,7 @@ const SettingsScreen = ({ navigation, route }: any) => {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: isDarkMode ? "#0B0F0D" : theme.pageBg }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: isDarkMode ? "#0E110F" : theme.pageBg }}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
         <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
           <View style={{ flex: 1 }}>
@@ -87,7 +87,7 @@ const SettingsScreen = ({ navigation, route }: any) => {
               {/* Profile Editor */}
               <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>PROFILE INFORMATION</Text>
               
-              <View style={[styles.card, { backgroundColor: isDarkMode ? "#121A16" : "#FFFFFF", borderColor: isDarkMode ? "#1F2E27" : theme.soft }]}>
+              <View style={[styles.card, { backgroundColor: isDarkMode ? "#171C19" : "#FFFFFF", borderColor: isDarkMode ? "#1F2E27" : theme.soft }]}>
                 
                 {/* Avatar Section */}
                 <View style={styles.avatarSection}>
@@ -106,7 +106,7 @@ const SettingsScreen = ({ navigation, route }: any) => {
                 {/* Input Fields */}
                 <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Full Name</Text>
                 <TextInput
-                  style={[styles.input, { backgroundColor: isDarkMode ? "#1A221E" : theme.softAlt, color: theme.textPrimary, borderColor: isDarkMode ? "#2D3B34" : theme.divider }]}
+                  style={[styles.input, { backgroundColor: isDarkMode ? "#1F2622" : theme.softAlt, color: theme.textPrimary, borderColor: isDarkMode ? "#252C28" : theme.divider }]}
                   value={name}
                   onChangeText={setName}
                   placeholder="Enter full name"
@@ -115,7 +115,7 @@ const SettingsScreen = ({ navigation, route }: any) => {
               </View>
 
               <TouchableOpacity 
-                style={[styles.saveBtn, { backgroundColor: isDarkMode ? "#00C48A" : "#00C48A", opacity: isSaving ? 0.7 : 1 }]} 
+                style={[styles.saveBtn, { backgroundColor: isDarkMode ? "#00A878" : "#00A878", opacity: isSaving ? 0.7 : 1 }]} 
                 onPress={handleSave}
                 disabled={isSaving}
               >
@@ -143,11 +143,11 @@ const styles = StyleSheet.create({
   avatarImage: { width: 64, height: 64, borderRadius: 32 },
   avatarPlaceholder: { width: 64, height: 64, borderRadius: 32, backgroundColor: "#064E3B", justifyContent: "center", alignItems: "center" },
   avatarText: { fontSize: 24, fontFamily: "Chirp-Heavy", color: "#FFFFFF" },
-  changePhotoBtn: { marginLeft: 16, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: "rgba(0,196,138,0.1)", borderRadius: 16 },
-  changePhotoText: { color: "#00C48A", fontFamily: "Chirp-Bold", fontSize: 13 },
+  changePhotoBtn: { marginLeft: 16, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: "rgba(0,168,120,0.1)", borderRadius: 16 },
+  changePhotoText: { color: "#00A878", fontFamily: "Chirp-Bold", fontSize: 13 },
   inputLabel: { fontSize: 12, fontFamily: "Chirp-Bold", marginBottom: 8 },
   input: { height: 50, borderRadius: 14, paddingHorizontal: 16, borderWidth: 1, fontFamily: "Chirp-Medium", fontSize: 15 },
-  saveBtn: { height: 56, borderRadius: 16, flexDirection: "row", justifyContent: "center", alignItems: "center", shadowColor: "#00C48A", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 10, elevation: 4 },
+  saveBtn: { height: 56, borderRadius: 16, flexDirection: "row", justifyContent: "center", alignItems: "center", shadowColor: "#00A878", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 10, elevation: 4 },
   saveBtnText: { color: "#FFFFFF", fontFamily: "Chirp-Bold", fontSize: 15 }
 });
 

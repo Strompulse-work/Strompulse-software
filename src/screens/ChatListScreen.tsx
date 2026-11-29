@@ -1,18 +1,26 @@
-// src/screens/ChatListScreen.tsx — all my chats (route: "ChatListScreen")
+// src/screens/ChatListScreen.tsx — all my chats. Used as the "Messages" tab and as the "ChatListScreen" route.
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { StatusBar, SafeAreaView, Platform, FlatList, TouchableOpacity, TextInput, RefreshControl, ActivityIndicator } from "react-native";
 import { XStack, YStack, Text as TText } from "tamagui";
+import { GXStack, GYStack } from "../components/GreenGradient";
 import { Feather } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
 import { useTheme } from "../theme/ThemeContext";
+import { F, useFresh, useFreshFonts } from "../theme/fresh";
+import { FreshHeader, Title, useFreshMenu } from "../components/fresh";
+import { MagnifyingGlass, X, PencilSimpleLine, ChatCircleDots, WifiSlash, BellSlash } from "phosphor-react-native";
 import { ChatSummary, listChats, onChatChanged, getMyUserId, chatTimeLabel, avatarColor } from "../utils/chat";
 
-const ChatListScreen = ({ navigation }: any) => {
-  const { theme, isDarkMode } = useTheme();
-  const pageBg = isDarkMode ? "#0B0F0D" : theme.pageBg;
-  const cardBg = isDarkMode ? "#121A16" : "#FFFFFF";
-  const divider = isDarkMode ? "#2D3B34" : theme.divider;
-  const inputBg = isDarkMode ? "#1A221E" : "#FFFFFF";
+const ChatListScreen = ({ navigation, route }: any) => {
+  const { isDarkMode } = useTheme();
+  const T = useFresh();
+  useFreshFonts();
+  const menu = useFreshMenu(navigation);
+  const isTab = route?.name === "Messages";
+  const theme = { textPrimary: T.ink, textSecondary: T.sub };
+  const pageBg = T.page;
+  const cardBg = T.card;
+  const divider = T.line;
 
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -51,14 +59,14 @@ const ChatListScreen = ({ navigation }: any) => {
   const renderAvatar = (c: ChatSummary) => {
     if (c.kind !== "direct") {
       return (
-        <YStack width={50} height={50} borderRadius={25} backgroundColor={isDarkMode ? "rgba(0,196,138,0.12)" : "#ECFDF5"} justifyContent="center" alignItems="center">
+        <YStack width={50} height={50} borderRadius={25} backgroundColor={T.accentSoft} justifyContent="center" alignItems="center">
           <TText fontSize={22}>{c.emoji || (c.kind === "community" ? "👥" : "💬")}</TText>
         </YStack>
       );
     }
     return (
       <YStack width={50} height={50} borderRadius={25} backgroundColor={avatarColor(c.title)} justifyContent="center" alignItems="center">
-        <TText fontFamily="Chirp-Heavy" fontSize={19} color="#FFF">{(c.title || "?").charAt(0).toUpperCase()}</TText>
+        <TText fontFamily={F.b} fontSize={19} color="#FFF">{(c.title || "?").charAt(0).toUpperCase()}</TText>
       </YStack>
     );
   };
@@ -74,28 +82,28 @@ const ChatListScreen = ({ navigation }: any) => {
     const unread = c.unread > 0;
     return (
       <TouchableOpacity activeOpacity={0.8} onPress={() => navigation.navigate("ChatScreen", { conversationId: c.id, title: c.title, kind: c.kind, emoji: c.emoji })}>
-        <XStack backgroundColor={cardBg} borderRadius={20} borderWidth={1} borderColor={unread ? "#00C48A" : divider} padding={12} alignItems="center" marginBottom={10}>
+        <XStack backgroundColor={cardBg} borderRadius={24} borderWidth={unread ? 1.5 : 0} borderColor={T.accent} padding={12} alignItems="center" marginBottom={10} {...T.shadow}>
           {renderAvatar(c)}
           <YStack flex={1} marginLeft={12}>
             <XStack alignItems="center" justifyContent="space-between">
               <XStack alignItems="center" gap={6} flex={1} paddingRight={8}>
-                <TText fontFamily="Chirp-Heavy" fontSize={15} color={theme.textPrimary} numberOfLines={1} flexShrink={1}>{c.title}</TText>
+                <TText fontFamily={F.b} fontSize={15} color={theme.textPrimary} numberOfLines={1} flexShrink={1}>{c.title}</TText>
                 {c.kind === "community" && (
                   <YStack backgroundColor={isDarkMode ? "rgba(139,92,246,0.18)" : "#F3E8FF"} paddingHorizontal={5} paddingVertical={1} borderRadius={5}>
-                    <TText fontFamily="Chirp-Bold" fontSize={8} color="#8B5CF6">COMMUNITY</TText>
+                    <TText fontFamily={F.b} fontSize={8} color="#8B5CF6">COMMUNITY</TText>
                   </YStack>
                 )}
-                {c.muted && <Feather name="bell-off" size={12} color={theme.textSecondary} />}
+                {c.muted && <BellSlash size={12} color={theme.textSecondary} weight="bold" />}
               </XStack>
-              <TText fontFamily="Chirp-Medium" fontSize={11} color={unread ? "#00C48A" : theme.textSecondary}>{chatTimeLabel(c.last_message_at)}</TText>
+              <TText fontFamily={F.r} fontSize={11} color={unread ? "#00A878" : theme.textSecondary}>{chatTimeLabel(c.last_message_at)}</TText>
             </XStack>
             <XStack alignItems="center" justifyContent="space-between" marginTop={3}>
-              <TText flex={1} fontFamily={unread ? "Chirp-Bold" : "Chirp-Medium"} fontSize={12} color={unread ? theme.textPrimary : theme.textSecondary} numberOfLines={1} paddingRight={8}>
+              <TText flex={1} fontFamily={unread ? F.b : F.r} fontSize={12} color={unread ? theme.textPrimary : theme.textSecondary} numberOfLines={1} paddingRight={8}>
                 {previewFor(c)}
               </TText>
               {unread && (
-                <YStack minWidth={20} height={20} borderRadius={10} backgroundColor={c.muted ? theme.textSecondary : "#00C48A"} justifyContent="center" alignItems="center" paddingHorizontal={5}>
-                  <TText fontFamily="Chirp-Heavy" fontSize={10} color="#FFF">{c.unread > 99 ? "99+" : c.unread}</TText>
+                <YStack minWidth={20} height={20} borderRadius={10} backgroundColor={c.muted ? theme.textSecondary : "#00A878"} justifyContent="center" alignItems="center" paddingHorizontal={5}>
+                  <TText fontFamily={F.b} fontSize={10} color="#FFF">{c.unread > 99 ? "99+" : c.unread}</TText>
                 </YStack>
               )}
             </XStack>
@@ -109,67 +117,84 @@ const ChatListScreen = ({ navigation }: any) => {
     <YStack flex={1} backgroundColor={pageBg}>
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
       <SafeAreaView style={{ flex: 1 }}>
-        <XStack alignItems="center" paddingHorizontal={20} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={14}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: cardBg, borderRadius: 12, borderWidth: 1, borderColor: divider }}>
-            <Feather name="chevron-left" size={20} color={theme.textPrimary} />
-          </TouchableOpacity>
-          <YStack marginLeft={14} flex={1}>
-            <TText fontFamily="Chirp-Heavy" fontSize={20} color={theme.textPrimary}>Chats</TText>
-            <TText fontFamily="Chirp-Medium" fontSize={10} color={theme.textSecondary} letterSpacing={1} marginTop={1}>MESSAGES DISAPPEAR AFTER 24 HOURS</TText>
-          </YStack>
-          <TouchableOpacity onPress={() => navigation.navigate("NewChatScreen")}>
-            <YStack width={42} height={42} borderRadius={21} backgroundColor="#00C48A" justifyContent="center" alignItems="center">
-              <Feather name="edit" size={17} color="#FFF" />
-            </YStack>
-          </TouchableOpacity>
-        </XStack>
+        {isTab ? (
+          <FreshHeader onMenu={menu.open} />
+        ) : (
+          <XStack alignItems="center" paddingHorizontal={18} paddingTop={Platform.OS === "android" ? 16 : 6} paddingBottom={6}>
+            <TouchableOpacity onPress={() => navigation.goBack()}>
+              <YStack width={44} height={44} borderRadius={22} backgroundColor={T.card} justifyContent="center" alignItems="center" {...T.shadow}>
+                <Feather name="chevron-left" size={22} color={T.ink} />
+              </YStack>
+            </TouchableOpacity>
+          </XStack>
+        )}
 
-        <XStack marginHorizontal={20} marginBottom={12} backgroundColor={inputBg} borderRadius={16} borderWidth={1} borderColor={divider} paddingHorizontal={14} height={46} alignItems="center">
-          <Feather name="search" size={16} color={theme.textSecondary} />
-          <TextInput
-            style={{ flex: 1, marginLeft: 10, fontFamily: "Chirp-Medium", fontSize: 14, color: theme.textPrimary }}
-            placeholder="Search chats"
-            placeholderTextColor={theme.textSecondary}
-            value={query}
-            onChangeText={setQuery}
-          />
-          {query.length > 0 && (
-            <TouchableOpacity onPress={() => setQuery("")}><Feather name="x" size={16} color={theme.textSecondary} /></TouchableOpacity>
-          )}
-        </XStack>
+        <YStack paddingHorizontal={18}>
+          <Title
+            top={6}
+            size={26}
+            right={
+              <TouchableOpacity onPress={() => navigation.navigate("NewChatScreen")} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <GXStack height={40} paddingHorizontal={14} borderRadius={20} backgroundColor={T.primary} alignItems="center" gap={6}>
+                  <PencilSimpleLine size={16} color={T.onPrimary} weight="bold" />
+                  <TText fontFamily={F.b} fontSize={13} color={T.onPrimary}>New chat</TText>
+                </GXStack>
+              </TouchableOpacity>
+            }
+          >
+            Messages
+          </Title>
+          <TText fontFamily={F.r} fontSize={12.5} color={T.sub} marginTop={-8} marginBottom={12}>Messages disappear after 24 hours</TText>
+
+          <XStack marginBottom={12} backgroundColor={T.card} borderRadius={26} paddingHorizontal={16} height={52} alignItems="center" {...T.shadow}>
+            <MagnifyingGlass size={18} color={T.sub} weight="bold" />
+            <TextInput
+              style={{ flex: 1, marginLeft: 10, fontFamily: F.r, fontSize: 14.5, color: T.ink, paddingVertical: 0 }}
+              placeholder="Search messages"
+              placeholderTextColor={T.sub}
+              value={query}
+              onChangeText={setQuery}
+            />
+            {query.length > 0 && (
+              <TouchableOpacity onPress={() => setQuery("")}>
+                <YStack width={26} height={26} borderRadius={13} backgroundColor={T.soft} justifyContent="center" alignItems="center"><X size={13} color={T.ink} weight="bold" /></YStack>
+              </TouchableOpacity>
+            )}
+          </XStack>
+        </YStack>
 
         {offline && (
-          <XStack marginHorizontal={20} marginBottom={10} backgroundColor={isDarkMode ? "rgba(245,158,11,0.12)" : "#FEF3C7"} borderRadius={14} padding={10} gap={8} alignItems="center">
-            <Feather name="wifi-off" size={13} color="#F59E0B" />
-            <TText flex={1} fontFamily="Chirp-Medium" fontSize={12} color={theme.textPrimary}>You're offline. Showing your last saved chats.</TText>
+          <XStack marginHorizontal={18} marginBottom={10} backgroundColor={isDarkMode ? "rgba(245,158,11,0.12)" : "#FEF3C7"} borderRadius={18} padding={12} gap={8} alignItems="center">
+            <WifiSlash size={14} color="#F59E0B" weight="bold" />
+            <TText flex={1} fontFamily={F.r} fontSize={12} color={theme.textPrimary}>You're offline. Showing your last saved chats.</TText>
           </XStack>
         )}
 
         {loading ? (
-          <YStack flex={1} justifyContent="center" alignItems="center"><ActivityIndicator color="#00C48A" /></YStack>
+          <YStack flex={1} justifyContent="center" alignItems="center"><ActivityIndicator color="#00A878" /></YStack>
         ) : (
           <FlatList
             data={filtered}
             keyExtractor={(c) => c.id}
             renderItem={renderItem}
-            contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40, flexGrow: 1 }}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#00C48A" />}
+            contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: isTab ? 130 : 40, flexGrow: 1 }}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#00A878" />}
             keyboardShouldPersistTaps="handled"
             ListEmptyComponent={
               <YStack flex={1} alignItems="center" justifyContent="center" paddingHorizontal={30} paddingTop={60}>
-                <YStack width={76} height={76} borderRadius={38} backgroundColor={isDarkMode ? "rgba(0,196,138,0.12)" : "#ECFDF5"} justifyContent="center" alignItems="center" marginBottom={16}>
-                  <Feather name="message-circle" size={32} color="#00C48A" />
+                <YStack width={76} height={76} borderRadius={38} backgroundColor={T.accentSoft} justifyContent="center" alignItems="center" marginBottom={16}>
+                  <ChatCircleDots size={34} color={T.accentText} weight="duotone" />
                 </YStack>
-                <TText fontFamily="Chirp-Heavy" fontSize={17} color={theme.textPrimary} marginBottom={6}>{query ? "No matching chats" : "No chats yet"}</TText>
-                <TText fontFamily="Chirp-Medium" fontSize={13} color={theme.textSecondary} textAlign="center" lineHeight={19} marginBottom={20}>
+                <TText fontFamily={F.b} fontSize={17} color={theme.textPrimary} marginBottom={6}>{query ? "No matching chats" : "No chats yet"}</TText>
+                <TText fontFamily={F.r} fontSize={13} color={theme.textSecondary} textAlign="center" lineHeight={19} marginBottom={20}>
                   Chat with your emergency contacts, community members and anyone on StromPulse.
                 </TText>
                 {!query && (
                   <TouchableOpacity onPress={() => navigation.navigate("NewChatScreen")}>
-                    <XStack backgroundColor="#00C48A" borderRadius={18} paddingHorizontal={22} paddingVertical={13} alignItems="center" gap={8}>
-                      <Feather name="edit" size={15} color="#FFF" />
-                      <TText fontFamily="Chirp-Bold" fontSize={14} color="#FFF">Start a chat</TText>
-                    </XStack>
+                    <GXStack backgroundColor={T.primary} borderRadius={22} paddingHorizontal={22} height={50} alignItems="center" gap={8}>
+                      <PencilSimpleLine size={16} color={T.onPrimary} weight="bold" />
+                      <TText fontFamily={F.b} fontSize={14} color={T.onPrimary}>Start a chat</TText>
+                    </GXStack>
                   </TouchableOpacity>
                 )}
               </YStack>
@@ -177,6 +202,7 @@ const ChatListScreen = ({ navigation }: any) => {
           />
         )}
       </SafeAreaView>
+      {menu.element}
     </YStack>
   );
 };

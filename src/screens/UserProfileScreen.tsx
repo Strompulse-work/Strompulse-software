@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { StatusBar, SafeAreaView, Platform, FlatList, TouchableOpacity, ActivityIndicator, Alert } from "react-native";
 import { XStack, YStack, Text as TText } from "tamagui";
+import { GXStack, GYStack } from "../components/GreenGradient";
 import { Feather } from "@expo/vector-icons";
 import { Post, UserCard, getUserCard, loadFeed, unblockUser, communityErrorMessage } from "../utils/communities";
 import { useCColors, GREEN, Avatar, EmptyState } from "../components/community/ui";
@@ -63,10 +64,10 @@ const UserProfileScreen = ({ navigation, route }: any) => {
         ) : (
           <XStack gap={10} marginTop={16} alignSelf="stretch">
             <TouchableOpacity style={{ flex: 1 }} onPress={() => actions.messageUser(userId, name)}>
-              <XStack backgroundColor={GREEN} borderRadius={14} paddingVertical={12} justifyContent="center" alignItems="center" gap={8}>
+              <GXStack backgroundColor={GREEN} borderRadius={14} paddingVertical={12} justifyContent="center" alignItems="center" gap={8}>
                 <Feather name="message-circle" size={15} color="#FFF" />
                 <TText fontFamily="Chirp-Bold" fontSize={14} color="#FFF">Message</TText>
-              </XStack>
+              </GXStack>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() =>

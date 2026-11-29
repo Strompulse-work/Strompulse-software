@@ -5,11 +5,14 @@ import {
   StatusBar, SafeAreaView, Platform, FlatList, TouchableOpacity, ActivityIndicator, RefreshControl, Alert, ScrollView, Share,
 } from "react-native";
 import { XStack, YStack, Text as TText } from "tamagui";
+import { GXStack, GYStack } from "../components/GreenGradient";
 import { Feather } from "@expo/vector-icons";
 import {
   Community, Coords, Post, PostCategory, FeedSort, CATEGORIES, ensureCommunity, getCommunity, joinCommunity, leaveCommunity,
   setCommunityAlerts, loadFeed, getMyCoords, onCommunitiesChanged, communityErrorMessage, distanceLabel, compactCount, TIER_LABEL,
+  isTopTier,
 } from "../utils/communities";
+import SubCommunities from "../components/community/SubCommunities";
 import { useCColors, GREEN, CommunityIcon, Chip, ComposeFab, EmptyState, Skyline } from "../components/community/ui";
 import PostCard, { usePostActions, usePostSync } from "../components/community/PostCard";
 
@@ -170,10 +173,10 @@ const CommunityDetailScreen = ({ navigation, route }: any) => {
               </TouchableOpacity>
             ) : (
               <TouchableOpacity onPress={onJoin} disabled={busy}>
-                <XStack alignItems="center" gap={5} backgroundColor={GREEN} borderRadius={14} paddingHorizontal={18} paddingVertical={8}>
+                <GXStack alignItems="center" gap={5} backgroundColor={GREEN} borderRadius={14} paddingHorizontal={18} paddingVertical={8}>
                   {busy ? <ActivityIndicator size="small" color="#FFF" /> : <Feather name="plus" size={14} color="#FFF" />}
                   <TText fontFamily="Chirp-Bold" fontSize={13} color="#FFF">Join</TText>
-                </XStack>
+                </GXStack>
               </TouchableOpacity>
             )}
           </XStack>
@@ -193,6 +196,9 @@ const CommunityDetailScreen = ({ navigation, route }: any) => {
         </YStack>
       </YStack>
 
+      {/* Streets & buildings live under their area once you've joined it */}
+      {comm.is_member && isTopTier(comm.tier) && <SubCommunities parent={comm} me={coords} navigation={navigation} />}
+
       {comm.is_member ? (
         <>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingBottom: 12 }}>
@@ -209,7 +215,7 @@ const CommunityDetailScreen = ({ navigation, route }: any) => {
           </XStack>
           {/* Pinned guidelines */}
           <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate("StromerGuidelinesScreen")} style={{ marginHorizontal: 16, marginBottom: 12 }}>
-            <XStack backgroundColor={c.greenSoft} borderRadius={18} borderWidth={1} borderColor={c.isDarkMode ? "rgba(0,196,138,0.3)" : "#A7F3D0"} padding={14} alignItems="center" gap={12}>
+            <XStack backgroundColor={c.greenSoft} borderRadius={18} borderWidth={1} borderColor={c.isDarkMode ? "rgba(0,168,120,0.3)" : "#A7F3D0"} padding={14} alignItems="center" gap={12}>
               <YStack flex={1}>
                 <XStack alignItems="center" gap={5} marginBottom={3}>
                   <Feather name="bookmark" size={11} color={GREEN} />
@@ -229,13 +235,13 @@ const CommunityDetailScreen = ({ navigation, route }: any) => {
           </YStack>
           <TText fontFamily="Chirp-Heavy" fontSize={16} color={c.text} textAlign="center">Join to see what's happening</TText>
           <TText fontFamily="Chirp-Medium" fontSize={13} color={c.sub} textAlign="center" marginTop={4} lineHeight={19}>
-            {comm.post_count ? `${comm.post_count} post${comm.post_count === 1 ? "" : "s"} about` : "Posts about"} electricity, security and safety in {comm.name} are visible to members. Joining is free.
+            {comm.post_count ? `${comm.post_count} post${comm.post_count === 1 ? "" : "s"} about` : "Posts about"} electricity, security and safety in {comm.name} are visible to members. Joining is free.{isTopTier(comm.tier) ? " Once you join, you'll also see its streets, landmarks, buildings and businesses." : ""}
           </TText>
           <TouchableOpacity onPress={onJoin} disabled={busy} style={{ marginTop: 16, alignSelf: "stretch" }}>
-            <XStack backgroundColor={GREEN} borderRadius={14} paddingVertical={13} justifyContent="center" alignItems="center" gap={8}>
+            <GXStack backgroundColor={GREEN} borderRadius={14} paddingVertical={13} justifyContent="center" alignItems="center" gap={8}>
               {busy ? <ActivityIndicator color="#FFF" /> : <Feather name="users" size={15} color="#FFF" />}
               <TText fontFamily="Chirp-Bold" fontSize={14} color="#FFF">Join {comm.name}</TText>
-            </XStack>
+            </GXStack>
           </TouchableOpacity>
         </YStack>
       )}

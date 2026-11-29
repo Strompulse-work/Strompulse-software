@@ -4,6 +4,7 @@ import {
   ScrollView, Alert, SafeAreaView, StyleSheet, ActivityIndicator, Switch, Keyboard
 } from "react-native";
 import { XStack, YStack, Text as TText } from "tamagui";
+import { GXStack, GYStack, GradientFill } from "../components/GreenGradient";
 import { Feather } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import * as Linking from "expo-linking";
@@ -43,8 +44,8 @@ const delayToMs = (d: string) => ({ "15 min": 15, "30 min": 30, "1 hr": 60, "2 h
 
 const JourneyShareScreen = ({ navigation, route }: any) => {
   const { theme, isDarkMode } = useTheme();
-  const cardBg = isDarkMode ? "#121A16" : "#FFFFFF";
-  const divider = isDarkMode ? "#2D3B34" : theme.divider;
+  const cardBg = isDarkMode ? "#171C19" : "#FFFFFF";
+  const divider = isDarkMode ? "#252C28" : theme.divider;
 
   const mapRef = useRef<MapView>(null);
   const subRef = useRef<Location.LocationSubscription | null>(null);
@@ -547,11 +548,11 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
   const hasDestination = !!destinationCoords && calculatedEtaMs > 0;
 
   return (
-    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg}>
+    <YStack flex={1} backgroundColor={isDarkMode ? "#0E110F" : theme.pageBg}>
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
       <SafeAreaView style={{ flex: 1 }}>
         <XStack alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={16} borderBottomWidth={1} borderBottomColor={divider}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: isDarkMode ? "#1A221E" : "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: divider }}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: isDarkMode ? "#1F2622" : "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: divider }}>
             <Feather name="chevron-left" size={20} color={theme.textPrimary} />
           </TouchableOpacity>
           <YStack marginLeft={16} flex={1}>
@@ -581,8 +582,8 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
                 }}
               >
                 <Marker coordinate={{ latitude: currentCoords.lat, longitude: currentCoords.lng }}>
-                  <YStack width={20} height={20} borderRadius={10} backgroundColor="rgba(0,196,138,0.3)" justifyContent="center" alignItems="center">
-                    <YStack width={10} height={10} borderRadius={5} backgroundColor="#00C48A" borderWidth={1.5} borderColor="#FFF" />
+                  <YStack width={20} height={20} borderRadius={10} backgroundColor="rgba(0,168,120,0.3)" justifyContent="center" alignItems="center">
+                    <YStack width={10} height={10} borderRadius={5} backgroundColor="#00A878" borderWidth={1.5} borderColor="#FFF" />
                   </YStack>
                 </Marker>
                 {destinationCoords && (
@@ -596,18 +597,18 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
                     </YStack>
                   </Marker>
                 )}
-                {routeCoords.length > 0 && <Polyline coordinates={routeCoords} strokeColor="#00C48A" strokeWidth={4} />}
+                {routeCoords.length > 0 && <Polyline coordinates={routeCoords} strokeColor="#00A878" strokeWidth={4} />}
               </MapView>
             ) : (
-              <YStack flex={1} justifyContent="center" alignItems="center" backgroundColor={isDarkMode ? "#121A16" : theme.soft}>
-                <ActivityIndicator size="small" color="#00C48A" />
+              <YStack flex={1} justifyContent="center" alignItems="center" backgroundColor={isDarkMode ? "#171C19" : theme.soft}>
+                <ActivityIndicator size="small" color="#00A878" />
               </YStack>
             )}
 
             {!isActive && (
               <YStack position="absolute" top={16} left={16} right={16} zIndex={100}>
-                <XStack backgroundColor={isDarkMode ? "#1A221E" : "#FFFFFF"} borderRadius={16} paddingHorizontal={16} height={52} alignItems="center" borderWidth={1.5} borderColor="#00C48A">
-                  <Feather name="search" size={16} color="#00C48A" />
+                <XStack backgroundColor={isDarkMode ? "#1F2622" : "#FFFFFF"} borderRadius={16} paddingHorizontal={16} height={52} alignItems="center" borderWidth={1.5} borderColor="#00A878">
+                  <Feather name="search" size={16} color="#00A878" />
                   <TextInput
                     style={{ flex: 1, marginLeft: 12, fontSize: 14, fontFamily: "Chirp-Medium", color: theme.textPrimary }}
                     placeholder="Search destination..."
@@ -615,7 +616,7 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
                     value={searchQuery}
                     onChangeText={(t) => { if (destinationCoords) clearDestination(); setSearchQuery(t); }}
                   />
-                  {isSearching && <ActivityIndicator size="small" color="#00C48A" style={{ marginRight: 8 }} />}
+                  {isSearching && <ActivityIndicator size="small" color="#00A878" style={{ marginRight: 8 }} />}
                   {searchQuery.length > 0 && (
                     <TouchableOpacity onPress={clearDestination} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                       <Feather name="x-circle" size={16} color={theme.textSecondary} />
@@ -623,12 +624,12 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
                   )}
                 </XStack>
                 {searchResults.length > 0 && (
-                  <YStack backgroundColor={isDarkMode ? "#1A221E" : "#FFFFFF"} borderRadius={16} borderWidth={1} borderColor={divider} marginTop={8} maxHeight={180} overflow="hidden">
+                  <YStack backgroundColor={isDarkMode ? "#1F2622" : "#FFFFFF"} borderRadius={16} borderWidth={1} borderColor={divider} marginTop={8} maxHeight={180} overflow="hidden">
                     <ScrollView keyboardShouldPersistTaps="handled">
                       {searchResults.map((item, idx) => (
                         <TouchableOpacity key={item.id} onPress={() => handleSelectDestination(item.id, item.name)}>
                           <XStack padding={16} borderBottomWidth={idx === searchResults.length - 1 ? 0 : 1} borderBottomColor={divider} alignItems="center">
-                            <Feather name="map-pin" size={14} color="#00C48A" style={{ marginRight: 12 }} />
+                            <Feather name="map-pin" size={14} color="#00A878" style={{ marginRight: 12 }} />
                             <TText flex={1} fontFamily="Chirp-Medium" fontSize={13} color={theme.textPrimary} numberOfLines={1}>{item.name}</TText>
                           </XStack>
                         </TouchableOpacity>
@@ -642,7 +643,7 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
             {!isActive && !destinationCoords && searchResults.length === 0 && currentCoords && (
               <YStack position="absolute" bottom={12} alignSelf="center" backgroundColor={isDarkMode ? "rgba(26,34,30,0.92)" : "rgba(255,255,255,0.95)"} borderRadius={14} paddingHorizontal={12} paddingVertical={6} borderWidth={1} borderColor={divider} pointerEvents="none">
                 <XStack alignItems="center" gap={6}>
-                  <Feather name="map-pin" size={11} color="#00C48A" />
+                  <Feather name="map-pin" size={11} color="#00A878" />
                   <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textPrimary}>Or tap the map to set your destination</TText>
                 </XStack>
               </YStack>
@@ -671,8 +672,8 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 20 }} keyboardShouldPersistTaps="handled">
                 {PURPOSES.map((p) => (
                   <TouchableOpacity key={p} onPress={() => setPurpose(p)}>
-                    <YStack paddingHorizontal={12} paddingVertical={7} borderRadius={14} borderWidth={1} borderColor={purpose === p ? "#00C48A" : divider} backgroundColor={purpose === p ? "rgba(0,196,138,0.1)" : cardBg}>
-                      <TText fontFamily="Chirp-Bold" fontSize={12} color={purpose === p ? "#00C48A" : theme.textSecondary}>{p}</TText>
+                    <YStack paddingHorizontal={12} paddingVertical={7} borderRadius={14} borderWidth={1} borderColor={purpose === p ? "#00A878" : divider} backgroundColor={purpose === p ? "rgba(0,168,120,0.1)" : cardBg}>
+                      <TText fontFamily="Chirp-Bold" fontSize={12} color={purpose === p ? "#00A878" : theme.textSecondary}>{p}</TText>
                     </YStack>
                   </TouchableOpacity>
                 ))}
@@ -680,9 +681,9 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
 
               <TText fontSize={11} fontFamily="Chirp-Bold" color={theme.textSecondary} letterSpacing={1.5} marginBottom={12} marginLeft={4}>EXPECTED ARRIVAL TIME</TText>
               <YStack backgroundColor={cardBg} borderRadius={16} borderWidth={1} borderColor={divider} paddingVertical={16} alignItems="center" marginBottom={24}>
-                {isSearchingRoute ? <ActivityIndicator size="small" color="#00C48A" /> : (
+                {isSearchingRoute ? <ActivityIndicator size="small" color="#00A878" /> : (
                   <>
-                    <TText fontSize={calculatedEtaMs > 0 ? 18 : 14} fontFamily="Chirp-Heavy" color={calculatedEtaMs > 0 ? "#00C48A" : theme.textSecondary}>{calculatedEtaMs > 0 ? calculatedEtaText : destinationCoords ? calculatedEtaText : "No destination — that's okay"}</TText>
+                    <TText fontSize={calculatedEtaMs > 0 ? 18 : 14} fontFamily="Chirp-Heavy" color={calculatedEtaMs > 0 ? "#00A878" : theme.textSecondary}>{calculatedEtaMs > 0 ? calculatedEtaText : destinationCoords ? calculatedEtaText : "No destination — that's okay"}</TText>
                     {!destinationCoords && <TText fontSize={11} fontFamily="Chirp-Medium" color={theme.textSecondary} marginTop={4} textAlign="center" paddingHorizontal={16}>Destination is optional. Add one to get an ETA and arrival check-in.</TText>}
                     {remainingKm !== null && <TText fontSize={12} fontFamily="Chirp-Medium" color={theme.textSecondary} marginTop={4}>{calculatedEtaText.startsWith("~") ? `Estimated · about ${remainingKm.toFixed(1)} km` : `${remainingKm.toFixed(1)} km by road`}</TText>}
                   </>
@@ -693,8 +694,8 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
               {allContacts.length === 0 ? (
                 <TouchableOpacity onPress={() => navigation.navigate("ContactsScreen")}>
                   <XStack backgroundColor={cardBg} borderRadius={16} borderWidth={1} borderColor={divider} borderStyle="dashed" padding={16} alignItems="center" gap={10} marginBottom={24}>
-                    <Feather name="user-plus" size={16} color="#00C48A" />
-                    <TText fontFamily="Chirp-Bold" fontSize={13} color="#00C48A">Add contacts to share with</TText>
+                    <Feather name="user-plus" size={16} color="#00A878" />
+                    <TText fontFamily="Chirp-Bold" fontSize={13} color="#00A878">Add contacts to share with</TText>
                   </XStack>
                 </TouchableOpacity>
               ) : (
@@ -704,7 +705,7 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
                     return (
                       <TouchableOpacity key={contact.id} activeOpacity={0.7} onPress={() => toggleContactSelection(contact.id)}>
                         <YStack alignItems="center" width={60}>
-                          <YStack width={50} height={50} borderRadius={25} backgroundColor={isDarkMode ? contact.bgDark : contact.bg} justifyContent="center" alignItems="center" marginBottom={6} opacity={isSelected ? 1 : 0.4} borderWidth={2} borderColor={isSelected ? "#00C48A" : "transparent"}>
+                          <YStack width={50} height={50} borderRadius={25} backgroundColor={isDarkMode ? contact.bgDark : contact.bg} justifyContent="center" alignItems="center" marginBottom={6} opacity={isSelected ? 1 : 0.4} borderWidth={2} borderColor={isSelected ? "#00A878" : "transparent"}>
                             <TText fontSize={18} fontFamily="Chirp-Heavy" color={contact.color}>{contact.initial}</TText>
                           </YStack>
                           <TText fontSize={11} fontFamily="Chirp-Medium" color={isSelected ? theme.textPrimary : theme.textSecondary} numberOfLines={1} textAlign="center">{contact.name.split(" ")[0]}</TText>
@@ -719,14 +720,14 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
               <XStack alignItems="center" justifyContent="space-between" marginLeft={4} marginBottom={12} marginTop={4}>
                 <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textSecondary} letterSpacing={1.5}>SHARE WITH A COMMUNITY</TText>
                 <TouchableOpacity onPress={() => navigation.navigate("CommunitiesScreen")} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                  <TText fontFamily="Chirp-Bold" fontSize={12} color="#00C48A">{myGroups.length > 0 ? "Manage" : "Create"}</TText>
+                  <TText fontFamily="Chirp-Bold" fontSize={12} color="#00A878">{myGroups.length > 0 ? "Manage" : "Create"}</TText>
                 </TouchableOpacity>
               </XStack>
               {myGroups.length === 0 ? (
                 <TouchableOpacity onPress={() => navigation.navigate("CommunitiesScreen")}>
                   <XStack backgroundColor={cardBg} borderRadius={16} borderWidth={1} borderColor={divider} borderStyle="dashed" padding={14} alignItems="center" gap={10} marginBottom={20}>
-                    <YStack width={34} height={34} borderRadius={17} backgroundColor={isDarkMode ? "rgba(0,196,138,0.12)" : "#ECFDF5"} justifyContent="center" alignItems="center">
-                      <Feather name="users" size={15} color="#00C48A" />
+                    <YStack width={34} height={34} borderRadius={17} backgroundColor={isDarkMode ? "rgba(0,168,120,0.12)" : "#ECFDF5"} justifyContent="center" alignItems="center">
+                      <Feather name="users" size={15} color="#00A878" />
                     </YStack>
                     <YStack flex={1}>
                       <TText fontFamily="Chirp-Bold" fontSize={13} color={theme.textPrimary}>Create a community</TText>
@@ -741,12 +742,12 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
                     const on = selectedGroups.has(g.id);
                     return (
                       <TouchableOpacity key={g.id} onPress={() => toggleGroupSelection(g.id)}>
-                        <XStack paddingHorizontal={12} paddingVertical={9} borderRadius={16} borderWidth={1.5} borderColor={on ? "#00C48A" : divider} backgroundColor={on ? "rgba(0,196,138,0.1)" : cardBg} alignItems="center" gap={6}>
+                        <XStack paddingHorizontal={12} paddingVertical={9} borderRadius={16} borderWidth={1.5} borderColor={on ? "#00A878" : divider} backgroundColor={on ? "rgba(0,168,120,0.1)" : cardBg} alignItems="center" gap={6}>
                           <TText fontSize={14}>{g.emoji || "👥"}</TText>
-                          <TText fontFamily="Chirp-Bold" fontSize={12} color={on ? "#00C48A" : theme.textPrimary}>{g.name}</TText>
+                          <TText fontFamily="Chirp-Bold" fontSize={12} color={on ? "#00A878" : theme.textPrimary}>{g.name}</TText>
                           <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary}>· {g.members.length}</TText>
                           {g.alert_on_journey && <Feather name="repeat" size={11} color={theme.textSecondary} />}
-                          {on && <Feather name="check" size={13} color="#00C48A" />}
+                          {on && <Feather name="check" size={13} color="#00A878" />}
                         </XStack>
                       </TouchableOpacity>
                     );
@@ -770,7 +771,7 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
               {hasDestination && (
               <>
               <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textSecondary} letterSpacing={1.5} marginLeft={4} marginBottom={12}>ARRIVAL CHECK-IN</TText>
-              <YStack backgroundColor={cardBg} borderRadius={24} borderWidth={1} borderColor="#00C48A" padding={20} marginBottom={32}>
+              <YStack backgroundColor={cardBg} borderRadius={24} borderWidth={1} borderColor="#00A878" padding={20} marginBottom={32}>
                 <XStack justifyContent="space-between" alignItems="center" marginBottom={autoAlertEnabled ? 16 : 0}>
                   <XStack alignItems="center" flex={1}>
                     <YStack width={36} height={36} borderRadius={18} backgroundColor={isDarkMode ? "rgba(239,68,68,0.1)" : "#FEE2E2"} justifyContent="center" alignItems="center" marginRight={12}>
@@ -781,18 +782,18 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
                       <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary}>Alert contacts if you don't confirm arrival</TText>
                     </YStack>
                   </XStack>
-                  <Switch trackColor={{ false: divider, true: "#00C48A" }} thumbColor="#FFFFFF" value={autoAlertEnabled} onValueChange={setAutoAlertEnabled} />
+                  <Switch trackColor={{ false: divider, true: "#00A878" }} thumbColor="#FFFFFF" value={autoAlertEnabled} onValueChange={setAutoAlertEnabled} />
                 </XStack>
                 {autoAlertEnabled && (
-                  <YStack borderTopWidth={1} borderTopColor={isDarkMode ? "#2D3B34" : theme.soft} paddingTop={16}>
+                  <YStack borderTopWidth={1} borderTopColor={isDarkMode ? "#252C28" : theme.soft} paddingTop={16}>
                     <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary} lineHeight={18} marginBottom={16}>
                       If you haven't tapped "I've Arrived" this long after your ETA, we'll alert {alertText} with your last known location.
                     </TText>
                     <XStack justifyContent="space-between" flexWrap="wrap" gap={8}>
                       {delayOptions.map((opt) => (
                         <TouchableOpacity key={opt} onPress={() => setAutoAlertDelay(opt)} style={{ minWidth: "30%", flexGrow: 1 }}>
-                          <YStack backgroundColor={autoAlertDelay === opt ? "rgba(0,196,138,0.1)" : "transparent"} borderWidth={1} borderColor={autoAlertDelay === opt ? "#00C48A" : divider} borderRadius={12} paddingVertical={12} alignItems="center">
-                            <TText fontSize={12} fontFamily="Chirp-Bold" color={autoAlertDelay === opt ? "#00C48A" : theme.textSecondary}>{opt}</TText>
+                          <YStack backgroundColor={autoAlertDelay === opt ? "rgba(0,168,120,0.1)" : "transparent"} borderWidth={1} borderColor={autoAlertDelay === opt ? "#00A878" : divider} borderRadius={12} paddingVertical={12} alignItems="center">
+                            <TText fontSize={12} fontFamily="Chirp-Bold" color={autoAlertDelay === opt ? "#00A878" : theme.textSecondary}>{opt}</TText>
                           </YStack>
                         </TouchableOpacity>
                       ))}
@@ -804,7 +805,7 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
               )}
 
               <TouchableOpacity activeOpacity={0.8} onPress={startSharing} disabled={!canStart}>
-                <YStack backgroundColor={canStart ? "#00C48A" : (isDarkMode ? "#1A221E" : theme.divider)} borderRadius={20} paddingVertical={18} alignItems="center">
+                <YStack backgroundColor={canStart ? "#00A878" : (isDarkMode ? "#1F2622" : theme.divider)} borderRadius={20} paddingVertical={18} alignItems="center">{(canStart) && <GradientFill radius={20} />}
                   <TText fontSize={16} fontFamily="Chirp-Bold" color={canStart ? "#FFFFFF" : theme.textSecondary}>Start Journey Share</TText>
                 </YStack>
               </TouchableOpacity>
@@ -812,7 +813,7 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
           ) : (
             <YStack>
               {/* Journey progress */}
-              <YStack backgroundColor={cardBg} borderRadius={24} borderWidth={1} borderColor="#00C48A" padding={20} marginBottom={16}>
+              <YStack backgroundColor={cardBg} borderRadius={24} borderWidth={1} borderColor="#00A878" padding={20} marginBottom={16}>
                 {!!purpose && (
                   <XStack alignItems="center" marginBottom={12} gap={8}>
                     <Feather name="edit-3" size={13} color={theme.textSecondary} />
@@ -830,8 +831,8 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
                 </XStack>
                 {!!journeyEndTime && (
                   <>
-                    <YStack height={8} borderRadius={4} backgroundColor={isDarkMode ? "#1A221E" : theme.soft} overflow="hidden" marginBottom={8}>
-                      <YStack height={8} width={`${Math.round(progress * 100)}%`} backgroundColor="#00C48A" borderRadius={4} />
+                    <YStack height={8} borderRadius={4} backgroundColor={isDarkMode ? "#1F2622" : theme.soft} overflow="hidden" marginBottom={8}>
+                      <YStack height={8} width={`${Math.round(progress * 100)}%`} backgroundColor="#00A878" borderRadius={4} />
                     </YStack>
                     <XStack justifyContent="space-between">
                       <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary}>{Math.round(progress * 100)}% of the way</TText>
@@ -845,13 +846,13 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
               </YStack>
 
               {!journeyEndTime ? (
-                <YStack backgroundColor={isDarkMode ? "rgba(0,196,138,0.05)" : "#ECFDF5"} borderRadius={24} borderWidth={1} borderColor={isDarkMode ? "rgba(0,196,138,0.2)" : "#D1FAE5"} paddingVertical={28} alignItems="center" marginBottom={16}>
-                  <TText fontSize={11} fontFamily="Chirp-Bold" color="#00C48A" letterSpacing={1.5} marginBottom={8}>SHARING FOR</TText>
+                <YStack backgroundColor={isDarkMode ? "rgba(0,168,120,0.05)" : "#ECFDF5"} borderRadius={24} borderWidth={1} borderColor={isDarkMode ? "rgba(0,168,120,0.2)" : "#D1FAE5"} paddingVertical={28} alignItems="center" marginBottom={16}>
+                  <TText fontSize={11} fontFamily="Chirp-Bold" color="#00A878" letterSpacing={1.5} marginBottom={8}>SHARING FOR</TText>
                   <TText fontSize={44} fontFamily="Chirp-Heavy" color={theme.textPrimary} fontVariant={["tabular-nums"]}>{elapsedString}</TText>
                 </YStack>
               ) : !isEtaExpired ? (
-                <YStack backgroundColor={isDarkMode ? "rgba(0,196,138,0.05)" : "#ECFDF5"} borderRadius={24} borderWidth={1} borderColor={isDarkMode ? "rgba(0,196,138,0.2)" : "#D1FAE5"} paddingVertical={28} alignItems="center" marginBottom={16}>
-                  <TText fontSize={11} fontFamily="Chirp-Bold" color="#00C48A" letterSpacing={1.5} marginBottom={8}>TIME TO EXPECTED ARRIVAL</TText>
+                <YStack backgroundColor={isDarkMode ? "rgba(0,168,120,0.05)" : "#ECFDF5"} borderRadius={24} borderWidth={1} borderColor={isDarkMode ? "rgba(0,168,120,0.2)" : "#D1FAE5"} paddingVertical={28} alignItems="center" marginBottom={16}>
+                  <TText fontSize={11} fontFamily="Chirp-Bold" color="#00A878" letterSpacing={1.5} marginBottom={8}>TIME TO EXPECTED ARRIVAL</TText>
                   <TText fontSize={44} fontFamily="Chirp-Heavy" color={theme.textPrimary} fontVariant={["tabular-nums"]}>{timeLeftString}</TText>
                 </YStack>
               ) : (
@@ -874,10 +875,10 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
               )}
 
               <TouchableOpacity activeOpacity={0.8} onPress={confirmArrival}>
-                <XStack backgroundColor="#00C48A" borderRadius={20} paddingVertical={18} alignItems="center" justifyContent="center" gap={8} marginBottom={12}>
+                <GXStack backgroundColor="#00A878" borderRadius={20} paddingVertical={18} alignItems="center" justifyContent="center" gap={8} marginBottom={12}>
                   <Feather name="check-circle" size={18} color="#FFF" />
                   <TText fontSize={15} fontFamily="Chirp-Bold" color="#FFFFFF">I've Arrived Safely</TText>
-                </XStack>
+                </GXStack>
               </TouchableOpacity>
 
               <TouchableOpacity activeOpacity={0.8} onPress={endEarly}>

@@ -1,5 +1,6 @@
 import React from "react";
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform } from "react-native";
+import { GradientFill } from "../components/GreenGradient";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useTheme } from "../theme/ThemeContext";
 
@@ -40,7 +41,7 @@ const PlaceDetailScreen = ({ route, navigation }: any) => {
 
         {/* Action Buttons */}
         <View style={styles.actionRow}>
-          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: "#00C48A" }]}>
+          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: "#00A878" }]}><GradientFill radius={12} />
             <MaterialCommunityIcons name="map-marker" size={18} color="#FFF" />
             <Text style={[styles.actionText, { color: "#FFF" }]}>Directions</Text>
           </TouchableOpacity>
@@ -59,7 +60,7 @@ const PlaceDetailScreen = ({ route, navigation }: any) => {
         <View style={styles.featuresRow}>
           {["Parking", "ATM", "Takeaway", "AC"].map(feature => (
             <View key={feature} style={styles.featureChip}>
-              <MaterialCommunityIcons name="check" size={14} color="#00C48A" />
+              <MaterialCommunityIcons name="check" size={14} color="#00A878" />
               <Text style={styles.featureText}>{feature}</Text>
             </View>
           ))}
@@ -96,7 +97,7 @@ const getStyles = (theme: any) => StyleSheet.create({
   imageBox: { height: 200, backgroundColor: "#F8FAFC", borderRadius: 16, justifyContent: "center", alignItems: "center", marginBottom: 16, borderWidth: 1, borderColor: "#E2E8F0" },
   badgeRow: { flexDirection: "row", marginBottom: 12 },
   openBadge: { backgroundColor: "#ECFDF5", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, marginRight: 8 },
-  openText: { color: "#00C48A", fontSize: 12, fontFamily: "Sora_700Bold" },
+  openText: { color: "#00A878", fontSize: 12, fontFamily: "Sora_700Bold" },
   distanceBadge: { backgroundColor: "#F1F5F9", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
   distanceText: { color: "#64748B", fontSize: 12, fontFamily: "Sora_600SemiBold" },
   title: { fontSize: 24, fontFamily: "Sora_800ExtraBold", color: theme.textPrimary, marginBottom: 4 },

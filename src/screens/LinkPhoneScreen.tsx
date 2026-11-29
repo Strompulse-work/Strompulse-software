@@ -12,6 +12,7 @@ import {
   ActivityIndicator,
   Alert
 } from "react-native";
+import { GradientFill } from "../components/GreenGradient";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useTheme } from "../theme/ThemeContext";
 import { supabase } from "../config/supabase";
@@ -69,7 +70,7 @@ const LinkPhoneScreen = ({ navigation }: any) => {
         
         <View style={styles.content}>
           <View style={styles.iconCircle}>
-            <MaterialCommunityIcons name="shield-lock" size={48} color="#00C48A" />
+            <MaterialCommunityIcons name="shield-lock" size={48} color="#00A878" />
           </View>
           
           <Text style={styles.title}>Secure Your Profile</Text>
@@ -93,7 +94,7 @@ const LinkPhoneScreen = ({ navigation }: any) => {
           </View>
           
           <View style={styles.infoBox}>
-            <MaterialCommunityIcons name="information" size={16} color="#00C48A" />
+            <MaterialCommunityIcons name="information" size={16} color="#00A878" />
             <Text style={styles.infoText}>This number is strictly used for emergency routing and is hidden from public view.</Text>
           </View>
         </View>
@@ -103,7 +104,7 @@ const LinkPhoneScreen = ({ navigation }: any) => {
             style={[styles.btnPrimary, (!phone || loading) && styles.btnDisabled]} 
             onPress={handleSavePhone}
             disabled={!phone || loading}
-          >
+          >{(!(!phone || loading)) && <GradientFill radius={16} />}
             {loading ? (
               <ActivityIndicator color="#FFF" />
             ) : (
@@ -118,24 +119,24 @@ const LinkPhoneScreen = ({ navigation }: any) => {
 };
 
 const getStyles = (theme: any, isDarkMode: boolean) => StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: isDarkMode ? "#0B0F0D" : theme.pageBg },
+  safeArea: { flex: 1, backgroundColor: isDarkMode ? "#0E110F" : theme.pageBg },
   container: { flex: 1 },
   content: { flex: 1, paddingHorizontal: 24, justifyContent: "center" },
   
-  iconCircle: { width: 96, height: 96, borderRadius: 48, backgroundColor: isDarkMode ? "rgba(0,196,138,0.1)" : "#ECFDF5", justifyContent: "center", alignItems: "center", marginBottom: 24, alignSelf: "center", borderWidth: 1, borderColor: "rgba(0,196,138,0.3)" },
+  iconCircle: { width: 96, height: 96, borderRadius: 48, backgroundColor: isDarkMode ? "rgba(0,168,120,0.1)" : "#ECFDF5", justifyContent: "center", alignItems: "center", marginBottom: 24, alignSelf: "center", borderWidth: 1, borderColor: "rgba(0,168,120,0.3)" },
   title: { fontSize: 24, fontFamily: "Sora_800ExtraBold", color: theme.textPrimary, textAlign: "center", marginBottom: 12 },
   subtitle: { fontSize: 13, fontFamily: "Sora_500Medium", color: theme.textSecondary, textAlign: "center", lineHeight: 22, marginBottom: 40, paddingHorizontal: 10 },
   
-  inputContainer: { flexDirection: "row", alignItems: "center", backgroundColor: isDarkMode ? "#121A16" : "#FFFFFF", borderRadius: 16, borderWidth: 1, borderColor: isDarkMode ? "#2D3B34" : theme.divider, height: 60, marginBottom: 16, overflow: "hidden" },
-  prefixBox: { backgroundColor: isDarkMode ? "#1A221E" : theme.soft, paddingHorizontal: 16, height: "100%", justifyContent: "center", borderRightWidth: 1, borderRightColor: isDarkMode ? "#2D3B34" : theme.divider },
+  inputContainer: { flexDirection: "row", alignItems: "center", backgroundColor: isDarkMode ? "#171C19" : "#FFFFFF", borderRadius: 16, borderWidth: 1, borderColor: isDarkMode ? "#252C28" : theme.divider, height: 60, marginBottom: 16, overflow: "hidden" },
+  prefixBox: { backgroundColor: isDarkMode ? "#1F2622" : theme.soft, paddingHorizontal: 16, height: "100%", justifyContent: "center", borderRightWidth: 1, borderRightColor: isDarkMode ? "#252C28" : theme.divider },
   prefixText: { fontSize: 14, fontFamily: "Sora_700Bold", color: theme.textPrimary },
   input: { flex: 1, height: "100%", paddingHorizontal: 16, fontSize: 16, fontFamily: "Sora_600SemiBold", color: theme.textPrimary },
   
-  infoBox: { flexDirection: "row", backgroundColor: isDarkMode ? "rgba(0,196,138,0.05)" : "#F0FDF4", padding: 12, borderRadius: 12, alignItems: "center" },
+  infoBox: { flexDirection: "row", backgroundColor: isDarkMode ? "rgba(0,168,120,0.05)" : "#F0FDF4", padding: 12, borderRadius: 12, alignItems: "center" },
   infoText: { flex: 1, fontSize: 11, fontFamily: "Sora_500Medium", color: isDarkMode ? "#A7F3D0" : "#047857", marginLeft: 8, lineHeight: 16 },
 
   footer: { paddingHorizontal: 24, paddingBottom: Platform.OS === "ios" ? 34 : 24 },
-  btnPrimary: { backgroundColor: "#00C48A", height: 56, borderRadius: 16, justifyContent: "center", alignItems: "center", shadowColor: "#00C48A", shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.3, shadowRadius: 12, elevation: 5 },
+  btnPrimary: { backgroundColor: "#00A878", height: 56, borderRadius: 16, justifyContent: "center", alignItems: "center", shadowColor: "#00A878", shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.3, shadowRadius: 12, elevation: 5 },
   btnDisabled: { opacity: 0.6, shadowOpacity: 0, elevation: 0 },
   btnPrimaryText: { color: "#FFF", fontSize: 16, fontFamily: "Sora_700Bold" },
 });

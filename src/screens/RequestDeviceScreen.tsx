@@ -20,7 +20,7 @@ const RequestDeviceScreen = ({ navigation }: any) => {
   const styles = getStyles(theme, isDarkMode, isStromer);
 
   // Forced Green Action Color
-  const solidActionBg = "#00C48A";
+  const solidActionBg = "#00A878";
   const solidActionIcon = "#FFFFFF";
 
   const usagePlaces = [
@@ -93,7 +93,7 @@ const RequestDeviceScreen = ({ navigation }: any) => {
           
           {/* Premium Pricing & Availability Hero Card */}
           <LinearGradient 
-            colors={isDarkMode ? ["#064E3B", "#022C22"] : ["#00C48A", "#047857"]} 
+            colors={isDarkMode ? ["#064E3B", "#022C22"] : ["#00A878", "#047857"]} 
             style={styles.premiumHeroCard}
           >
             <View style={styles.premiumCardContent}>
@@ -128,8 +128,8 @@ const RequestDeviceScreen = ({ navigation }: any) => {
                   index === usagePlaces.length - 1 && { borderBottomWidth: 0 }
                 ]}
               >
-                <View style={[styles.listIconBox, { backgroundColor: isDarkMode ? "rgba(0,196,138,0.1)" : "#ECFDF5" }]}>
-                  <MaterialCommunityIcons name={node.icon as any} size={18} color="#00C48A" />
+                <View style={[styles.listIconBox, { backgroundColor: isDarkMode ? "rgba(0,168,120,0.1)" : "#ECFDF5" }]}>
+                  <MaterialCommunityIcons name={node.icon as any} size={18} color="#00A878" />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.listRowTitle}>{node.name}</Text>
@@ -152,8 +152,8 @@ const RequestDeviceScreen = ({ navigation }: any) => {
                   index === features.length - 1 && { borderBottomWidth: 0 }
                 ]}
               >
-                <View style={[styles.listIconBox, { backgroundColor: isDarkMode ? "#1A221E" : theme.softAlt }]}>
-                  <MaterialCommunityIcons name={item.icon as any} size={18} color="#00C48A" />
+                <View style={[styles.listIconBox, { backgroundColor: isDarkMode ? "#1F2622" : theme.softAlt }]}>
+                  <MaterialCommunityIcons name={item.icon as any} size={18} color="#00A878" />
                 </View>
                 <View style={{ flex: 1, paddingRight: 8 }}>
                   <Text style={styles.listRowTitle}>{item.title}</Text>
@@ -190,7 +190,7 @@ const RequestDeviceScreen = ({ navigation }: any) => {
 const getStyles = (theme: any, isDarkMode: boolean, isStromer = false) => StyleSheet.create({
   container: { 
     flex: 1, 
-    backgroundColor: isDarkMode ? "#0B0F0D" : isStromer ? theme.pageBg : "#1E293B",
+    backgroundColor: isDarkMode ? "#0E110F" : isStromer ? theme.pageBg : "#1E293B",
   },
   floatingHeader: {
     position: "absolute",
@@ -207,7 +207,7 @@ const getStyles = (theme: any, isDarkMode: boolean, isStromer = false) => StyleS
     borderRadius: 21, 
     backgroundColor: isDarkMode ? "rgba(18,26,22,0.85)" : "#FFFFFF", 
     borderWidth: 1, 
-    borderColor: isDarkMode ? "#2D3B34" : theme.divider, 
+    borderColor: isDarkMode ? "#252C28" : theme.divider, 
     justifyContent: "center", 
     alignItems: "center",
     shadowColor: "#000",
@@ -219,7 +219,7 @@ const getStyles = (theme: any, isDarkMode: boolean, isStromer = false) => StyleS
   },
   
   sheetContent: {
-    backgroundColor: isDarkMode ? "#121A16" : "#FFFFFF",
+    backgroundColor: isDarkMode ? "#171C19" : "#FFFFFF",
     borderTopLeftRadius: 36,
     borderTopRightRadius: 36,
     paddingTop: 0, 
@@ -234,7 +234,7 @@ const getStyles = (theme: any, isDarkMode: boolean, isStromer = false) => StyleS
     marginBottom: 24,
     marginTop: 24, // Replaced negative margin since we removed the BG Image
     overflow: "hidden",
-    shadowColor: "#00C48A",
+    shadowColor: "#00A878",
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.25,
     shadowRadius: 16,
@@ -256,10 +256,10 @@ const getStyles = (theme: any, isDarkMode: boolean, isStromer = false) => StyleS
     padding: 16,
     borderRadius: 24,
     borderWidth: 1.5,
-    borderColor: "#00C48A",
-    backgroundColor: isDarkMode ? "#1A221E" : "#FFFFFF",
+    borderColor: "#00A878",
+    backgroundColor: isDarkMode ? "#1F2622" : "#FFFFFF",
   },
-  accessArrow: { width: 32, height: 32, borderRadius: 16, backgroundColor: "#00C48A", justifyContent: "center", alignItems: "center" },
+  accessArrow: { width: 32, height: 32, borderRadius: 16, backgroundColor: "#00A878", justifyContent: "center", alignItems: "center" },
 
   heroSection: { paddingHorizontal: 24, marginBottom: 20 },
   heroTitle: { fontSize: 26, fontFamily: "Sora_800ExtraBold", color: theme.textPrimary, letterSpacing: -0.5, lineHeight: 34 },
@@ -270,10 +270,10 @@ const getStyles = (theme: any, isDarkMode: boolean, isStromer = false) => StyleS
   // Profile List Group Containers
   listContainer: {
     marginHorizontal: 24,
-    backgroundColor: isDarkMode ? "#1A221E" : "#FFFFFF",
+    backgroundColor: isDarkMode ? "#1F2622" : "#FFFFFF",
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: isDarkMode ? "#2D3B34" : theme.soft,
+    borderColor: isDarkMode ? "#252C28" : theme.soft,
     overflow: "hidden",
     marginBottom: 24,
   },
@@ -282,7 +282,7 @@ const getStyles = (theme: any, isDarkMode: boolean, isStromer = false) => StyleS
     alignItems: "center",
     padding: 16,
     borderBottomWidth: 1,
-    borderBottomColor: isDarkMode ? "#2D3B34" : theme.soft,
+    borderBottomColor: isDarkMode ? "#252C28" : theme.soft,
   },
   listIconBox: {
     width: 36,
@@ -306,10 +306,10 @@ const getStyles = (theme: any, isDarkMode: boolean, isStromer = false) => StyleS
   },
 
   badgesContainer: { flexDirection: "row", flexWrap: "wrap", paddingHorizontal: 24, gap: 8, marginBottom: 30 },
-  badgeChip: { flexDirection: "row", alignItems: "center", backgroundColor: isDarkMode ? "#1A221E" : theme.softAlt, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18, borderWidth: 1, borderColor: isDarkMode ? "#2D3B34" : theme.soft },
+  badgeChip: { flexDirection: "row", alignItems: "center", backgroundColor: isDarkMode ? "#1F2622" : theme.softAlt, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18, borderWidth: 1, borderColor: isDarkMode ? "#252C28" : theme.soft },
   badgeText: { fontSize: 11, fontFamily: "Sora_600SemiBold", color: theme.textPrimary },
 
-  footer: { paddingHorizontal: 20, paddingVertical: Platform.OS === "ios" ? 24 : 16, backgroundColor: isDarkMode ? "#121A16" : "#FFFFFF", borderTopWidth: 1, borderTopColor: isDarkMode ? "#1F2E27" : theme.divider },
+  footer: { paddingHorizontal: 20, paddingVertical: Platform.OS === "ios" ? 24 : 16, backgroundColor: isDarkMode ? "#171C19" : "#FFFFFF", borderTopWidth: 1, borderTopColor: isDarkMode ? "#1F2E27" : theme.divider },
   footerBtn: { flexDirection: "row", borderRadius: 20, paddingVertical: 18, alignItems: "center", justifyContent: "center", shadowColor: "#000", shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.15, shadowRadius: 12, elevation: 5 },
   footerBtnText: { fontSize: 15, fontFamily: "Sora_700Bold" },
 });

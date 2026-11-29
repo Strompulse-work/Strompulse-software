@@ -3,13 +3,14 @@
 import React, { useEffect, useState } from "react";
 import { TouchableOpacity, Image, Alert, Dimensions } from "react-native";
 import { XStack, YStack, Text as TText } from "tamagui";
-import { Feather } from "@expo/vector-icons";
+import { Play, VideoCamera, UsersThree, DotsThree, Heart, ChatCircle, PaperPlaneTilt, EnvelopeSimple, BookmarkSimple } from "phosphor-react-native";
 import {
   Post, PostMedia, toggleLike, toggleSave, deletePost, editPost, blockUser, emitPostChanged,
   communityErrorMessage, timeAgo, compactCount, TIER_LABEL, onPostChanged,
 } from "../../utils/communities";
 import { openDirectChat, chatErrorMessage } from "../../utils/chat";
-import { useCColors, Avatar, CategoryPill, TagPill, GREEN } from "./ui";
+import { useCColors, Avatar, CategoryPill, TagPill } from "./ui";
+import { F } from "../../theme/fresh";
 import SharePostSheet from "./SharePostSheet";
 import ReportSheet, { ReportTarget } from "./ReportSheet";
 import ActionSheet, { SheetConfig } from "./ActionSheet";
@@ -159,17 +160,17 @@ export const MediaGrid = ({ media, onOpen, width }: { media: PostMedia[]; onOpen
   const gap = 4;
   const tile = (m: PostMedia, i: number, w: number, h: number) => (
     <TouchableOpacity key={m.url} activeOpacity={0.9} onPress={() => onOpen(i)}>
-      <YStack width={w} height={h} borderRadius={12} overflow="hidden" backgroundColor={m.type === "video" ? "#0B0F0D" : c.soft}>
+      <YStack width={w} height={h} borderRadius={18} overflow="hidden" backgroundColor={m.type === "video" ? "#0E110F" : c.soft}>
         {m.type === "image" ? (
           <Image source={{ uri: m.url }} style={{ width: w, height: h }} resizeMode="cover" />
         ) : (
           <YStack flex={1} justifyContent="center" alignItems="center">
             <YStack width={52} height={52} borderRadius={26} backgroundColor="rgba(255,255,255,0.18)" justifyContent="center" alignItems="center">
-              <Feather name="play" size={24} color="#FFF" style={{ marginLeft: 3 }} />
+              <Play size={24} color="#FFF" weight="fill" />
             </YStack>
             <XStack position="absolute" bottom={8} left={10} alignItems="center" gap={5}>
-              <Feather name="video" size={11} color="#FFF" />
-              <TText fontFamily="Chirp-Bold" fontSize={11} color="#FFF">
+              <VideoCamera size={12} color="#FFF" weight="fill" />
+              <TText fontFamily={F.m} fontSize={11} color="#FFF">
                 {m.duration ? `${Math.floor(m.duration / 60)}:${String(Math.round(m.duration % 60)).padStart(2, "0")}` : "Video"}
               </TText>
             </XStack>
@@ -223,7 +224,7 @@ const PostCard = ({ post: p, actions, navigation, full, showCommunity = true, ho
   const longBody = (p.body || "").length > 260;
 
   return (
-    <YStack backgroundColor={c.cardBg} borderRadius={22} borderWidth={1} borderColor={p.tag === "alert" ? "#FCA5A5" : c.divider} padding={14} marginBottom={12}>
+    <YStack backgroundColor={c.cardBg} borderRadius={26} borderWidth={p.tag === "alert" ? 1.5 : 0} borderColor="#FCA5A5" padding={16} marginBottom={14} {...c.shadow}>
       {/* Author row */}
       <XStack alignItems="center" marginBottom={10}>
         <TouchableOpacity onPress={() => actions.openProfile(p.author_id, p.author_name)} activeOpacity={0.8}>
@@ -232,38 +233,38 @@ const PostCard = ({ post: p, actions, navigation, full, showCommunity = true, ho
         <YStack flex={1} marginLeft={10}>
           <XStack alignItems="center" gap={6}>
             <TouchableOpacity onPress={() => actions.openProfile(p.author_id, p.author_name)} style={{ flexShrink: 1 }}>
-              <TText fontFamily="Chirp-Heavy" fontSize={14} color={c.text} numberOfLines={1}>{p.is_mine ? `${p.author_name} (You)` : p.author_name}</TText>
+              <TText fontFamily={F.b} fontSize={14} color={c.text} numberOfLines={1}>{p.is_mine ? `${p.author_name} (You)` : p.author_name}</TText>
             </TouchableOpacity>
-            <TText fontFamily="Chirp-Medium" fontSize={12} color={c.sub}>· {timeAgo(p.created_at)}{p.edited_at ? " · edited" : ""}</TText>
+            <TText fontFamily={F.r} fontSize={12} color={c.sub}>· {timeAgo(p.created_at)}{p.edited_at ? " · edited" : ""}</TText>
           </XStack>
           {showCommunity ? (
             <TouchableOpacity onPress={() => navigation.navigate("CommunityDetailScreen", { communityId: p.community_id, name: p.community_name })}>
               <XStack alignItems="center" gap={4} marginTop={1}>
-                <Feather name="users" size={10} color={GREEN} />
-                <TText fontFamily="Chirp-Bold" fontSize={11} color={GREEN} numberOfLines={1}>{p.community_name}</TText>
-                {!p.is_member && <TText fontFamily="Chirp-Medium" fontSize={11} color={c.sub}>· {TIER_LABEL[p.community_tier]?.split(" ·")[0]}</TText>}
+                <UsersThree size={12} color={c.accentText} weight="fill" />
+                <TText fontFamily={F.m} fontSize={11} color={c.accentText} numberOfLines={1}>{p.community_name}</TText>
+                {!p.is_member && <TText fontFamily={F.r} fontSize={11} color={c.sub}>· {TIER_LABEL[p.community_tier]?.split(" ·")[0]}</TText>}
               </XStack>
             </TouchableOpacity>
           ) : null}
         </YStack>
         <CategoryPill category={p.category} small />
         <TouchableOpacity onPress={() => actions.openMenu(p, { onDeleted })} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} style={{ marginLeft: 8 }}>
-          <Feather name="more-horizontal" size={18} color={c.sub} />
+          <DotsThree size={22} color={c.sub} weight="bold" />
         </TouchableOpacity>
       </XStack>
 
       {/* Text */}
       <TouchableOpacity activeOpacity={full ? 1 : 0.85} onPress={open} disabled={full}>
         {p.tag !== "update" && <XStack marginBottom={6}><TagPill tag={p.tag} /></XStack>}
-        <TText fontFamily="Chirp-Heavy" fontSize={full ? 18 : 16} color={c.text} lineHeight={full ? 24 : 21} marginBottom={p.body ? 4 : 8}>{p.title}</TText>
+        <TText fontFamily={F.b} fontSize={full ? 20 : 17} color={c.text} lineHeight={full ? 26 : 22} letterSpacing={-0.3} marginBottom={p.body ? 4 : 8}>{p.title}</TText>
         {!!p.body && (
           <>
-            <TText fontFamily="Chirp-Regular" fontSize={14} color={c.text} lineHeight={20} numberOfLines={full || expanded ? undefined : 5} marginBottom={longBody && !full ? 2 : 10}>
+            <TText fontFamily={F.r} fontSize={14.5} color={c.text} lineHeight={21} numberOfLines={full || expanded ? undefined : 5} marginBottom={longBody && !full ? 2 : 10}>
               {p.body}
             </TText>
             {longBody && !full && (
               <TouchableOpacity onPress={() => setExpanded((x) => !x)}>
-                <TText fontFamily="Chirp-Bold" fontSize={13} color={GREEN} marginBottom={10}>{expanded ? "Show less" : "Read more"}</TText>
+                <TText fontFamily={F.m} fontSize={13} color={c.accentText} marginBottom={10}>{expanded ? "Show less" : "Read more"}</TText>
               </TouchableOpacity>
             )}
           </>
@@ -279,27 +280,27 @@ const PostCard = ({ post: p, actions, navigation, full, showCommunity = true, ho
       {/* Actions */}
       <XStack alignItems="center" paddingTop={8} borderTopWidth={1} borderColor={c.divider} gap={4}>
         <TouchableOpacity onPress={() => actions.like(p)} style={{ flexDirection: "row", alignItems: "center", paddingVertical: 4, paddingRight: 14 }}>
-          <Feather name="heart" size={17} color={p.liked_by_me ? "#EF4444" : c.sub} style={p.liked_by_me ? { opacity: 1 } : undefined} />
-          <TText fontFamily="Chirp-Bold" fontSize={13} color={p.liked_by_me ? "#EF4444" : c.sub} marginLeft={6}>{compactCount(p.like_count)}</TText>
+          <Heart size={20} color={p.liked_by_me ? "#EF4444" : c.text} weight={p.liked_by_me ? "fill" : "regular"} />
+          <TText fontFamily={F.m} fontSize={13} color={p.liked_by_me ? "#EF4444" : c.sub} marginLeft={6}>{compactCount(p.like_count)}</TText>
         </TouchableOpacity>
         <TouchableOpacity onPress={open} disabled={full} style={{ flexDirection: "row", alignItems: "center", paddingVertical: 4, paddingRight: 14 }}>
-          <Feather name={p.comments_enabled ? "message-circle" : "message-square"} size={17} color={c.sub} />
-          <TText fontFamily="Chirp-Bold" fontSize={13} color={c.sub} marginLeft={6}>
+          {p.comments_enabled ? <ChatCircle size={20} color={c.text} /> : <ChatCircle size={20} color={c.sub} weight="duotone" />}
+          <TText fontFamily={F.m} fontSize={13} color={c.sub} marginLeft={6}>
             {p.comments_enabled ? compactCount(p.comment_count) : "Off"}
           </TText>
         </TouchableOpacity>
         <TouchableOpacity onPress={() => actions.share(p)} style={{ flexDirection: "row", alignItems: "center", paddingVertical: 4, paddingRight: 14 }}>
-          <Feather name="send" size={16} color={c.sub} />
-          <TText fontFamily="Chirp-Bold" fontSize={13} color={c.sub} marginLeft={6}>{p.share_count ? compactCount(p.share_count) : "Share"}</TText>
+          <PaperPlaneTilt size={19} color={c.text} />
+          <TText fontFamily={F.m} fontSize={13} color={c.sub} marginLeft={6}>{p.share_count ? compactCount(p.share_count) : "Share"}</TText>
         </TouchableOpacity>
         <YStack flex={1} />
         {!p.is_mine && (
           <TouchableOpacity onPress={() => actions.messageUser(p.author_id, p.author_name)} style={{ paddingVertical: 4, paddingHorizontal: 8 }}>
-            <Feather name="mail" size={17} color={c.sub} />
+            <EnvelopeSimple size={20} color={c.text} />
           </TouchableOpacity>
         )}
         <TouchableOpacity onPress={() => actions.save(p)} style={{ paddingVertical: 4, paddingLeft: 8 }}>
-          <Feather name="bookmark" size={17} color={p.saved_by_me ? GREEN : c.sub} />
+          <BookmarkSimple size={20} color={p.saved_by_me ? c.accentText : c.text} weight={p.saved_by_me ? "fill" : "regular"} />
         </TouchableOpacity>
       </XStack>
     </YStack>

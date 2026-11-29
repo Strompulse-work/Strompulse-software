@@ -6,49 +6,51 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export type ThemeMode = "light" | "dark" | "stromer";
 
+// Colours follow the "Fresh" design (src/theme/fresh.ts) used by the Stromers, Security and
+// Electricity tabs, so every older screen that reads `theme` matches them.
 export const lightTheme = {
-  background: "#F4F6F8",
+  background: "#F1F0EB",
   cardBg: "#FFFFFF",
-  textPrimary: "#0F172A",
-  textSecondary: "#64748B",
-  textTertiary: "#94A3B8",
-  success: "#059669",
-  successBg: "#D1FAE5",
-  error: "#E11D48",
-  errorBg: "#FFE4E6",
+  textPrimary: "#1A1C1B",
+  textSecondary: "#8B8984",
+  textTertiary: "#A9A69F",
+  success: "#06875F",
+  successBg: "#DDF5EB",
+  error: "#EF4444",
+  errorBg: "#FDE7E7",
   warning: "#D97706",
   warningBg: "#FEF3C7",
-  border: "#E2E8F0",
-  primary: "#0EA5E9",
-  primaryBg: "#E0F2FE",
+  border: "#E8E5DE",
+  primary: "#00A878",
+  primaryBg: "#DDF5EB",
   // Screen surfaces used across the app
-  pageBg: "#F8FAFC",   // page background
-  divider: "#E2E8F0",  // card borders & lines
-  soft: "#F1F5F9",     // subtle separators, chips, inputs
-  softAlt: "#F8FAFC",  // inner tiles / search fields
-  tabBarBg: "#FFFFFF",
+  pageBg: "#F1F0EB",   // warm cream page background
+  divider: "#E8E5DE",  // card borders & lines
+  soft: "#E8E6DF",     // subtle separators, chips, inputs
+  softAlt: "#F8F6F0",  // inner tiles / search fields
+  tabBarBg: "#1E2220",
 };
 
 export const darkTheme = {
-  background: "#12141D",
-  cardBg: "#1E202B",
-  textPrimary: "#FFFFFF",
-  textSecondary: "#8E92A4",
-  textTertiary: "#4b5563",
-  success: "#00C48A",
-  successBg: "rgba(0, 196, 138, 0.16)",
-  error: "#FF3B30",
-  errorBg: "rgba(255, 59, 48, 0.15)",
-  warning: "#FFCC00",
-  warningBg: "rgba(255, 204, 0, 0.15)",
-  border: "#2C2F3F",
-  primary: "#00C48A",
-  primaryBg: "rgba(0, 196, 138, 0.16)",
-  pageBg: "#0B0F0D",
-  divider: "#2D3B34",
-  soft: "#1F2E27",
-  softAlt: "#1A221E",
-  tabBarBg: "#1A221E",
+  background: "#0E110F",
+  cardBg: "#171C19",
+  textPrimary: "#F1F4F2",
+  textSecondary: "#8F9A94",
+  textTertiary: "#5D6862",
+  success: "#00A878",
+  successBg: "rgba(0,168,120, 0.16)",
+  error: "#EF4444",
+  errorBg: "rgba(239, 68, 68, 0.16)",
+  warning: "#F59E0B",
+  warningBg: "rgba(245, 158, 11, 0.15)",
+  border: "#252C28",
+  primary: "#00A878",
+  primaryBg: "rgba(0,168,120, 0.16)",
+  pageBg: "#0E110F",
+  divider: "#252C28",
+  soft: "#1F2622",
+  softAlt: "#131815",
+  tabBarBg: "#1E2220",
 };
 
 // STROMER: light layout on a mint background, white cards, soft green borders
@@ -59,13 +61,12 @@ export const stromerTheme = {
   textSecondary: "#4D6F61",
   textTertiary: "#7FA493",
   border: "#C4EBD8",
-  primary: "#00C48A",
+  primary: "#00A878",
   primaryBg: "#D3F5E6",
   pageBg: "#E8F8F1",
   divider: "#C4EBD8",
   soft: "#E6F6EE",
   softAlt: "#F2FBF7",
-  tabBarBg: "#FFFFFF",
 };
 
 export type Theme = typeof lightTheme;

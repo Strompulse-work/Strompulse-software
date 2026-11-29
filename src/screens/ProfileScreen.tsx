@@ -149,7 +149,7 @@ const ProfileScreen = ({ navigation, route }: any) => {
   if (loading) {
     return (
       <View style={[styles.container, styles.center]}>
-        <ActivityIndicator size="large" color="#00C48A" />
+        <ActivityIndicator size="large" color="#00A878" />
       </View>
     );
   }
@@ -188,10 +188,12 @@ const ProfileScreen = ({ navigation, route }: any) => {
 
       {/* Clean Header */}
       <View style={styles.header}>
-        {/* Profile is a tab, so there is nothing to go "back" to — keep the title centred */}
-        <View style={styles.iconBtn} />
+        {/* Profile now opens from the side menu (the Messages tab replaced it) */}
+        <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.goBack()}>
+          <Feather name="chevron-left" size={24} color={theme.textPrimary} />
+        </TouchableOpacity>
         <Text style={styles.headerTitle}>Profile</Text>
-        <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.navigate("Notifications")}>
+        <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.navigate("MainTabs", { screen: "Notifications" })}>
           <MaterialCommunityIcons name="bell" size={22} color={theme.textPrimary} />
         </TouchableOpacity>
       </View>
@@ -228,14 +230,7 @@ const ProfileScreen = ({ navigation, route }: any) => {
             subtitle={contactCount > 0 ? `${contactCount} contact${contactCount === 1 ? "" : "s"}${favoriteName ? ` · Local security: ${favoriteName}` : ""}` : "Add people to alert in an emergency"}
             onPress={() => navigation.navigate("ContactsScreen")}
           />
-          <MenuCard icon="shield-lock" title="Security Preferences" subtitle="SOS delivery, emergency numbers, auto-sharing" onPress={() => navigation.navigate("SafetySettingsScreen")} />
-          <MenuCard
-            icon="chip"
-            title="Get Personal Hardware"
-            subtitle="100% accurate power alerts for your address"
-            isLast={true}
-            onPress={() => navigation.navigate("RequestDeviceScreen")}
-          />
+          <MenuCard icon="shield-lock" title="Security Preferences" subtitle="SOS delivery, emergency numbers, auto-sharing" isLast={true} onPress={() => navigation.navigate("SafetySettingsScreen")} />
         </MenuGroup>
 
         {/* Menu Groups */}
@@ -288,8 +283,8 @@ const ProfileScreen = ({ navigation, route }: any) => {
 };
 
 const getStyles = (theme: any, isDarkMode: boolean) => StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: isDarkMode ? "#0B0F0D" : theme.pageBg },
-  container: { flex: 1, backgroundColor: isDarkMode ? "#0B0F0D" : theme.pageBg },
+  safeArea: { flex: 1, backgroundColor: isDarkMode ? "#0E110F" : theme.pageBg },
+  container: { flex: 1, backgroundColor: isDarkMode ? "#0E110F" : theme.pageBg },
   center: { justifyContent: "center", alignItems: "center" },
 
   header: {
@@ -307,7 +302,7 @@ const getStyles = (theme: any, isDarkMode: boolean) => StyleSheet.create({
 
   profileSection: { alignItems: "center", marginBottom: 32, marginTop: 10 },
   avatarContainer: { position: "relative", marginBottom: 16 },
-  avatarImage: { width: 100, height: 100, borderRadius: 50, borderWidth: 3, borderColor: "#00C48A" },
+  avatarImage: { width: 100, height: 100, borderRadius: 50, borderWidth: 3, borderColor: "#00A878" },
   avatarPlaceholder: {
     width: 100,
     height: 100,
@@ -316,27 +311,27 @@ const getStyles = (theme: any, isDarkMode: boolean) => StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 3,
-    borderColor: "#00C48A",
+    borderColor: "#00A878",
   },
   avatarText: { fontSize: 40, fontFamily: "Chirp-Heavy", color: "#FFFFFF" },
   cameraBadge: {
     position: "absolute",
     bottom: 2,
     right: 2,
-    backgroundColor: "#00C48A",
+    backgroundColor: "#00A878",
     width: 28,
     height: 28,
     borderRadius: 14,
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 2,
-    borderColor: isDarkMode ? "#0B0F0D" : theme.pageBg,
+    borderColor: isDarkMode ? "#0E110F" : theme.pageBg,
   },
   userName: { fontSize: 20, fontFamily: "Chirp-Bold", color: theme.textPrimary, marginBottom: 4 },
   userLocation: { fontSize: 13, fontFamily: "Chirp-Medium", color: theme.textSecondary, marginBottom: 0 },
 
   menuGroup: {
-    backgroundColor: isDarkMode ? "#121A16" : "#FFFFFF",
+    backgroundColor: isDarkMode ? "#171C19" : "#FFFFFF",
     marginHorizontal: 20,
     borderRadius: 24,
     marginBottom: 20,

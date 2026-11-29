@@ -1,14 +1,17 @@
 import React, { useState, useEffect } from "react";
 import { Platform, Alert } from "react-native";
+import { GradientFill } from "../components/GreenGradient";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { createStackNavigator } from "@react-navigation/stack";
 import { XStack, YStack, Text as TText } from "tamagui";
-import { Ionicons } from "@expo/vector-icons";
+import { ShieldCheck, Lightning, UsersThree, Bell, ChatCircleDots } from "phosphor-react-native";
+import { F, useFreshFonts, GREEN } from "../theme/fresh";
 import { useTheme } from "../theme/ThemeContext";
 import * as Notifications from "expo-notifications";
 import { useNavigation } from "@react-navigation/native";
 import { useAllGridDevices } from "../hooks/useDeviceData";
-import { useUnreadNotificationCount } from "../utils/notificationCenter";
+import { useUnreadNotificationCount, recordCommunityPush } from "../utils/notificationCenter";
+import { useChatUnreadTotal } from "../utils/chat";
 import { ensureSupabaseSession } from "../utils/sessionGuard";
 import AuthService from "../services/authService";
 
@@ -68,66 +71,28 @@ import HelpSupportScreen from "../screens/HelpSupportScreen";
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
 
-const TabIcon = ({ 
-  focused, 
-  iconOutline,
-  iconFilled, 
-  isDarkMode,
-  label,
-  badgeCount
-}: { 
-  focused: boolean, 
-  iconOutline: any,
-  iconFilled: any, 
-  isDarkMode: boolean,
-  label: string,
-  badgeCount?: number
-}) => {
-  // Unselected items are pure black (#000000) in light mode, and slate (#64748B) in dark mode
-  const color = focused 
-    ? "#00C48A" 
-    : (isDarkMode ? "#64748B" : "#000000");
-
+// "Fresh" tab item: the active tab is a big green circle (like the reference's scan button)
+const TabIcon = ({ focused, Icon, badgeCount }: { focused: boolean; Icon: any; badgeCount?: number }) => {
+  const dark = useTheme().isDarkMode;
   const formattedBadge = badgeCount && badgeCount > 99 ? "99+" : `${badgeCount}`;
-
   return (
-    <YStack alignItems="center" justifyContent="center" width="100%" paddingVertical={4}>
-      <YStack position="relative" alignItems="center" justifyContent="center">
-        <Ionicons
-          name={focused ? iconFilled : iconOutline}
-          size={22} 
-          color={color}
-        />
+    <YStack alignItems="center" justifyContent="center" width="100%" height="100%">
+      <YStack
+        width={focused ? 54 : 44} height={focused ? 54 : 44} borderRadius={27}
+        backgroundColor={focused ? GREEN : "transparent"} justifyContent="center" alignItems="center"
+        shadowColor={GREEN} shadowOpacity={focused ? 0.45 : 0} shadowRadius={10} shadowOffset={{ width: 0, height: 4 }}
+      >{(focused) && <GradientFill radius={27} />}
+        <Icon size={focused ? 25 : 23} color={focused ? "#FFFFFF" : dark ? "#9AA39E" : "#7C8580"} weight={focused ? "fill" : "regular"} />
         {badgeCount !== undefined && badgeCount > 0 && (
           <YStack
-            position="absolute"
-            top={-4}
-            right={-8}
-            minWidth={16}
-            height={16}
-            borderRadius={8}
-            backgroundColor="#EF4444"
-            justifyContent="center"
-            alignItems="center"
-            paddingHorizontal={3}
-            borderWidth={1.5}
-            borderColor={isDarkMode ? "#1A221E" : "#FFFFFF"}
+            position="absolute" top={focused ? 4 : 2} right={focused ? 4 : 2} minWidth={17} height={17} borderRadius={9}
+            backgroundColor="#EF4444" justifyContent="center" alignItems="center" paddingHorizontal={3}
+            borderWidth={2} borderColor={dark ? "#1E2220" : "#FFFFFF"}
           >
-            <TText color="#FFFFFF" fontSize={8} fontFamily="Chirp-Heavy">
-              {formattedBadge}
-            </TText>
+            <TText color="#FFFFFF" fontSize={8.5} fontFamily={F.b}>{formattedBadge}</TText>
           </YStack>
         )}
       </YStack>
-      <TText 
-        fontFamily={focused ? "Chirp-Heavy" : "Chirp-Bold"} 
-        fontSize={9} 
-        color={color} 
-        marginTop={4}
-        letterSpacing={-0.3}
-      >
-        {label}
-      </TText>
     </YStack>
   );
 };
@@ -136,12 +101,14 @@ const TabIcon = ({
 const handledPushIds = new Set<string>();
 
 const MainTabs = () => {
-  const { isDarkMode, theme } = useTheme();
+  const { isDarkMode } = useTheme();
+  useFreshFonts();
   const { devices } = useAllGridDevices();
   const navigation = useNavigation<any>();
 
-  // Real unread count: only alerts addressed to me + recent electricity events; cleared when the tab is opened
+  // Real unread count: alerts addressed to me, Stromers activity and recent electricity events; cleared when the tab is opened
   const unreadCount = useUnreadNotificationCount(devices);
+  const unreadChats = useChatUnreadTotal();
 
   // Make sure Supabase's own login is present (restores it from the saved login if it went missing),
   // then register for push notifications
@@ -190,13 +157,19 @@ const MainTabs = () => {
         return;
       }
       // New post in a community I joined, comment, reply or ⚠️ alert → open the post
-      if ((type === "post_new" || type === "post_comment" || type === "post_alert") && data.postId) {
+      if (type.startsWith("post_") && data.postId) {
         navigation.navigate("PostDetailScreen", { postId: data.postId });
         return;
       }
-      // "Taiwo added you to Family" → open Communities
-      if (type.startsWith("community") || data.kind === "community_added") {
+      // "Taiwo added you to Family" → open the safety groups
+      if (data.kind === "community_added") {
         navigation.navigate("CommunitiesScreen");
+        return;
+      }
+      // Anything else about a Stromers community → its page, or the Stromers tab
+      if (type.startsWith("community") || type.startsWith("post_") || type.startsWith("stromer")) {
+        if (data.communityId) navigation.navigate("CommunityDetailScreen", { communityId: data.communityId, name: data.communityName });
+        else navigation.navigate("MainTabs", { screen: "Stromers" });
         return;
       }
       const mode =
@@ -222,33 +195,44 @@ const MainTabs = () => {
     Notifications.getLastNotificationResponseAsync()
       .then((res) => { if (res) openFromPush(res.notification.request.content.data); })
       .catch(() => {});
-    const sub = Notifications.addNotificationResponseReceivedListener((res) => openFromPush(res.notification.request.content.data));
-    return () => sub.remove();
+    const sub = Notifications.addNotificationResponseReceivedListener((res) => {
+      recordCommunityPush(res.notification);
+      openFromPush(res.notification.request.content.data);
+    });
+    // Every Stromers push (new post in my community, comment on my post, reply, like…) is also
+    // kept in the Notifications tab, even if it was never tapped
+    const received = Notifications.addNotificationReceivedListener((n) => recordCommunityPush(n));
+    Notifications.getPresentedNotificationsAsync()
+      .then((list) => list.forEach((n) => recordCommunityPush(n)))
+      .catch(() => {});
+    return () => { sub.remove(); received.remove(); };
   }, []);
 
   return (
     <Tab.Navigator
-      initialRouteName="Safety" 
+      initialRouteName="Stromers"
       screenOptions={{
         headerShown: false,
         tabBarShowLabel: false, 
+        // Dark floating bar, like the reference
         tabBarStyle: {
           position: "absolute",
-          bottom: Platform.OS === "ios" ? 36 : 24,
-          left: 20,
-          right: 20,
-          backgroundColor: isDarkMode ? "#1A221E" : "#FFFFFF", 
+          bottom: Platform.OS === "ios" ? 34 : 22,
+          left: 22,
+          right: 22,
+          backgroundColor: isDarkMode ? "#1E2220" : "#FFFFFF",
           borderRadius: 36,
-          height: 72, 
-          borderWidth: 1,
-          borderColor: isDarkMode ? "#2D3B34" : theme.soft,
-          elevation: 15,
+          height: 72,
+          borderTopWidth: 0,
+          borderWidth: isDarkMode ? 1 : 0,
+          borderColor: "#2E3531",
+          elevation: 14,
           shadowColor: "#000",
-          shadowOffset: { width: 0, height: 12 },
-          shadowOpacity: isDarkMode ? 0.4 : 0.08,
-          shadowRadius: 24,
-          paddingHorizontal: 6, 
-          paddingBottom: 0, 
+          shadowOffset: { width: 0, height: 10 },
+          shadowOpacity: isDarkMode ? 0.22 : 0.12,
+          shadowRadius: 20,
+          paddingHorizontal: 8,
+          paddingBottom: 0,
           paddingTop: 0,
         },
         tabBarItemStyle: {
@@ -258,50 +242,31 @@ const MainTabs = () => {
         },
       }}
     >
+      {/* Order: Stromers · Security · Electricity · Notifications · Messages */}
+      <Tab.Screen
+        name="Stromers"
+        component={CommunityHubScreen}
+        options={{ tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={UsersThree} /> }}
+      />
       <Tab.Screen
         name="Safety"
         component={SafetyScreen}
-        options={{
-          tabBarIcon: ({ focused }) => (
-            <TabIcon focused={focused} iconOutline="shield-checkmark-outline" iconFilled="shield-checkmark" isDarkMode={isDarkMode} label="Security" />
-          ),
-        }}
+        options={{ tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={ShieldCheck} /> }}
       />
       <Tab.Screen
         name="Electricity"
         component={ElectricityScreen}
-        options={{
-          tabBarIcon: ({ focused }) => (
-            <TabIcon focused={focused} iconOutline="flash-outline" iconFilled="flash" isDarkMode={isDarkMode} label="Electricity" />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="Communities"
-        component={CommunityHubScreen}
-        options={{
-          tabBarIcon: ({ focused }) => (
-            <TabIcon focused={focused} iconOutline="people-outline" iconFilled="people" isDarkMode={isDarkMode} label="Communities" />
-          ),
-        }}
+        options={{ tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={Lightning} /> }}
       />
       <Tab.Screen
         name="Notifications"
         component={NotificationsScreen}
-        options={{
-          tabBarIcon: ({ focused }) => (
-            <TabIcon focused={focused} iconOutline="notifications-outline" iconFilled="notifications" isDarkMode={isDarkMode} label="Notifications" badgeCount={unreadCount} />
-          ),
-        }}
+        options={{ tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={Bell} badgeCount={unreadCount} /> }}
       />
       <Tab.Screen
-        name="Profile"
-        component={ProfileScreen}
-        options={{
-          tabBarIcon: ({ focused }) => (
-            <TabIcon focused={focused} iconOutline="person-outline" iconFilled="person" isDarkMode={isDarkMode} label="Profile" />
-          ),
-        }}
+        name="Messages"
+        component={ChatListScreen}
+        options={{ tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={ChatCircleDots} badgeCount={unreadChats} /> }}
       />
     </Tab.Navigator>
   );
@@ -315,6 +280,8 @@ const RootNavigator = ({ isSignedIn }: { isSignedIn: boolean }) => {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="MainTabs" component={MainTabs} />
+      {/* Profile opens from the side menu now that Messages took its tab */}
+      <Stack.Screen name="Profile" component={ProfileScreen} />
       <Stack.Screen name="JourneyShareScreen" component={JourneyShareScreen} />
       <Stack.Screen name="ContactsScreen" component={ContactsScreen} />
       <Stack.Screen name="SafetySettingsScreen" component={SafetySettingsScreen} />

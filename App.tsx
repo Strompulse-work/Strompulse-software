@@ -23,6 +23,9 @@ import { useFonts } from "expo-font";
 
 // Real Sora font, used only where we explicitly want the true Sora look (e.g. the app title)
 import { Sora_700Bold as SoraTitleFont } from "@expo-google-fonts/sora";
+import {
+  DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold, DMSans_800ExtraBold,
+} from "@expo-google-fonts/dm-sans";
 
 import { supabase } from "./src/config/supabase";
 import AuthService from "./src/services/authService";
@@ -56,7 +59,7 @@ Notifications.setNotificationHandler({
 // This forces every Text and TextInput component to use Chirp by default
 const customTextProps = {
   style: {
-    fontFamily: "Chirp-Regular",
+    fontFamily: "DMSans_400Regular",
   },
 };
 
@@ -137,20 +140,22 @@ export default function App() {
   // Get the native system color scheme for Tamagui
   const colorScheme = useColorScheme();
 
-  // 4. Load the local custom fonts into memory (Aliasing Sora to Chirp)
+  // 4. Load fonts. Every screen uses the "Fresh" design typeface (DM Sans):
+  //    the older Chirp / Sora names are aliased to DM Sans so all screens match the
+  //    Security, Electricity and Stromers tabs without rewriting each one.
   const [fontsLoaded, fontError] = useFonts({
-    // Keep custom Chirp keys for newly built screens
-    "Chirp-Regular": require("./assets/fonts/Chirp-Regular.ttf"),
-    "Chirp-Medium": require("./assets/fonts/Chirp-Medium.ttf"),
-    "Chirp-Bold": require("./assets/fonts/Chirp-Bold.ttf"),
-    "Chirp-Heavy": require("./assets/fonts/Chirp-Heavy.ttf"),
+    DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold, DMSans_800ExtraBold,
 
-    // Alias the old Sora keys directly to Chirp so old screens update instantly
-    "Sora_400Regular": require("./assets/fonts/Chirp-Regular.ttf"),
-    "Sora_500Medium": require("./assets/fonts/Chirp-Medium.ttf"),
-    "Sora_600SemiBold": require("./assets/fonts/Chirp-Bold.ttf"),
-    "Sora_700Bold": require("./assets/fonts/Chirp-Bold.ttf"),
-    "Sora_800ExtraBold": require("./assets/fonts/Chirp-Heavy.ttf"),
+    "Chirp-Regular": DMSans_400Regular,
+    "Chirp-Medium": DMSans_500Medium,
+    "Chirp-Bold": DMSans_700Bold,
+    "Chirp-Heavy": DMSans_800ExtraBold,
+
+    "Sora_400Regular": DMSans_400Regular,
+    "Sora_500Medium": DMSans_500Medium,
+    "Sora_600SemiBold": DMSans_600SemiBold,
+    "Sora_700Bold": DMSans_700Bold,
+    "Sora_800ExtraBold": DMSans_800ExtraBold,
 
     // Real Sora, used only where we explicitly want the true Sora look (e.g. the app title)
     "SoraTitle-Bold": SoraTitleFont,
@@ -190,8 +195,8 @@ export default function App() {
 
         const [isAuthenticated] = await Promise.all([
           AuthService.isAuthenticated(),
-          // Long enough for the splash animation (logo + "Strompulse" + line ≈ 1.8 s) to finish and settle
-          new Promise((resolve) => setTimeout(resolve, 2400)),
+          // Long enough for the splash animation (logo + "Welcome to Strompulse" + pulse line ≈ 3.1 s) to finish and settle
+          new Promise((resolve) => setTimeout(resolve, 3600)),
         ]);
 
         setIsSignedIn(isAuthenticated);

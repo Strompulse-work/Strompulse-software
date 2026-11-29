@@ -2,6 +2,7 @@
 // Register in your navigator as "DeviceAccessScreen".
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { StatusBar, SafeAreaView, Platform, TouchableOpacity, TextInput, ScrollView, Alert, ActivityIndicator, Keyboard } from "react-native";
+import { GradientFill } from "../components/GreenGradient";
 import { XStack, YStack, Text as TText } from "tamagui";
 import { Feather } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -83,11 +84,11 @@ const DeviceCard = ({ device, onRemove, theme, isDarkMode }: any) => {
   const isOnline = state === "online";
   const lastUpdate = realtime?.serverReceivedAt ? new Date(realtime.serverReceivedAt) : parseStromTimestamp(realtime?.timestamp);
   const uptime = todayUptime(node?.history || null, isOnline);
-  const color = loading ? "#F59E0B" : isOnline ? "#00C48A" : "#EF4444";
-  const softBg = isDarkMode ? "#1A221E" : "#F8FAFC";
+  const color = loading ? "#F59E0B" : isOnline ? "#00A878" : "#EF4444";
+  const softBg = isDarkMode ? "#1F2622" : "#F8FAFC";
 
   return (
-    <YStack backgroundColor={isDarkMode ? "#121A16" : "#FFFFFF"} borderRadius={24} borderWidth={1.5} borderColor={color} padding={20} marginBottom={16}>
+    <YStack backgroundColor={isDarkMode ? "#171C19" : "#FFFFFF"} borderRadius={24} borderWidth={1.5} borderColor={color} padding={20} marginBottom={16}>
       <XStack alignItems="center" marginBottom={16}>
         <YStack width={44} height={44} borderRadius={22} backgroundColor={`${color}22`} justifyContent="center" alignItems="center" marginRight={14}>
           {loading ? <ActivityIndicator size="small" color={color} /> : <Feather name={isOnline ? "zap" : "zap-off"} size={20} color={color} />}
@@ -123,8 +124,8 @@ const DeviceCard = ({ device, onRemove, theme, isDarkMode }: any) => {
 
 const DeviceAccessScreen = ({ navigation }: any) => {
   const { theme, isDarkMode } = useTheme();
-  const cardBg = isDarkMode ? "#121A16" : "#FFFFFF";
-  const divider = isDarkMode ? "#2D3B34" : "#E2E8F0";
+  const cardBg = isDarkMode ? "#171C19" : "#FFFFFF";
+  const divider = isDarkMode ? "#252C28" : "#E2E8F0";
 
   const [code, setCode] = useState("");
   const [label, setLabel] = useState("");
@@ -209,11 +210,11 @@ const DeviceAccessScreen = ({ navigation }: any) => {
   const canSubmit = CODE_REGEX.test(cleanCode(code)) && !checking;
 
   return (
-    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : "#F8FAFC"}>
+    <YStack flex={1} backgroundColor={isDarkMode ? "#0E110F" : "#F8FAFC"}>
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
       <SafeAreaView style={{ flex: 1 }}>
         <XStack alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={20}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: isDarkMode ? "#1A221E" : "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: divider }}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: isDarkMode ? "#1F2622" : "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: divider }}>
             <Feather name="chevron-left" size={20} color={theme.textPrimary} />
           </TouchableOpacity>
           <YStack marginLeft={16}>
@@ -223,10 +224,10 @@ const DeviceAccessScreen = ({ navigation }: any) => {
         </XStack>
 
         <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}>
-          <YStack backgroundColor={cardBg} borderRadius={24} borderWidth={1} borderColor="#00C48A" padding={20} marginBottom={28}>
+          <YStack backgroundColor={cardBg} borderRadius={24} borderWidth={1} borderColor="#00A878" padding={20} marginBottom={28}>
             <XStack alignItems="center" gap={12} marginBottom={16}>
-              <YStack width={40} height={40} borderRadius={20} backgroundColor={isDarkMode ? "rgba(0,196,138,0.12)" : "#ECFDF5"} justifyContent="center" alignItems="center">
-                <Feather name="key" size={18} color="#00C48A" />
+              <YStack width={40} height={40} borderRadius={20} backgroundColor={isDarkMode ? "rgba(0,168,120,0.12)" : "#ECFDF5"} justifyContent="center" alignItems="center">
+                <Feather name="key" size={18} color="#00A878" />
               </YStack>
               <YStack flex={1}>
                 <TText fontFamily="Chirp-Heavy" fontSize={15} color={theme.textPrimary}>Add a device</TText>
@@ -235,7 +236,7 @@ const DeviceAccessScreen = ({ navigation }: any) => {
             </XStack>
 
             <TText fontFamily="Chirp-Bold" fontSize={12} color={theme.textPrimary} marginBottom={6}>Access code</TText>
-            <XStack backgroundColor={isDarkMode ? "#1A221E" : "#F8FAFC"} borderRadius={16} paddingHorizontal={16} height={56} alignItems="center" borderWidth={1} borderColor={divider} marginBottom={12}>
+            <XStack backgroundColor={isDarkMode ? "#1F2622" : "#F8FAFC"} borderRadius={16} paddingHorizontal={16} height={56} alignItems="center" borderWidth={1} borderColor={divider} marginBottom={12}>
               <TextInput
                 style={{ flex: 1, fontFamily: "Chirp-Heavy", fontSize: 18, letterSpacing: 3, color: theme.textPrimary }}
                 placeholder="e.g. A7K29XQ4"
@@ -250,12 +251,12 @@ const DeviceAccessScreen = ({ navigation }: any) => {
             </XStack>
 
             <TText fontFamily="Chirp-Bold" fontSize={12} color={theme.textPrimary} marginBottom={6}>Name (optional)</TText>
-            <XStack backgroundColor={isDarkMode ? "#1A221E" : "#F8FAFC"} borderRadius={16} paddingHorizontal={16} height={52} alignItems="center" borderWidth={1} borderColor={divider} marginBottom={16}>
+            <XStack backgroundColor={isDarkMode ? "#1F2622" : "#F8FAFC"} borderRadius={16} paddingHorizontal={16} height={52} alignItems="center" borderWidth={1} borderColor={divider} marginBottom={16}>
               <TextInput style={{ flex: 1, fontFamily: "Chirp-Medium", fontSize: 15, color: theme.textPrimary }} placeholder="e.g. Home, Shop, Mum's house" placeholderTextColor={theme.textSecondary} value={label} onChangeText={setLabel} maxLength={30} />
             </XStack>
 
             <TouchableOpacity onPress={linkDevice} disabled={!canSubmit}>
-              <YStack backgroundColor={canSubmit ? "#00C48A" : (isDarkMode ? "#1A221E" : "#E2E8F0")} borderRadius={16} height={52} justifyContent="center" alignItems="center">
+              <YStack backgroundColor={canSubmit ? "#00A878" : (isDarkMode ? "#1F2622" : "#E2E8F0")} borderRadius={16} height={52} justifyContent="center" alignItems="center">{(canSubmit) && <GradientFill radius={16} />}
                 {checking ? <ActivityIndicator color="#FFF" /> : <TText fontFamily="Chirp-Bold" fontSize={15} color={canSubmit ? "#FFF" : theme.textSecondary}>Link Device</TText>}
               </YStack>
             </TouchableOpacity>
@@ -266,9 +267,6 @@ const DeviceAccessScreen = ({ navigation }: any) => {
             <YStack backgroundColor={cardBg} borderRadius={20} borderWidth={1} borderColor={divider} borderStyle="dashed" padding={24} alignItems="center">
               <Feather name="cpu" size={24} color={theme.textSecondary} />
               <TText fontFamily="Chirp-Medium" fontSize={13} color={theme.textSecondary} textAlign="center" marginTop={10}>No devices linked yet.</TText>
-              <TouchableOpacity onPress={() => navigation.navigate("RequestDeviceScreen")}>
-                <TText fontFamily="Chirp-Bold" fontSize={13} color="#00C48A" marginTop={10}>Don't have a device? Get one</TText>
-              </TouchableOpacity>
             </YStack>
           ) : (
             linked.map((d) => <DeviceCard key={d.deviceId} device={d} theme={theme} isDarkMode={isDarkMode} onRemove={() => removeDevice(d.deviceId)} />)

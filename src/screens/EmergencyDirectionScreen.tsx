@@ -84,11 +84,11 @@ const EmergencyDirectionScreen = ({ navigation, route }: any) => {
   };
 
   return (
-    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg}>
+    <YStack flex={1} backgroundColor={isDarkMode ? "#0E110F" : theme.pageBg}>
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
       <SafeAreaView style={{ flex: 1 }}>
         <XStack alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={16} zIndex={100}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: isDarkMode ? "#1A221E" : "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: isDarkMode ? "#2D3B34" : theme.divider }}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: isDarkMode ? "#1F2622" : "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: isDarkMode ? "#252C28" : theme.divider }}>
             <Feather name="chevron-left" size={20} color={theme.textPrimary} />
           </TouchableOpacity>
           <YStack marginLeft={16} flex={1}>
@@ -100,7 +100,7 @@ const EmergencyDirectionScreen = ({ navigation, route }: any) => {
         <YStack flex={1}>
           {loading && (
             <YStack position="absolute" top={0} left={0} right={0} bottom={0} justifyContent="center" alignItems="center" zIndex={50} backgroundColor={isDarkMode ? "rgba(11,15,13,0.7)" : "rgba(248,250,252,0.7)"}>
-              <ActivityIndicator size="large" color="#00C48A" />
+              <ActivityIndicator size="large" color="#00A878" />
               <TText fontFamily="Chirp-Medium" fontSize={13} color={theme.textSecondary} marginTop={12}>Calculating best route...</TText>
             </YStack>
           )}
@@ -123,31 +123,31 @@ const EmergencyDirectionScreen = ({ navigation, route }: any) => {
                   </YStack>
                 </Marker>
               )}
-              {routeCoords.length > 0 && <Polyline coordinates={routeCoords} strokeColor="#00C48A" strokeWidth={5} lineCap="round" lineJoin="round" />}
+              {routeCoords.length > 0 && <Polyline coordinates={routeCoords} strokeColor="#00A878" strokeWidth={5} lineCap="round" lineJoin="round" />}
             </MapView>
           )}
 
           <TouchableOpacity onPress={recenter} style={{ position: "absolute", top: 16, right: 24 }}>
-            <YStack width={44} height={44} borderRadius={22} backgroundColor={isDarkMode ? "#121A16" : "#FFFFFF"} justifyContent="center" alignItems="center" borderWidth={1} borderColor={isDarkMode ? "#2D3B34" : theme.divider}>
+            <YStack width={44} height={44} borderRadius={22} backgroundColor={isDarkMode ? "#171C19" : "#FFFFFF"} justifyContent="center" alignItems="center" borderWidth={1} borderColor={isDarkMode ? "#252C28" : theme.divider}>
               <Feather name="crosshair" size={18} color={theme.textPrimary} />
             </YStack>
           </TouchableOpacity>
 
-          <YStack position="absolute" bottom={24} left={24} right={24} backgroundColor={isDarkMode ? "#121A16" : "#FFFFFF"} borderRadius={24} padding={20} borderWidth={1} borderColor={isDarkMode ? "#2D3B34" : theme.soft} zIndex={20} maxHeight={showSteps ? 460 : undefined}>
+          <YStack position="absolute" bottom={24} left={24} right={24} backgroundColor={isDarkMode ? "#171C19" : "#FFFFFF"} borderRadius={24} padding={20} borderWidth={1} borderColor={isDarkMode ? "#252C28" : theme.soft} zIndex={20} maxHeight={showSteps ? 460 : undefined}>
             <TText fontFamily="Chirp-Heavy" fontSize={16} color={theme.textPrimary} marginBottom={4}>{destinationName}</TText>
             {!!address && <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary} numberOfLines={2} marginBottom={16}>{address}</TText>}
 
             {routeError && <TText fontFamily="Chirp-Medium" fontSize={12} color="#F59E0B" marginBottom={12}>{routeError}</TText>}
             {etaText !== "--" && (
-              <XStack backgroundColor={isDarkMode ? "#1A221E" : theme.softAlt} borderRadius={16} padding={14} justifyContent="space-around" marginBottom={12}>
+              <XStack backgroundColor={isDarkMode ? "#1F2622" : theme.softAlt} borderRadius={16} padding={14} justifyContent="space-around" marginBottom={12}>
                 <YStack alignItems="center">
                   <TText fontFamily="Chirp-Bold" fontSize={10} color={theme.textSecondary} letterSpacing={1} marginBottom={6}>DISTANCE</TText>
                   <TText fontFamily="Chirp-Heavy" fontSize={16} color={theme.textPrimary}>{distanceText}</TText>
                 </YStack>
-                <YStack width={1} backgroundColor={isDarkMode ? "#2D3B34" : theme.divider} />
+                <YStack width={1} backgroundColor={isDarkMode ? "#252C28" : theme.divider} />
                 <YStack alignItems="center">
                   <TText fontFamily="Chirp-Bold" fontSize={10} color={theme.textSecondary} letterSpacing={1} marginBottom={6}>ETA</TText>
-                  <TText fontFamily="Chirp-Heavy" fontSize={16} color="#00C48A">{etaText}</TText>
+                  <TText fontFamily="Chirp-Heavy" fontSize={16} color="#00A878">{etaText}</TText>
                 </YStack>
               </XStack>
             )}
@@ -157,7 +157,7 @@ const EmergencyDirectionScreen = ({ navigation, route }: any) => {
                 <TouchableOpacity onPress={() => setShowSteps((v) => !v)}>
                   <XStack alignItems="center" justifyContent="space-between" paddingVertical={8}>
                     <XStack alignItems="center" gap={8} flex={1}>
-                      <Feather name="corner-up-right" size={14} color="#00C48A" />
+                      <Feather name="corner-up-right" size={14} color="#00A878" />
                       <TText flex={1} fontFamily="Chirp-Heavy" fontSize={12} color={theme.textPrimary} letterSpacing={0.5}>TURN-BY-TURN DIRECTIONS ({steps.length})</TText>
                     </XStack>
                     <Feather name={showSteps ? "chevron-down" : "chevron-up"} size={16} color={theme.textSecondary} />
@@ -170,7 +170,7 @@ const EmergencyDirectionScreen = ({ navigation, route }: any) => {
                   <ScrollView style={{ maxHeight: 200 }} showsVerticalScrollIndicator nestedScrollEnabled>
                     {steps.map((s, i) => (
                       <XStack key={i} paddingVertical={8} borderTopWidth={1} borderColor={isDarkMode ? "#1F2E27" : theme.soft}>
-                        <TText width={22} fontFamily="Chirp-Bold" fontSize={12} color="#00C48A">{i + 1}</TText>
+                        <TText width={22} fontFamily="Chirp-Bold" fontSize={12} color="#00A878">{i + 1}</TText>
                         <TText flex={1} fontFamily="Chirp-Medium" fontSize={12} color={theme.textPrimary}>{s.text}</TText>
                         <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary} marginLeft={8}>{s.distance}</TText>
                       </XStack>
@@ -181,9 +181,9 @@ const EmergencyDirectionScreen = ({ navigation, route }: any) => {
             )}
 
             <TouchableOpacity onPress={openExternal}>
-              <XStack marginTop={12} borderWidth={1} borderColor="#00C48A" borderRadius={16} paddingVertical={12} justifyContent="center" alignItems="center" gap={8}>
-                <Feather name="volume-2" size={14} color="#00C48A" />
-                <TText fontFamily="Chirp-Bold" fontSize={13} color="#00C48A">Voice Navigation in Google Maps</TText>
+              <XStack marginTop={12} borderWidth={1} borderColor="#00A878" borderRadius={16} paddingVertical={12} justifyContent="center" alignItems="center" gap={8}>
+                <Feather name="volume-2" size={14} color="#00A878" />
+                <TText fontFamily="Chirp-Bold" fontSize={13} color="#00A878">Voice Navigation in Google Maps</TText>
               </XStack>
             </TouchableOpacity>
           </YStack>

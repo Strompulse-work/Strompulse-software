@@ -20,7 +20,7 @@ const AboutScreen = ({ navigation }: any) => {
 
   // Black icons for light mode, white for dark mode to maintain the clean aesthetic
   const monochromeIconColor = isDarkMode ? "#FFFFFF" : "#000000";
-  const monochromeBgColor = isDarkMode ? "#1A221E" : theme.pageBg;
+  const monochromeBgColor = isDarkMode ? "#1F2622" : theme.pageBg;
 
   const capabilities = [
     {
@@ -65,7 +65,7 @@ const AboutScreen = ({ navigation }: any) => {
 
       {/* Sweeping Gradient Header */}
       <LinearGradient 
-        colors={isDarkMode ? ["#022C22", "#0B0F0D"] : ["#00C48A", "#064E3B"]} 
+        colors={isDarkMode ? ["#022C22", "#0E110F"] : ["#00A878", "#064E3B"]} 
         style={styles.headerBackground}
       />
 
@@ -140,7 +140,7 @@ const getStyles = (theme: any, isDarkMode: boolean) =>
   StyleSheet.create({
     container: { 
       flex: 1, 
-      backgroundColor: isDarkMode ? "#0B0F0D" : theme.pageBg 
+      backgroundColor: isDarkMode ? "#0E110F" : theme.pageBg 
     },
     safeArea: {
       flex: 1,
@@ -189,7 +189,7 @@ const getStyles = (theme: any, isDarkMode: boolean) =>
     
     // Hero Logo Card
     heroCard: {
-      backgroundColor: isDarkMode ? "#121A16" : "#FFFFFF",
+      backgroundColor: isDarkMode ? "#171C19" : "#FFFFFF",
       marginHorizontal: 20,
       borderRadius: 32,
       padding: 32,
@@ -207,12 +207,12 @@ const getStyles = (theme: any, isDarkMode: boolean) =>
       width: 90,
       height: 90,
       borderRadius: 28,
-      backgroundColor: isDarkMode ? "#1A221E" : theme.softAlt,
+      backgroundColor: isDarkMode ? "#1F2622" : theme.softAlt,
       justifyContent: "center",
       alignItems: "center",
       marginBottom: 16,
       borderWidth: 1,
-      borderColor: isDarkMode ? "#2D3B34" : theme.divider,
+      borderColor: isDarkMode ? "#252C28" : theme.divider,
     },
     logoImage: {
       width: 55,
@@ -266,7 +266,7 @@ const getStyles = (theme: any, isDarkMode: boolean) =>
     },
     bentoCard: {
       width: "47%",
-      backgroundColor: isDarkMode ? "#121A16" : "#FFFFFF",
+      backgroundColor: isDarkMode ? "#171C19" : "#FFFFFF",
       borderRadius: 24,
       padding: 20,
       marginBottom: 16,
@@ -302,7 +302,7 @@ const getStyles = (theme: any, isDarkMode: boolean) =>
 
     // Action Links
     actionLinksContainer: {
-      backgroundColor: isDarkMode ? "#121A16" : "#FFFFFF",
+      backgroundColor: isDarkMode ? "#171C19" : "#FFFFFF",
       marginHorizontal: 20,
       borderRadius: 24,
       borderWidth: 1,

@@ -42,7 +42,7 @@ const timeAgo = (d?: Date | string | null) => {
 const clock = (d?: Date | string | null) => (d ? new Date(d).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "—");
 
 const THEMES: Record<Mode, { color: string; soft: string; softDark: string; label: string }> = {
-  journey: { color: "#00C48A", soft: "#ECFDF5", softDark: "rgba(0,196,138,0.12)", label: "JOURNEY" },
+  journey: { color: "#00A878", soft: "#ECFDF5", softDark: "rgba(0,168,120,0.12)", label: "JOURNEY" },
   sos: { color: "#DC2626", soft: "#FEECEC", softDark: "rgba(239,68,68,0.12)", label: "SOS EMERGENCY" },
   location: { color: "#3B82F6", soft: "#EFF6FF", softDark: "rgba(59,130,246,0.12)", label: "SHARED LOCATION" },
 };
@@ -64,9 +64,9 @@ const LiveTrackingScreen = ({ navigation, route }: any) => {
   const t = THEMES[mode];
   const firstName = String(senderName).split(" ")[0];
 
-  const cardBg = isDarkMode ? "#121A16" : "#FFFFFF";
-  const divider = isDarkMode ? "#2D3B34" : theme.soft;
-  const softBg = isDarkMode ? "#1A221E" : theme.softAlt;
+  const cardBg = isDarkMode ? "#171C19" : "#FFFFFF";
+  const divider = isDarkMode ? "#252C28" : theme.soft;
+  const softBg = isDarkMode ? "#1F2622" : theme.softAlt;
 
   const [row, setRow] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -225,14 +225,14 @@ const LiveTrackingScreen = ({ navigation, route }: any) => {
   const sosRing = useMemo(() => (mode === "sos" ? [180, 90] : []), [mode]);
 
   return (
-    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg}>
+    <YStack flex={1} backgroundColor={isDarkMode ? "#0E110F" : theme.pageBg}>
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
       <SafeAreaView style={{ flex: 1 }}>
         {/* Header */}
         <XStack alignItems="center" paddingHorizontal={20} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={14}
           backgroundColor={mode === "sos" ? (isDarkMode ? "rgba(239,68,68,0.10)" : "#FEECEC") : "transparent"}
           borderBottomWidth={mode === "sos" ? 1 : 0} borderBottomColor={isDarkMode ? "rgba(239,68,68,0.35)" : "#F8B4B4"}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: cardBg, borderRadius: 12, borderWidth: 1, borderColor: isDarkMode ? "#2D3B34" : theme.divider }}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: cardBg, borderRadius: 12, borderWidth: 1, borderColor: isDarkMode ? "#252C28" : theme.divider }}>
             <Feather name="chevron-left" size={20} color={theme.textPrimary} />
           </TouchableOpacity>
           <YStack marginLeft={14} flex={1}>
@@ -284,7 +284,7 @@ const LiveTrackingScreen = ({ navigation, route }: any) => {
               onPanDrag={() => mode === "journey" && follow && setFollow(false)}
             >
               {/* Journey: travelled trail + dashed line to destination */}
-              {mode === "journey" && trail.length > 1 && <Polyline coordinates={trail} strokeColor="#00C48A" strokeWidth={5} />}
+              {mode === "journey" && trail.length > 1 && <Polyline coordinates={trail} strokeColor="#00A878" strokeWidth={5} />}
               {mode === "journey" && hasDest && isLive && (
                 <Polyline coordinates={[{ latitude: lat!, longitude: lng! }, { latitude: row.dest_lat, longitude: row.dest_lng }]} strokeColor="#94A3B8" strokeWidth={2} lineDashPattern={[6, 6]} />
               )}
@@ -401,7 +401,7 @@ const LiveTrackingScreen = ({ navigation, route }: any) => {
                       ]),
                   { label: "UPDATED", value: timeAgo(row?.updated_at) || "—", color: theme.textPrimary },
                 ].map((x, i) => (
-                  <YStack key={x.label} flex={1} alignItems="center" borderLeftWidth={i === 0 ? 0 : 1} borderLeftColor={isDarkMode ? "#2D3B34" : theme.divider}>
+                  <YStack key={x.label} flex={1} alignItems="center" borderLeftWidth={i === 0 ? 0 : 1} borderLeftColor={isDarkMode ? "#252C28" : theme.divider}>
                     <TText fontFamily="Chirp-Bold" fontSize={9} color={theme.textSecondary} letterSpacing={0.8} marginBottom={4}>{x.label}</TText>
                     <TText fontFamily="Chirp-Heavy" fontSize={14} color={x.color}>{x.value}</TText>
                   </YStack>
@@ -422,7 +422,7 @@ const LiveTrackingScreen = ({ navigation, route }: any) => {
             <YStack position="absolute" bottom={20} left={16} right={16} maxHeight={420} backgroundColor={cardBg} borderRadius={24} borderWidth={1.5} borderColor={isDarkMode ? "rgba(239,68,68,0.5)" : "#F8B4B4"} overflow="hidden">
               <ScrollView bounces={false} contentContainerStyle={{ padding: 18 }}>
                 <XStack alignItems="center" gap={8} marginBottom={12}>
-                  <YStack backgroundColor={isLive ? t.color : (isDarkMode ? "#2D3B34" : theme.divider)} paddingHorizontal={8} paddingVertical={3} borderRadius={8}>
+                  <YStack backgroundColor={isLive ? t.color : (isDarkMode ? "#252C28" : theme.divider)} paddingHorizontal={8} paddingVertical={3} borderRadius={8}>
                     <TText fontFamily="Chirp-Bold" fontSize={10} color={isLive ? "#FFF" : theme.textSecondary} letterSpacing={0.8}>{isLive ? "● LIVE" : "LAST KNOWN"}</TText>
                   </YStack>
                   <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary}>

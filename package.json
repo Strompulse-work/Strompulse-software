@@ -9,6 +9,8 @@
     "web": "set EXPO_NO_TYPESCRIPT_SETUP=1 && expo start --web"
   },
   "dependencies": {
+    "@expo-google-fonts/dm-sans": "^0.4.2",
+    "@expo-google-fonts/poppins": "^0.4.1",
     "@expo-google-fonts/sora": "^0.4.2",
     "@expo/vector-icons": "^15.0.3",
     "@react-native-async-storage/async-storage": "2.2.0",
@@ -45,6 +47,7 @@
     "expo-video": "~3.0.16",
     "expo-web-browser": "~15.0.11",
     "firebase": "^12.15.0",
+    "phosphor-react-native": "^2.3.1",
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "react-native": "0.81.5",

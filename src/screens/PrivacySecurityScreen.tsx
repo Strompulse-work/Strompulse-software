@@ -94,14 +94,14 @@ const PrivacySecurityScreen = ({ navigation }: any) => {
       <Switch 
         value={value} 
         onValueChange={onValueChange} 
-        trackColor={{ false: isDarkMode ? "#2D3B34" : theme.divider, true: isDanger ? "#EF4444" : "#00C48A" }}
+        trackColor={{ false: isDarkMode ? "#252C28" : theme.divider, true: isDanger ? "#EF4444" : "#00A878" }}
         thumbColor="#FFFFFF"
       />
     </View>
   );
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: isDarkMode ? "#0B0F0D" : theme.pageBg }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: isDarkMode ? "#0E110F" : theme.pageBg }}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.goBack()}>
           <MaterialCommunityIcons name="arrow-left" size={24} color={theme.textPrimary} />
@@ -113,7 +113,7 @@ const PrivacySecurityScreen = ({ navigation }: any) => {
       <ScrollView contentContainerStyle={{ padding: 24 }}>
         
         <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>APP SECURITY</Text>
-        <View style={[styles.card, { backgroundColor: isDarkMode ? "#121A16" : "#FFFFFF", borderColor: isDarkMode ? "#2D3B34" : theme.soft }]}>
+        <View style={[styles.card, { backgroundColor: isDarkMode ? "#171C19" : "#FFFFFF", borderColor: isDarkMode ? "#252C28" : theme.soft }]}>
           <ToggleRow 
             icon="fingerprint" 
             title="App Lock" 
@@ -124,7 +124,7 @@ const PrivacySecurityScreen = ({ navigation }: any) => {
         </View>
 
         <Text style={[styles.sectionTitle, { color: theme.textSecondary, marginTop: 12 }]}>EMERGENCY TRIGGERS (SYNCED)</Text>
-        <View style={[styles.card, { backgroundColor: isDarkMode ? "#121A16" : "#FFFFFF", borderColor: isDarkMode ? "#2D3B34" : theme.soft, marginBottom: 0 }]}>
+        <View style={[styles.card, { backgroundColor: isDarkMode ? "#171C19" : "#FFFFFF", borderColor: isDarkMode ? "#252C28" : theme.soft, marginBottom: 0 }]}>
           <ToggleRow 
             icon="map-marker-outline" 
             title="Location Sharing" 

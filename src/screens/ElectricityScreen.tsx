@@ -10,7 +10,12 @@ import { XStack, YStack, Text as TText } from "tamagui";
 import { Feather, Ionicons } from "@expo/vector-icons";
 import Svg, { Rect, Text as SvgText, Line } from "react-native-svg";
 import { useTheme } from "../theme/ThemeContext";
-import ThemeModeSelector from "../components/ThemeModeSelector";
+import { F, useFreshFonts, useFresh, FreshTokens } from "../theme/fresh";
+import { FreshHeader, Title, SeeAll, GlowCard, PillButton, Segmented, Pill, Radio, StatRow, Bubble, FreshSidebar } from "../components/fresh";
+import {
+  MapPin, CaretDown, CaretUp, CaretRight, House, SquaresFour, ChartBar, Lightning, LightningSlash, MagnifyingGlass, X, Clock, Trash,
+  NotePencil, Plus, TrendUp, Question, CheckCircle, ArrowRight,
+} from "phosphor-react-native";
 import { useAllGridDevices, parseStromTimestamp } from "../hooks/useDeviceData";
 import { DEVICE_LOCATIONS, CITIES } from "../constants/gridLocations";
 import CustomMapView from "../components/CustomMapView";
@@ -21,7 +26,7 @@ import NetInfo from "@react-native-community/netinfo";
 
 const { height, width } = Dimensions.get("window");
 // Map height chosen so the whole Home tab (city, tabs, home address, map, hardware card) fits on one screen
-const HOME_MAP_HEIGHT = Math.max(230, Math.min(500, height - 505)); // +30 px from removing the header pill
+const HOME_MAP_HEIGHT = Math.max(240, Math.min(460, height - 590)); // room for the bigger home card
 // On short screens the search-result card covers the whole map and uses a tighter layout
 const COMPACT_RESULT_CARD = HOME_MAP_HEIGHT < 380;
 const MAX_TRUSTED_GAP_MS = 4 * 60 * 60 * 1000;
@@ -188,8 +193,8 @@ const calculateIntervalUptime = (device: any, startMs: number, endMs: number, no
 // ---------------- chart ----------------
 type ChartBar = { label: string; subLabel?: string; value: number | null; isFuture?: boolean };
 
-const UptimeBarChart = ({ bars, yTitle, xTitle, isDarkMode, textColor, variant = "actual", minSlotWidth = 0, showValues = false }: {
-  bars: ChartBar[]; yTitle: string; xTitle?: string; isDarkMode: boolean; textColor: string; variant?: "actual" | "predicted"; minSlotWidth?: number; showValues?: boolean;
+const UptimeBarChart = ({ bars, yTitle, xTitle, isDarkMode, textColor, variant = "actual", minSlotWidth = 0, showValues = false, gridColor: gridColorProp, predictedColor = "#3B82F6" }: {
+  bars: ChartBar[]; yTitle: string; xTitle?: string; isDarkMode: boolean; textColor: string; variant?: "actual" | "predicted"; minSlotWidth?: number; showValues?: boolean; gridColor?: string; predictedColor?: string;
 }) => {
   const baseWidth = width - 88;
   const startX = 44;
@@ -203,16 +208,16 @@ const UptimeBarChart = ({ bars, yTitle, xTitle, isDarkMode, textColor, variant =
   const axisY = top + plotH;
   const labelArea = rotateLabels ? 34 : bars.some((b) => b.subLabel) ? 30 : 18;
   const chartHeight = axisY + labelArea + (xTitle ? 18 : 4);
-  const gridColor = isDarkMode ? "#2D3B34" : "#E2E8F0";
+  const gridColor = gridColorProp || (isDarkMode ? "#252C28" : "#E2E8F0");
 
   const svg = (
     <Svg width={chartWidth} height={chartHeight}>
-      <SvgText x={12} y={top + plotH / 2} fill={textColor} fontSize={10} fontFamily="Chirp-Bold" textAnchor="middle" transform={`rotate(-90, 12, ${top + plotH / 2})`}>{yTitle}</SvgText>
+      <SvgText x={12} y={top + plotH / 2} fill={textColor} fontSize={10} fontFamily={F.m} textAnchor="middle" transform={`rotate(-90, 12, ${top + plotH / 2})`}>{yTitle}</SvgText>
       {[100, 80, 60, 40, 20, 0].map((v) => {
         const y = top + plotH * (1 - v / 100);
         return (
           <React.Fragment key={`g${v}`}>
-            <SvgText x={startX - 6} y={y + 3} fill={textColor} fontSize={9} fontFamily="Chirp-Medium" textAnchor="end">{v}</SvgText>
+            <SvgText x={startX - 6} y={y + 3} fill={textColor} fontSize={9} fontFamily={F.r} textAnchor="end">{v}</SvgText>
             <Line x1={startX} y1={y} x2={endX} y2={y} stroke={gridColor} strokeWidth={1} strokeDasharray={v === 0 ? undefined : "4,4"} />
           </React.Fragment>
         );
@@ -223,24 +228,24 @@ const UptimeBarChart = ({ bars, yTitle, xTitle, isDarkMode, textColor, variant =
         const v = hasValue ? (b.value as number) : 0;
         const h = hasValue ? Math.max(4, (v / 100) * plotH) : 4;
         const y = axisY - h;
-        let fill = variant === "predicted" ? "#3B82F6" : v >= 70 ? "#00C48A" : v >= 40 ? "#F59E0B" : "#EF4444";
+        let fill = variant === "predicted" ? predictedColor : v >= 70 ? "#00A878" : v >= 40 ? "#F59E0B" : "#EF4444";
         if (!hasValue) fill = gridColor;
         return (
           <React.Fragment key={`b${i}`}>
             <Rect x={cx - barW / 2} y={y} width={barW} height={h} rx={Math.min(barW / 2, 6)} fill={fill} opacity={variant === "predicted" && hasValue ? 0.85 : 1} />
-            {showValues && hasValue && <SvgText x={cx} y={y - 5} fill={textColor} fontSize={9} fontFamily="Chirp-Bold" textAnchor="middle">{`${v}%`}</SvgText>}
+            {showValues && hasValue && <SvgText x={cx} y={y - 5} fill={textColor} fontSize={9} fontFamily={F.m} textAnchor="middle">{`${v}%`}</SvgText>}
             {rotateLabels ? (
-              <SvgText x={cx + 3} y={axisY + 6} fill={textColor} fontSize={8} fontFamily="Chirp-Medium" textAnchor="end" transform={`rotate(-90, ${cx + 3}, ${axisY + 6})`}>{b.label}</SvgText>
+              <SvgText x={cx + 3} y={axisY + 6} fill={textColor} fontSize={8} fontFamily={F.r} textAnchor="end" transform={`rotate(-90, ${cx + 3}, ${axisY + 6})`}>{b.label}</SvgText>
             ) : (
               <>
-                <SvgText x={cx} y={axisY + 13} fill={textColor} fontSize={10} fontFamily="Chirp-Bold" textAnchor="middle">{b.label}</SvgText>
-                {b.subLabel ? <SvgText x={cx} y={axisY + 25} fill={textColor} fontSize={8} fontFamily="Chirp-Medium" textAnchor="middle">{b.subLabel}</SvgText> : null}
+                <SvgText x={cx} y={axisY + 13} fill={textColor} fontSize={10} fontFamily={F.m} textAnchor="middle">{b.label}</SvgText>
+                {b.subLabel ? <SvgText x={cx} y={axisY + 25} fill={textColor} fontSize={8} fontFamily={F.r} textAnchor="middle">{b.subLabel}</SvgText> : null}
               </>
             )}
           </React.Fragment>
         );
       })}
-      {xTitle ? <SvgText x={startX + (endX - startX) / 2} y={chartHeight - 4} fill={textColor} fontSize={10} fontFamily="Chirp-Bold" textAnchor="middle">{xTitle}</SvgText> : null}
+      {xTitle ? <SvgText x={startX + (endX - startX) / 2} y={chartHeight - 4} fill={textColor} fontSize={10} fontFamily={F.m} textAnchor="middle">{xTitle}</SvgText> : null}
     </Svg>
   );
 
@@ -250,7 +255,7 @@ const UptimeBarChart = ({ bars, yTitle, xTitle, isDarkMode, textColor, variant =
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>{svg}</ScrollView>
         <XStack justifyContent="flex-end" alignItems="center" gap={4} marginTop={4}>
           <Feather name="chevrons-right" size={10} color={textColor} />
-          <TText fontFamily="Chirp-Medium" fontSize={10} color={textColor}>Scroll for more hours</TText>
+          <TText fontFamily={F.r} fontSize={10} color={textColor}>Scroll for more hours</TText>
         </XStack>
       </YStack>
     );
@@ -258,14 +263,15 @@ const UptimeBarChart = ({ bars, yTitle, xTitle, isDarkMode, textColor, variant =
   return svg;
 };
 
-const SyncNotice = ({ visible, isDarkMode }: any) => {
+
+const SyncNotice = ({ visible, T }: { visible: boolean; T: FreshTokens }) => {
   const fadeAnim = useRef(new Animated.Value(0)).current;
   useEffect(() => { Animated.timing(fadeAnim, { toValue: visible ? 1 : 0, duration: 250, useNativeDriver: true }).start(); }, [visible]);
   if (!visible) return null;
   return (
-    <Animated.View pointerEvents="none" style={{ position: "absolute", top: 120, alignSelf: "center", zIndex: 200, opacity: fadeAnim, backgroundColor: isDarkMode ? "#1A221E" : "#FFFFFF", borderWidth: 1, borderColor: isDarkMode ? "#2D3B34" : "#E2E8F0", paddingVertical: 10, paddingHorizontal: 20, borderRadius: 20, flexDirection: "row", alignItems: "center" }}>
-      <ActivityIndicator size="small" color="#00C48A" style={{ marginRight: 12 }} />
-      <TText fontFamily="Chirp-Bold" fontSize={12} color={isDarkMode ? "#A7F3D0" : "#064E3B"}>Updating city grid...</TText>
+    <Animated.View pointerEvents="none" style={{ position: "absolute", top: 120, alignSelf: "center", zIndex: 200, opacity: fadeAnim, backgroundColor: T.nav, paddingVertical: 11, paddingHorizontal: 18, borderRadius: 20, flexDirection: "row", alignItems: "center" }}>
+      <ActivityIndicator size="small" color={T.accent} style={{ marginRight: 10 }} />
+      <TText fontFamily={F.m} fontSize={12.5} color="#FFFFFF">Updating city grid…</TText>
     </Animated.View>
   );
 };
@@ -273,12 +279,12 @@ const SyncNotice = ({ visible, isDarkMode }: any) => {
 type Range = "Today" | "This Week" | "This Month";
 
 const ElectricityScreen = ({ navigation }: any) => {
-  const { theme, isDarkMode } = useTheme();
-  const cardBg = isDarkMode ? "#121A16" : "#FFFFFF";
-  const softBg = isDarkMode ? "#1A221E" : theme.softAlt;
-  const divider = isDarkMode ? "#2D3B34" : theme.divider;
+  const { isDarkMode } = useTheme();
+  const T = useFresh();
+  const fontsReady = useFreshFonts();
 
-  const [activeTab, setActiveTab] = useState<"map" | "communities" | "stats">("map");
+  // Areas no longer have their own tab — search any street or area on the live grid map instead
+  const [activeTab, setActiveTab] = useState<"map" | "stats">("map");
   const [selectedCity, setSelectedCity] = useState("Ibadan");
   const [currentTime, setCurrentTime] = useState(Date.now());
   const [mapRegion, setMapRegion] = useState<any>(null);
@@ -288,7 +294,6 @@ const ElectricityScreen = ({ navigation }: any) => {
   const [selectedSearchItem, setSelectedSearchItem] = useState<any | null>(null);
   const [isMapSearchFocused, setIsMapSearchFocused] = useState(false);
 
-  const [communitySearchQuery, setCommunitySearchQuery] = useState("");
   const [isCityDropdownOpen, setIsCityDropdownOpen] = useState(false);
   const [defaultLocation, setDefaultLocation] = useState<any | null>(null);
   const [recentMapSearch, setRecentMapSearch] = useState<any | null>(null);
@@ -480,64 +485,66 @@ const ElectricityScreen = ({ navigation }: any) => {
 
   const xTitleFor = (r: Range) => (r === "Today" ? "Hour of day" : r === "This Week" ? "Day of week" : "Week of month");
 
+  const pctColor = (v: number | null) => (v === null ? T.sub : v >= 70 ? T.accentText : v >= 40 ? T.warn : T.danger);
+  const avgOf = (bars: ChartBar[]) => {
+    const w = bars.filter((b) => !b.isFuture && b.value !== null && b.value !== undefined);
+    return w.length ? Math.round(w.reduce((a, b) => a + (b.value as number), 0) / w.length) : null;
+  };
+
+  // Today / This week / This month
   const renderRangeSelector = (value: Range, onChange: (r: Range) => void) => (
-    <XStack backgroundColor={isDarkMode ? "#121A16" : theme.soft} borderRadius={12} padding={4} alignSelf="flex-start">
+    <XStack gap={8}>
       {(["Today", "This Week", "This Month"] as Range[]).map((r) => (
-        <TouchableOpacity key={r} onPress={() => onChange(r)} style={{ paddingVertical: 6, paddingHorizontal: 12, backgroundColor: value === r ? "#00C48A" : "transparent", borderRadius: 8 }}>
-          <TText fontSize={11} fontFamily="Chirp-Bold" color={value === r ? "#FFFFFF" : theme.textSecondary}>{r === "Today" ? "Today" : r === "This Week" ? "This week" : "This month"}</TText>
-        </TouchableOpacity>
+        <Pill key={r} label={r === "Today" ? "Today" : r === "This Week" ? "This week" : "This month"} active={value === r} onPress={() => onChange(r)} />
       ))}
     </XStack>
   );
 
+  // Average · best · worst — big numbers like "Protein / Carbs / Fat"
   const renderRangeSummary = (bars: ChartBar[], range: Range) => {
     const withData = bars.filter((b) => !b.isFuture && b.value !== null && b.value !== undefined);
-    const avg = withData.length ? Math.round(withData.reduce((a, b) => a + (b.value as number), 0) / withData.length) : null;
+    const avg = avgOf(bars);
     const best = withData.length ? withData.reduce((a, b) => ((b.value as number) > (a.value as number) ? b : a)) : null;
     const worst = withData.length ? withData.reduce((a, b) => ((b.value as number) < (a.value as number) ? b : a)) : null;
-    const word = range === "Today" ? "HOUR" : range === "This Week" ? "DAY" : "WEEK";
-    const pc = (v: number | null) => (v === null ? theme.textSecondary : v >= 70 ? "#00C48A" : v >= 40 ? "#F59E0B" : "#EF4444");
+    const word = range === "Today" ? "hour" : range === "This Week" ? "day" : "week";
     return (
-      <XStack gap={10} marginTop={16} paddingTop={16} borderTopWidth={1} borderTopColor={divider}>
-        {[
-          { label: "AVERAGE", value: avg !== null ? `${avg}%` : "—", color: pc(avg) },
-          { label: `BEST ${word}`, value: best ? `${best.label} · ${best.value}%` : "—", color: "#00C48A" },
-          { label: `WORST ${word}`, value: worst ? `${worst.label} · ${worst.value}%` : "—", color: "#EF4444" },
-        ].map((x) => (
-          <YStack key={x.label} flex={1} alignItems="center">
-            <TText fontFamily="Chirp-Bold" fontSize={9} color={theme.textSecondary} letterSpacing={0.8} marginBottom={4}>{x.label}</TText>
-            <TText fontFamily="Chirp-Heavy" fontSize={12} color={x.color} textAlign="center" numberOfLines={1}>{x.value}</TText>
-          </YStack>
-        ))}
-      </XStack>
+      <YStack marginTop={16} paddingTop={14} borderTopWidth={1} borderTopColor={T.line}>
+        <StatRow items={[
+          { label: "Average", value: avg !== null ? `${avg}%` : "—", color: pctColor(avg) },
+          { label: `Best ${word}`, value: best ? `${best.label} · ${best.value}%` : "—" },
+          { label: `Worst ${word}`, value: worst ? `${worst.label} · ${worst.value}%` : "—" },
+        ]} />
+      </YStack>
     );
   };
 
   const renderAnalyticsCard = (title: string, subtitle: string, range: Range, setRange: (r: Range) => void, source: "city" | "home") => {
     const bars = buildRangeBars(range, source);
+    const avg = avgOf(bars);
     return (
-    <YStack backgroundColor={cardBg} borderRadius={24} padding={20} borderWidth={1} borderColor={divider} marginBottom={16}>
-      <XStack alignItems="center" gap={12} marginBottom={16}>
-        <YStack width={36} height={36} borderRadius={12} backgroundColor={isDarkMode ? "rgba(0,196,138,0.1)" : "#ECFDF5"} justifyContent="center" alignItems="center">
-          <Feather name="bar-chart-2" size={18} color="#00C48A" />
-        </YStack>
-        <YStack flex={1}>
-          <TText fontFamily="Chirp-Heavy" fontSize={15} color={theme.textPrimary}>{title}</TText>
-          <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary}>{subtitle}</TText>
-        </YStack>
-      </XStack>
-      <YStack marginBottom={16}>{renderRangeSelector(range, setRange)}</YStack>
-      <UptimeBarChart bars={bars} yTitle="Uptime (%)" xTitle={xTitleFor(range)} isDarkMode={isDarkMode} textColor={theme.textSecondary} minSlotWidth={range === "Today" ? 20 : 0} />
-      <XStack gap={14} marginTop={12} flexWrap="wrap">
-        {[{ c: "#00C48A", l: "70%+" }, { c: "#F59E0B", l: "40–69%" }, { c: "#EF4444", l: "<40%" }, { c: divider, l: "No data" }].map((x) => (
-          <XStack key={x.l} alignItems="center" gap={6}>
-            <YStack width={8} height={8} borderRadius={4} backgroundColor={x.c} />
-            <TText fontFamily="Chirp-Medium" fontSize={10} color={theme.textSecondary}>{x.l}</TText>
-          </XStack>
-        ))}
-      </XStack>
-      {source === "home" && renderRangeSummary(bars, range)}
-    </YStack>
+      <GlowCard style={{ marginBottom: 14 }}>
+        <XStack alignItems="flex-start" justifyContent="space-between" marginBottom={14}>
+          <YStack flex={1} paddingRight={10}>
+            <TText fontFamily={F.b} fontSize={18} color={T.ink} letterSpacing={-0.3}>{title}</TText>
+            <TText fontFamily={F.r} fontSize={12.5} color={T.sub} marginTop={2}>{subtitle}</TText>
+          </YStack>
+          <YStack alignItems="flex-end">
+            <TText fontFamily={F.b} fontSize={26} color={T.ink} letterSpacing={-0.8}>{avg !== null ? `${avg}%` : "—"}</TText>
+            <TText fontFamily={F.m} fontSize={11.5} color={pctColor(avg)}>uptime</TText>
+          </YStack>
+        </XStack>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}>{renderRangeSelector(range, setRange)}</ScrollView>
+        <UptimeBarChart bars={bars} yTitle="Uptime (%)" xTitle={xTitleFor(range)} isDarkMode={isDarkMode} textColor={T.sub} gridColor={T.line} predictedColor={T.accent} minSlotWidth={range === "Today" ? 20 : 0} />
+        <XStack gap={14} marginTop={10} flexWrap="wrap">
+          {[{ c: T.accent, l: "70%+" }, { c: T.warn, l: "40–69%" }, { c: T.danger, l: "<40%" }, { c: T.line, l: "No data" }].map((x) => (
+            <XStack key={x.l} alignItems="center" gap={6}>
+              <YStack width={8} height={8} borderRadius={4} backgroundColor={x.c} />
+              <TText fontFamily={F.r} fontSize={11} color={T.sub}>{x.l}</TText>
+            </XStack>
+          ))}
+        </XStack>
+        {source === "home" && renderRangeSummary(bars, range)}
+      </GlowCard>
     );
   };
 
@@ -545,24 +552,23 @@ const ElectricityScreen = ({ navigation }: any) => {
     const { bars, week, year } = buildPrediction(source);
     const hasAny = bars.some((b) => b.value !== null);
     return (
-      <YStack backgroundColor={cardBg} borderRadius={24} padding={20} borderWidth={1} borderColor={divider} marginBottom={16}>
-        <XStack alignItems="center" gap={12} marginBottom={16}>
-          <YStack width={36} height={36} borderRadius={12} backgroundColor={isDarkMode ? "rgba(59,130,246,0.15)" : "#EFF6FF"} justifyContent="center" alignItems="center">
-            <Feather name="trending-up" size={16} color="#3B82F6" />
-          </YStack>
+      <GlowCard style={{ marginBottom: 14 }}>
+        <XStack alignItems="center" gap={12} marginBottom={14}>
+          <Bubble size={42} bg={T.accentSoft}><TrendUp size={20} color={T.accentText} weight="bold" /></Bubble>
           <YStack flex={1}>
-            <TText fontFamily="Chirp-Heavy" fontSize={15} color={theme.textPrimary}>Prediction for Next Week (Week {week}, {year})</TText>
-            <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary}>Based on the last 4 weeks of grid history</TText>
+            <TText fontFamily={F.b} fontSize={17} color={T.ink} letterSpacing={-0.3}>Next week's forecast</TText>
+            <TText fontFamily={F.r} fontSize={12.5} color={T.sub}>Week {week}, {year} · from the last 4 weeks</TText>
           </YStack>
         </XStack>
         {hasAny ? (
-          <UptimeBarChart bars={bars} yTitle="Expected Uptime (%)" xTitle="Day" isDarkMode={isDarkMode} textColor={theme.textSecondary} variant="predicted" showValues />
+          <UptimeBarChart bars={bars} yTitle="Expected Uptime (%)" xTitle="Day" isDarkMode={isDarkMode} textColor={T.sub} gridColor={T.line} predictedColor={T.accent} variant="predicted" showValues />
         ) : (
-          <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary} textAlign="center" paddingVertical={24}>Not enough history yet to predict next week.</TText>
+          <TText fontFamily={F.r} fontSize={13} color={T.sub} textAlign="center" paddingVertical={24}>Not enough history yet to predict next week.</TText>
         )}
-      </YStack>
+      </GlowCard>
     );
   };
+
 
   // ---------- home address ----------
   const saveDefaultLocation = async () => {
@@ -680,10 +686,10 @@ const ElectricityScreen = ({ navigation }: any) => {
 
   const onRefresh = async () => { setRefreshing(true); setCurrentTime(Date.now()); setTimeout(() => setRefreshing(false), 1000); };
 
-  if (devicesLoading && devices.length === 0) {
+  if (!fontsReady || (devicesLoading && devices.length === 0)) {
     return (
-      <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg} justifyContent="center" alignItems="center">
-        <ActivityIndicator size="large" color="#00C48A" />
+      <YStack flex={1} backgroundColor={T.page} justifyContent="center" alignItems="center">
+        <ActivityIndicator size="large" color={T.accent} />
       </YStack>
     );
   }
@@ -693,115 +699,141 @@ const ElectricityScreen = ({ navigation }: any) => {
   const searchCardVisible = !!selectedSearchItem && !!selectedAreaData;
   const showSearchDropdown = isMapSearchFocused && !selectedSearchItem && (mapSearchQuery.length > 0 || !!recentMapSearch);
 
-  const statusColor = (item: any) => item?.isChecking ? "#F59E0B" : item?.outOfCoverage ? theme.textSecondary : item?.isPartial ? "#F59E0B" : item?.isOnline ? "#00C48A" : "#EF4444";
-  // Home address border follows the home's live status: green = power on, red = outage, amber = checking/partial
-  const homeBorderColor = defaultLocStatus ? statusColor(defaultLocStatus) : "#00C48A";
+  const statusColor = (item: any) => item?.isChecking ? T.warn : item?.outOfCoverage ? T.sub : item?.isPartial ? T.warn : item?.isOnline ? T.accent : T.danger;
+  const homeColor = defaultLocStatus ? statusColor(defaultLocStatus) : T.accent;
+  // Soft wash of the status colour for the home card background
+  const homeTint = `${homeColor}${isDarkMode ? "26" : "1F"}`;
+
+  // Home numbers (today / this week)
+  const nowMs = currentTime;
+  const homeToday = homeDevice ? pctFor("home", startOfDay(new Date(nowMs)).getTime(), nowMs + 1, nowMs) : null;
+  const homeWeek = homeDevice ? pctFor("home", startOfIsoWeek(new Date(nowMs)).getTime(), nowMs + 1, nowMs) : null;
+
+  const homeBig = !defaultLocStatus ? "—" : defaultLocStatus.isChecking ? "…" : defaultLocStatus.outOfCoverage ? "N/A" : defaultLocStatus.isOnline ? "ON" : "OFF";
+  const homeLine = !defaultLocStatus ? "" : defaultLocStatus.isChecking ? "Checking power" : defaultLocStatus.isPartial ? "Partial power" : defaultLocStatus.isOnline ? "Power is available" : "Power outage";
 
   return (
-    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg}>
-      <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg} />
-      <SyncNotice visible={showSyncNotice} isDarkMode={isDarkMode} />
+    <YStack flex={1} backgroundColor={T.page}>
+      <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
+      <SyncNotice visible={showSyncNotice} T={T} />
 
       <SafeAreaView style={{ flex: 1 }}>
-        {/* Header */}
-        <YStack paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={12} borderBottomWidth={1} borderBottomColor={divider}>
-          <XStack alignItems="center" justifyContent="space-between">
-            <Image source={require("../../assets/images/strompulselogo.png")} style={{ width: 40, height: 40, resizeMode: "contain" }} />
-            <TText style={{ fontFamily: "SoraTitle-Bold", fontSize: 23 }} color={theme.textPrimary}>Strompulse</TText>
-            <TouchableOpacity onPress={() => toggleSidebar(true)}>
-              <YStack width={42} height={42} justifyContent="center" alignItems="flex-end">
-                <Feather name="menu" size={24} color={theme.textPrimary} />
-              </YStack>
-            </TouchableOpacity>
-          </XStack>
-        </YStack>
+        <FreshHeader onMenu={() => toggleSidebar(true)} />
 
-        <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 120 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#00C48A" />}>
-          {/* City selector (below the line) */}
-          <YStack zIndex={10000} marginHorizontal={24} marginBottom={14} marginTop={18}>
-            <YStack position="absolute" top={-8} left={20} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg} paddingHorizontal={4} zIndex={10}>
-              <TText fontSize={11} fontFamily="Chirp-Heavy" color={theme.textPrimary} letterSpacing={0.5}>SELECT YOUR CITY</TText>
-            </YStack>
-            <TouchableOpacity activeOpacity={0.8} onPress={() => setIsCityDropdownOpen(!isCityDropdownOpen)}>
-              <XStack backgroundColor={cardBg} borderRadius={20} paddingHorizontal={16} paddingVertical={12} alignItems="center" justifyContent="space-between" borderWidth={1.5} borderColor="#00C48A">
-                <XStack alignItems="center" gap={10}>
-                  <Ionicons name="location-outline" size={18} color="#00C48A" />
-                  <TText fontFamily="Chirp-Heavy" fontSize={16} color={theme.textPrimary}>{selectedCity}</TText>
-                </XStack>
-                <YStack width={28} height={28} borderRadius={14} backgroundColor={isDarkMode ? "rgba(0,196,138,0.1)" : "#ECFDF5"} justifyContent="center" alignItems="center">
-                  <Feather name={isCityDropdownOpen ? "chevron-up" : "chevron-down"} size={14} color="#00C48A" />
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingBottom: 130, paddingHorizontal: 18 }}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={T.accent} />}
+        >
+          {/* City — big pill */}
+          <YStack zIndex={10000} marginTop={8}>
+            <TouchableOpacity activeOpacity={0.85} onPress={() => setIsCityDropdownOpen(!isCityDropdownOpen)}>
+              <XStack backgroundColor={T.card} borderRadius={26} paddingVertical={10} paddingLeft={10} paddingRight={16} alignItems="center" gap={12} {...T.shadow}>
+                <Bubble size={44} bg={T.accentSoft}><MapPin size={21} color={T.accentText} weight="fill" /></Bubble>
+                <YStack flex={1}>
+                  <TText fontFamily={F.r} fontSize={11.5} color={T.sub}>Select your city</TText>
+                  <TText fontFamily={F.b} fontSize={17} color={T.ink} letterSpacing={-0.2}>{selectedCity}</TText>
                 </YStack>
+                <Bubble size={34} bg={T.soft}>{isCityDropdownOpen ? <CaretUp size={15} color={T.ink} weight="bold" /> : <CaretDown size={15} color={T.ink} weight="bold" />}</Bubble>
               </XStack>
             </TouchableOpacity>
             {isCityDropdownOpen && (
-              <YStack position="absolute" top={64} left={0} right={0} backgroundColor={softBg} borderRadius={16} padding={8} borderWidth={1} borderColor="#00C48A">
-                {CITIES.map((city: any, idx: number) => (
-                  <TouchableOpacity key={idx} disabled={!city.available} onPress={() => { setSelectedCity(city.name); setIsCityDropdownOpen(false); }}>
-                    <XStack alignItems="center" justifyContent="space-between" padding={12} backgroundColor={selectedCity === city.name ? (isDarkMode ? "rgba(0,196,138,0.1)" : "#F0FDF4") : "transparent"} borderRadius={12}>
-                      <TText fontFamily="Chirp-Bold" fontSize={14} color={city.available ? theme.textPrimary : theme.textSecondary}>{city.name} {!city.available && "(Coming Soon)"}</TText>
-                      {selectedCity === city.name && <Feather name="check-circle" size={16} color="#00C48A" />}
-                      {!city.available && <Feather name="lock" size={14} color={theme.textSecondary} />}
-                    </XStack>
-                  </TouchableOpacity>
-                ))}
+              <YStack position="absolute" top={72} left={0} right={0} backgroundColor={T.card} borderRadius={24} paddingHorizontal={16} zIndex={10001} {...T.shadow} borderWidth={1} borderColor={T.line}>
+                {CITIES.map((city: any, idx: number) => {
+                  const on = selectedCity === city.name;
+                  return (
+                    <TouchableOpacity key={idx} disabled={!city.available} onPress={() => { setSelectedCity(city.name); setIsCityDropdownOpen(false); }}>
+                      <XStack alignItems="center" gap={12} paddingVertical={15} borderTopWidth={idx ? 1 : 0} borderTopColor={T.line} opacity={city.available ? 1 : 0.5}>
+                        <Radio on={on} />
+                        <TText flex={1} fontFamily={on ? F.b : F.m} fontSize={15} color={T.ink}>{city.name}</TText>
+                        {!city.available && <TText fontFamily={F.r} fontSize={12} color={T.sub}>Coming soon</TText>}
+                      </XStack>
+                    </TouchableOpacity>
+                  );
+                })}
               </YStack>
             )}
           </YStack>
 
-          {/* Main navigation: three distinct containers with selected-state highlighting */}
-          <XStack marginHorizontal={24} marginBottom={16} gap={10}>
-            {(["map", "communities", "stats"] as const).map((tab) => {
-              const isActive = activeTab === tab;
-              const cfg = { map: { icon: "home", label: "Home" }, communities: { icon: "grid", label: "Communities" }, stats: { icon: "bar-chart-2", label: "Analytics" } }[tab];
-              return (
-                <TouchableOpacity key={tab} activeOpacity={0.8} onPress={() => setActiveTab(tab)} style={{ flex: 1 }}>
-                  <XStack paddingVertical={12} paddingHorizontal={6} alignItems="center" justifyContent="center" borderRadius={16} borderWidth={1.5} borderColor={isActive ? "#00C48A" : divider} backgroundColor={isActive ? "#00C48A" : cardBg} gap={6}>
-                    <Feather name={cfg.icon as any} size={14} color={isActive ? "#FFFFFF" : theme.textSecondary} />
-                    <TText fontFamily={isActive ? "Chirp-Heavy" : "Chirp-Bold"} fontSize={12} color={isActive ? "#FFFFFF" : theme.textSecondary} numberOfLines={1}>{cfg.label}</TText>
-                  </XStack>
-                </TouchableOpacity>
-              );
-            })}
-          </XStack>
+          {/* Tabs */}
+          <YStack marginTop={14}>
+            <Segmented
+              value={activeTab}
+              onChange={(k) => setActiveTab(k)}
+              options={[
+                { key: "map", label: "Home", icon: (on) => <House size={16} color={on ? "#FFF" : T.sub} weight={on ? "fill" : "bold"} /> },
+                { key: "stats", label: "Analytics", icon: (on) => <ChartBar size={16} color={on ? "#FFF" : T.sub} weight={on ? "fill" : "bold"} /> },
+              ]}
+            />
+          </YStack>
 
           {activeTab === "map" && (
-            <YStack zIndex={9000} marginHorizontal={24} marginBottom={12}>
-              {/* Same floating label style as "SELECT YOUR CITY" */}
-              <YStack marginTop={8}>
-              <YStack position="absolute" top={-8} left={20} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg} paddingHorizontal={4} zIndex={10}>
-                <TText fontSize={11} fontFamily="Chirp-Heavy" color={theme.textPrimary} letterSpacing={0.5}>SELECT YOUR HOME ADDRESS</TText>
-              </YStack>
-              {!defaultLocation ? (
-                <TouchableOpacity onPress={() => { setHomeModalTab("address"); setIsLocModalVisible(true); }}>
-                  <XStack backgroundColor={cardBg} borderRadius={20} paddingHorizontal={16} paddingVertical={14} alignItems="center" justifyContent="space-between" borderWidth={1.5} borderColor="#00C48A">
+            <YStack zIndex={9000}>
+              {/* Home — hero card like the reference's meal card */}
+              <Title right={defaultLocation ? <SeeAll label="Analytics" onPress={() => { setHomeModalTab("analytics"); setIsLocModalVisible(true); }} /> : undefined}>Your home address</Title>
+              {defaultLocation ? (
+                // The whole home card takes the colour of the electricity status (green on, red off, amber checking/partial)
+                <GlowCard
+                  padding={16}
+                  radius={28}
+                  colors={[T.card, homeTint]}
+                  style={{ borderWidth: 1.5, borderColor: homeColor }}
+                >
+                  <TouchableOpacity activeOpacity={0.9} onPress={() => { setHomeModalTab("analytics"); setIsLocModalVisible(true); }}>
                     <XStack alignItems="center" gap={12}>
-                      <Feather name="home" size={16} color="#00C48A" />
-                      <TText fontFamily="Chirp-Heavy" fontSize={14} color={theme.textPrimary}>Set Home Address</TText>
-                    </XStack>
-                    <YStack width={32} height={32} borderRadius={16} backgroundColor="#00C48A" justifyContent="center" alignItems="center">
-                      <Feather name="arrow-right" size={14} color="#FFF" />
-                    </YStack>
-                  </XStack>
-                </TouchableOpacity>
-              ) : (
-                <TouchableOpacity onPress={() => { setHomeModalTab("analytics"); setIsLocModalVisible(true); }}>
-                  <XStack backgroundColor={cardBg} borderRadius={20} paddingHorizontal={16} paddingVertical={14} alignItems="center" justifyContent="space-between" borderWidth={1.5} borderColor={homeBorderColor}>
-                    <XStack alignItems="center" gap={12} flex={1}>
-                      {defaultLocStatus?.isChecking ? <ActivityIndicator size="small" color="#F59E0B" /> : <Feather name={defaultLocStatus?.isOnline ? "zap" : "zap-off"} size={16} color={statusColor(defaultLocStatus)} />}
-                      <YStack flex={1} paddingRight={12}>
-                        <TText fontFamily="Chirp-Heavy" fontSize={14} color={theme.textPrimary} marginBottom={2}>{defaultLocStatus?.finalStatusText || "Checking Status"}</TText>
-                        <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary} numberOfLines={1}>Home · {defaultLocation.name}</TText>
+                      <YStack width={56} height={56} borderRadius={28} backgroundColor={homeColor} justifyContent="center" alignItems="center">
+                        {defaultLocStatus?.isChecking ? <ActivityIndicator color="#FFF" /> : defaultLocStatus?.isOnline ? <Lightning size={26} color="#FFF" weight="fill" /> : <LightningSlash size={26} color="#FFF" weight="fill" />}
+                      </YStack>
+                      <YStack flex={1}>
+                        <TText fontFamily={F.b} fontSize={18} color={T.ink} letterSpacing={-0.3}>Home</TText>
+                        <TText fontFamily={F.r} fontSize={13} color={T.sub} numberOfLines={1}>{defaultLocation.name}</TText>
+                      </YStack>
+                      <YStack alignItems="flex-end">
+                        <TText fontFamily={F.b} fontSize={30} color={homeColor === T.accent ? T.ink : homeColor} letterSpacing={-1}>{homeBig}</TText>
+                        <TText fontFamily={F.m} fontSize={12} color={homeColor === T.accent ? T.accentText : homeColor}>{homeLine}</TText>
                       </YStack>
                     </XStack>
-                    <YStack width={32} height={32} borderRadius={16} backgroundColor="#00C48A" justifyContent="center" alignItems="center">
-                      <Feather name="arrow-right" size={14} color="#FFF" />
-                    </YStack>
+                    <XStack alignItems="flex-end" justifyContent="space-between" marginTop={16}>
+                      <StatRow items={[
+                        { label: "Today", value: homeToday !== null ? `${homeToday}%` : "—" },
+                        { label: "This week", value: homeWeek !== null ? `${homeWeek}%` : "—" },
+                        { label: "Area", value: defaultLocStatus?.name ? String(defaultLocStatus.name).split(" ")[0] : "—" },
+                      ]} />
+                      <TouchableOpacity onPress={() => { setHomeModalTab("address"); setIsLocModalVisible(true); }} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                        <NotePencil size={24} color={T.ink} weight="fill" />
+                      </TouchableOpacity>
+                    </XStack>
+                  </TouchableOpacity>
+                </GlowCard>
+              ) : (
+                <TouchableOpacity activeOpacity={0.85} onPress={() => { setHomeModalTab("address"); setIsLocModalVisible(true); }}>
+                  <XStack height={62} borderRadius={24} backgroundColor={T.soft} alignItems="center" justifyContent="center" gap={10}>
+                    <Plus size={22} color={T.ink} weight="bold" />
+                    <TText fontFamily={F.m} fontSize={14.5} color={T.ink}>Add your home address</TText>
                   </XStack>
                 </TouchableOpacity>
               )}
-              </YStack>
 
-              <YStack height={HOME_MAP_HEIGHT} borderRadius={24} overflow="hidden" borderWidth={1} borderColor={divider} marginTop={12}>
+              {/* Live map */}
+              <Title
+                right={
+                  <XStack gap={10}>
+                    {[{ c: T.accent, l: "On" }, { c: T.warn, l: "Checking" }, { c: T.danger, l: "Off" }].map((x) => (
+                      <XStack key={x.l} alignItems="center" gap={4}>
+                        <YStack width={8} height={8} borderRadius={4} backgroundColor={x.c} />
+                        <TText fontFamily={F.r} fontSize={11.5} color={T.sub}>{x.l}</TText>
+                      </XStack>
+                    ))}
+                  </XStack>
+                }
+              >
+                Explore other areas
+              </Title>
+              <TText fontFamily={F.r} fontSize={12.5} color={T.sub} marginTop={-6} marginBottom={10}>
+                Search any street or area in {selectedCity} to see if it has power right now.
+              </TText>
+              <YStack height={HOME_MAP_HEIGHT} borderRadius={28} overflow="hidden" backgroundColor={T.card} {...T.shadow}>
                 <CustomMapView
                   showCoverage={!searchCardVisible}
                   region={mapRegion}
@@ -816,68 +848,68 @@ const ElectricityScreen = ({ navigation }: any) => {
                   }}
                 />
 
-                <XStack position="absolute" top={16} left={16} right={16} zIndex={100} backgroundColor={softBg} borderRadius={16} paddingHorizontal={16} height={52} alignItems="center" borderWidth={1.5} borderColor="#00C48A">
-                  <Feather name="search" size={18} color="#00C48A" />
+                {/* Search pill (green border) */}
+                <XStack position="absolute" top={12} left={12} right={12} zIndex={100} backgroundColor={T.card} borderRadius={22} paddingHorizontal={16} height={50} alignItems="center" borderWidth={1.5} borderColor={T.accent} {...T.shadow}>
+                  <MagnifyingGlass size={19} color={T.accentText} weight="bold" />
                   <TextInput
-                    placeholder={`Search streets in ${selectedCity}...`}
-                    placeholderTextColor={theme.textSecondary}
-                    style={{ flex: 1, marginLeft: 12, fontSize: 14, fontFamily: "Chirp-Medium", color: theme.textPrimary }}
+                    placeholder={`Search streets & areas in ${selectedCity}`}
+                    placeholderTextColor={T.sub}
+                    style={{ flex: 1, marginLeft: 10, fontSize: 14.5, fontFamily: F.r, color: T.ink, paddingVertical: 0 }}
                     value={mapSearchQuery}
                     onFocus={() => setIsMapSearchFocused(true)}
                     onChangeText={(t) => { setMapSearchQuery(t); setSelectedSearchItem(null); setSelectedAreaId(null); setIsMapSearchFocused(true); }}
                     returnKeyType="search"
                   />
-                  {isSearchingApi && <ActivityIndicator size="small" color="#00C48A" style={{ marginRight: 8 }} />}
+                  {isSearchingApi && <ActivityIndicator size="small" color={T.accent} style={{ marginRight: 8 }} />}
                   {mapSearchQuery.length > 0 && (
                     <TouchableOpacity onPress={clearMapSearch} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                      <Feather name="x-circle" size={18} color={theme.textSecondary} />
+                      <Bubble size={26} bg={T.soft}><X size={13} color={T.ink} weight="bold" /></Bubble>
                     </TouchableOpacity>
                   )}
                 </XStack>
 
                 {showSearchDropdown && (
-                  <YStack position="absolute" top={76} left={16} right={16} zIndex={101} backgroundColor={softBg} borderRadius={16} borderWidth={1} borderColor={divider} maxHeight={Math.max(110, HOME_MAP_HEIGHT - 88)} overflow="hidden">
+                  <YStack position="absolute" top={70} left={12} right={12} zIndex={101} backgroundColor={T.card} borderRadius={22} maxHeight={Math.max(110, HOME_MAP_HEIGHT - 82)} overflow="hidden" {...T.shadow}>
                     <ScrollView keyboardShouldPersistTaps="handled">
                       {mapSearchQuery.length === 0 && recentMapSearch ? (
-                        <YStack>
-                          <TText paddingHorizontal={16} paddingTop={16} paddingBottom={8} fontSize={11} fontFamily="Chirp-Bold" color={theme.textSecondary} letterSpacing={1.5}>RECENT SEARCH</TText>
-                          <XStack padding={16} alignItems="center">
-                            <TouchableOpacity style={{ flex: 1, flexDirection: "row", alignItems: "center" }} onPress={() => handleSelectSearchResult(recentMapSearch)}>
-                              <YStack width={32} height={32} borderRadius={16} backgroundColor={isDarkMode ? "rgba(0,196,138,0.1)" : "#ECFDF5"} justifyContent="center" alignItems="center" marginRight={16}>
-                                <Feather name="clock" size={14} color="#00C48A" />
-                              </YStack>
+                        <YStack paddingHorizontal={14}>
+                          <TText paddingTop={12} paddingBottom={4} fontSize={12} fontFamily={F.m} color={T.sub}>Recent search</TText>
+                          <XStack paddingVertical={10} alignItems="center" gap={12}>
+                            <TouchableOpacity style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 12 }} onPress={() => handleSelectSearchResult(recentMapSearch)}>
+                              <Bubble size={36} bg={T.soft}><Clock size={17} color={T.ink} weight="bold" /></Bubble>
                               <YStack flex={1}>
-                                <TText fontFamily="Chirp-Heavy" fontSize={14} color={theme.textPrimary} numberOfLines={1}>{recentMapSearch.displayTitle}</TText>
-                                <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary} numberOfLines={1}>{recentMapSearch.finalStatusText || "View on map"}</TText>
+                                <TText fontFamily={F.m} fontSize={14} color={T.ink} numberOfLines={1}>{recentMapSearch.displayTitle}</TText>
+                                <TText fontFamily={F.r} fontSize={11.5} color={T.sub} numberOfLines={1}>{recentMapSearch.finalStatusText || "View on map"}</TText>
                               </YStack>
                             </TouchableOpacity>
                             <TouchableOpacity onPress={() => { setRecentMapSearch(null); AsyncStorage.removeItem("strompulse_recent_map_search"); }} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                              <Feather name="trash-2" size={16} color={theme.textSecondary} />
+                              <Trash size={18} color={T.sub} weight="bold" />
                             </TouchableOpacity>
                           </XStack>
                         </YStack>
                       ) : isSearchingApi && combinedSearchResults.length === 0 ? (
-                        <YStack padding={24} alignItems="center">
-                          <ActivityIndicator size="small" color="#00C48A" />
-                          <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary} marginTop={12}>Searching {selectedCity}...</TText>
+                        <YStack padding={22} alignItems="center">
+                          <ActivityIndicator size="small" color={T.accent} />
+                          <TText fontFamily={F.r} fontSize={12.5} color={T.sub} marginTop={10}>Searching {selectedCity}…</TText>
                         </YStack>
                       ) : combinedSearchResults.length === 0 ? (
-                        <YStack padding={24} alignItems="center">
-                          <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary} textAlign="center">
+                        <YStack padding={22} alignItems="center">
+                          <TText fontFamily={F.r} fontSize={12.5} color={T.sub} textAlign="center">
                             {mapSearchQuery.trim().length < 3 ? "Type at least 3 letters" : `No matching address in ${selectedCity}.`}
                           </TText>
                         </YStack>
                       ) : (
                         combinedSearchResults.map((item, idx) => (
                           <TouchableOpacity key={`${item.id}-${idx}`} onPress={() => handleSelectSearchResult(item)}>
-                            <XStack padding={16} alignItems="center" borderBottomWidth={idx === combinedSearchResults.length - 1 ? 0 : 1} borderBottomColor={divider}>
-                              <YStack width={32} height={32} borderRadius={16} backgroundColor={isDarkMode ? "rgba(0,196,138,0.1)" : "#ECFDF5"} justifyContent="center" alignItems="center" marginRight={16}>
-                                <Feather name={item.isGooglePlace || item.isStreet ? "map-pin" : "grid"} size={14} color="#00C48A" />
-                              </YStack>
+                            <XStack paddingVertical={11} paddingHorizontal={14} alignItems="center" gap={12} borderTopWidth={idx ? 1 : 0} borderTopColor={T.line}>
+                              <Bubble size={36} bg={T.accentSoft}>
+                                {item.isGooglePlace || item.isStreet ? <MapPin size={17} color={T.accentText} weight="fill" /> : <SquaresFour size={17} color={T.accentText} weight="fill" />}
+                              </Bubble>
                               <YStack flex={1}>
-                                <TText fontFamily="Chirp-Heavy" fontSize={14} color={theme.textPrimary} numberOfLines={1}>{item.displayTitle}</TText>
-                                <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary} numberOfLines={1}>{item.finalStatusText || "View on map"}</TText>
+                                <TText fontFamily={F.m} fontSize={14} color={T.ink} numberOfLines={1}>{item.displayTitle}</TText>
+                                <TText fontFamily={F.r} fontSize={11.5} color={T.sub} numberOfLines={1}>{item.finalStatusText || "View on map"}</TText>
                               </YStack>
+                              <CaretRight size={15} color={T.sub} weight="bold" />
                             </XStack>
                           </TouchableOpacity>
                         ))
@@ -888,53 +920,39 @@ const ElectricityScreen = ({ navigation }: any) => {
 
                 {searchCardVisible && selectedAreaData && selectedSearchItem && (() => {
                   const c = statusColor(selectedAreaData);
-                  const isOut = !selectedAreaData.isOnline && !selectedAreaData.isChecking;
+                  const big = selectedAreaData.isChecking ? "…" : selectedAreaData.isOnline ? "ON" : "OFF";
                   return (
-                    <YStack position="absolute" top={COMPACT_RESULT_CARD ? 12 : 80} left={12} right={12} bottom={12} zIndex={300} backgroundColor={cardBg} borderRadius={22} borderWidth={1.5} borderColor={c} overflow="hidden">
-                      {/* soft tint so the card reads as a status panel */}
-                      <YStack position="absolute" top={0} left={0} right={0} bottom={0} backgroundColor={`${c}0F`} />
+                    <YStack position="absolute" top={COMPACT_RESULT_CARD ? 10 : 74} left={10} right={10} bottom={10} zIndex={300} backgroundColor={T.card} borderRadius={24} borderWidth={1.5} borderColor={c} overflow="hidden">
                       <TouchableOpacity onPress={clearMapSearch} style={{ position: "absolute", top: 12, right: 12, zIndex: 2 }} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                        <YStack width={30} height={30} borderRadius={15} backgroundColor={isDarkMode ? "#1A221E" : theme.soft} justifyContent="center" alignItems="center">
-                          <Feather name="x" size={15} color={theme.textSecondary} />
-                        </YStack>
+                        <Bubble size={32} bg={T.soft}><X size={15} color={T.ink} weight="bold" /></Bubble>
                       </TouchableOpacity>
-
-                      <YStack flex={1} justifyContent="center" alignItems="center" paddingHorizontal={20} paddingVertical={16}>
-                        <YStack width={COMPACT_RESULT_CARD ? 46 : 68} height={COMPACT_RESULT_CARD ? 46 : 68} borderRadius={COMPACT_RESULT_CARD ? 23 : 34} backgroundColor={`${c}22`} justifyContent="center" alignItems="center" marginBottom={COMPACT_RESULT_CARD ? 8 : 12}>
-                          {selectedAreaData.isChecking
-                            ? <ActivityIndicator size="small" color={c} />
-                            : <Feather name={selectedAreaData.isOnline ? "zap" : "zap-off"} size={COMPACT_RESULT_CARD ? 20 : 30} color={c} />}
-                        </YStack>
-                        <TText fontFamily="Chirp-Heavy" fontSize={COMPACT_RESULT_CARD ? 18 : 22} color={c} textAlign="center" marginBottom={4}>
-                          {selectedAreaData.isChecking ? "Checking power..." : selectedAreaData.isOnline ? "Power is available" : "Power is out"}
-                        </TText>
-                        <TText fontFamily="Chirp-Heavy" fontSize={14} color={theme.textPrimary} textAlign="center" numberOfLines={2}>{selectedSearchItem.displayTitle}</TText>
-                        <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary} textAlign="center" marginTop={2} numberOfLines={1}>
-                          {selectedAreaData.finalStatusText} · {selectedAreaData.name} area
-                        </TText>
-                        {!COMPACT_RESULT_CARD && typeof selectedAreaData.uptime === "number" && (
-                          <XStack marginTop={10} backgroundColor={isDarkMode ? "#1A221E" : "#FFFFFF"} borderRadius={12} paddingHorizontal={12} paddingVertical={6} borderWidth={1} borderColor={divider} alignItems="center" gap={6}>
-                            <Feather name="activity" size={12} color="#00C48A" />
-                            <TText fontFamily="Chirp-Bold" fontSize={12} color={theme.textPrimary}>{Math.round(selectedAreaData.uptime)}% uptime</TText>
-                          </XStack>
-                        )}
-                        {isOut && !COMPACT_RESULT_CARD && (
-                          <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary} textAlign="center" marginTop={8}>We'll keep tracking it — check back or open the area for its history.</TText>
-                        )}
-
-                        <XStack marginTop={COMPACT_RESULT_CARD ? 10 : 14} gap={10} alignSelf="stretch">
-                          <TouchableOpacity style={{ flex: 1 }} onPress={clearMapSearch}>
-                            <XStack borderRadius={14} paddingVertical={11} justifyContent="center" alignItems="center" borderWidth={1} borderColor={divider} backgroundColor={isDarkMode ? "#1A221E" : "#FFFFFF"} gap={6}>
-                              <Feather name="search" size={13} color={theme.textPrimary} />
-                              <TText fontFamily="Chirp-Bold" fontSize={12} color={theme.textPrimary}>New search</TText>
-                            </XStack>
-                          </TouchableOpacity>
-                          <TouchableOpacity style={{ flex: 1 }} onPress={() => navigation.navigate("CommunityZonesScreen", { areaId: selectedAreaData.id, areaName: selectedAreaData.name, isOnline: selectedAreaData.isOnline, uptime: selectedAreaData.uptime })}>
-                            <XStack borderRadius={14} paddingVertical={11} justifyContent="center" alignItems="center" backgroundColor="#00C48A" gap={6}>
-                              <Feather name="bar-chart-2" size={13} color="#FFF" />
-                              <TText fontFamily="Chirp-Bold" fontSize={12} color="#FFF">View analytics</TText>
-                            </XStack>
-                          </TouchableOpacity>
+                      <YStack flex={1} justifyContent="center" paddingHorizontal={18} paddingVertical={14}>
+                        <XStack alignItems="center" gap={12} paddingRight={36}>
+                          <YStack width={COMPACT_RESULT_CARD ? 46 : 56} height={COMPACT_RESULT_CARD ? 46 : 56} borderRadius={28} backgroundColor={c} justifyContent="center" alignItems="center">
+                            {selectedAreaData.isChecking ? <ActivityIndicator color="#FFF" /> : selectedAreaData.isOnline ? <Lightning size={24} color="#FFF" weight="fill" /> : <LightningSlash size={24} color="#FFF" weight="fill" />}
+                          </YStack>
+                          <YStack flex={1}>
+                            <TText fontFamily={F.b} fontSize={16} color={T.ink} numberOfLines={1}>{selectedSearchItem.displayTitle}</TText>
+                            <TText fontFamily={F.r} fontSize={12} color={T.sub} numberOfLines={1}>{selectedAreaData.name} area</TText>
+                          </YStack>
+                        </XStack>
+                        <XStack alignItems="flex-end" justifyContent="space-between" marginTop={COMPACT_RESULT_CARD ? 8 : 14}>
+                          <YStack flex={1}>
+                            <TText fontFamily={F.b} fontSize={COMPACT_RESULT_CARD ? 30 : 38} color={c === T.accent ? T.ink : c} letterSpacing={-1}>{big}</TText>
+                            <TText fontFamily={F.m} fontSize={12.5} color={c === T.accent ? T.accentText : c} numberOfLines={1}>{selectedAreaData.finalStatusText}</TText>
+                          </YStack>
+                          {typeof selectedAreaData.uptime === "number" && !COMPACT_RESULT_CARD && (
+                            <YStack alignItems="flex-end">
+                              <TText fontFamily={F.r} fontSize={12} color={T.sub}>Uptime</TText>
+                              <TText fontFamily={F.b} fontSize={18} color={T.ink}>{Math.round(selectedAreaData.uptime)}%</TText>
+                            </YStack>
+                          )}
+                        </XStack>
+                        <XStack marginTop={COMPACT_RESULT_CARD ? 10 : 16} gap={10}>
+                          <YStack flex={1}><PillButton label="New search" variant="soft" height={46} onPress={clearMapSearch} /></YStack>
+                          <YStack flex={1}>
+                            <PillButton label="Analytics" height={46} onPress={() => navigation.navigate("CommunityZonesScreen", { areaId: selectedAreaData.id, areaName: selectedAreaData.name, isOnline: selectedAreaData.isOnline, uptime: selectedAreaData.uptime })} />
+                          </YStack>
                         </XStack>
                       </YStack>
                     </YStack>
@@ -942,273 +960,141 @@ const ElectricityScreen = ({ navigation }: any) => {
                 })()}
               </YStack>
 
-              {/* Get your hardware — below the map */}
-              <TouchableOpacity activeOpacity={0.8} onPress={() => navigation.navigate("RequestDeviceScreen")} style={{ marginTop: 12 }}>
-                <XStack backgroundColor={cardBg} borderRadius={20} paddingVertical={12} paddingHorizontal={14} alignItems="center" borderWidth={1} borderColor={divider}>
-                  <Image source={require("../../assets/images/stromdevice.png")} style={{ width: 36, height: 36, resizeMode: "contain", marginRight: 12 }} />
-                  <YStack flex={1}>
-                    <TText fontFamily="Chirp-Heavy" fontSize={15} color={theme.textPrimary} marginBottom={2}>Get Personal Hardware</TText>
-                    <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary}>Track your home power with 100% accuracy</TText>
-                  </YStack>
-                  <YStack width={32} height={32} borderRadius={16} backgroundColor="#00C48A" justifyContent="center" alignItems="center">
-                    <Feather name="arrow-right" size={14} color="#FFF" />
-                  </YStack>
-                </XStack>
-              </TouchableOpacity>
-            </YStack>
-          )}
-
-          {activeTab === "communities" && (
-            <YStack paddingHorizontal={24}>
-              <XStack backgroundColor={cardBg} borderRadius={16} paddingHorizontal={16} height={50} alignItems="center" borderWidth={1} borderColor={divider}>
-                <Feather name="search" size={16} color={theme.textSecondary} />
-                <TextInput placeholder={`Search communities in ${selectedCity}...`} placeholderTextColor={theme.textSecondary} style={{ flex: 1, marginLeft: 12, color: theme.textPrimary, fontFamily: "Chirp-Medium" }} value={communitySearchQuery} onChangeText={setCommunitySearchQuery} />
-              </XStack>
-              <YStack marginTop={16} backgroundColor={cardBg} borderRadius={24} borderWidth={1} borderColor={divider} overflow="hidden">
-                {(() => {
-                  const list = cityGridItems.filter((i) => i.name.toLowerCase().includes(communitySearchQuery.toLowerCase()));
-                  if (list.length === 0) return <TText padding={20} fontFamily="Chirp-Medium" fontSize={13} color={theme.textSecondary} textAlign="center">No communities found in {selectedCity}.</TText>;
-                  return list.map((item, index) => {
-                    const color = statusColor(item);
-                    let icon: any = item.isOnline ? "zap" : "zap-off";
-                    if (item.outOfCoverage) icon = "help-circle";
-                    let text = item.finalStatusText;
-                    if (!item.isChecking && !item.outOfCoverage && !item.isPartial) text = item.isOnline ? "Power is presently available" : "Power outage presently";
-                    return (
-                      <TouchableOpacity key={item.id} onPress={() => navigation.navigate("CommunityZonesScreen", { areaId: item.id, areaName: item.name, isOnline: item.isOnline, uptime: item.uptime })}>
-                        <XStack padding={16} alignItems="center" borderBottomWidth={index === list.length - 1 ? 0 : 1} borderColor={divider}>
-                          <YStack width={40} height={40} borderRadius={20} backgroundColor={`${color}22`} justifyContent="center" alignItems="center" marginRight={16}>
-                            {item.isChecking ? <ActivityIndicator size="small" color={color} /> : <Feather name={icon} size={18} color={color} />}
-                          </YStack>
-                          <YStack flex={1}>
-                            <TText fontFamily="Chirp-Heavy" fontSize={15} color={theme.textPrimary} marginBottom={4}>{item.name}</TText>
-                            <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary}>{text}</TText>
-                          </YStack>
-                          <YStack width={32} height={32} borderRadius={16} backgroundColor="#00C48A" justifyContent="center" alignItems="center">
-                            <Feather name="arrow-right" size={14} color="#FFF" />
-                          </YStack>
-                        </XStack>
-                      </TouchableOpacity>
-                    );
-                  });
-                })()}
-              </YStack>
             </YStack>
           )}
 
           {activeTab === "stats" && (
-            <YStack paddingHorizontal={24}>
-              {renderAnalyticsCard(`${selectedCity} Analytics`, "Average electricity uptime across the city", chartTimeRange, setChartTimeRange, "city")}
+            <YStack>
+              <Title>{`${selectedCity} analytics`}</Title>
+              {renderAnalyticsCard(`${selectedCity} uptime`, "Average electricity across the city", chartTimeRange, setChartTimeRange, "city")}
               {renderPredictionCard("city")}
-
-              <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textSecondary} letterSpacing={1.5} marginBottom={12} marginLeft={4} marginTop={8}>HARDWARE</TText>
-              <TouchableOpacity activeOpacity={0.8} onPress={() => navigation.navigate("RequestDeviceScreen")}>
-                <XStack backgroundColor={cardBg} borderRadius={24} padding={18} alignItems="center" borderWidth={1} borderColor={divider}>
-                  <Image source={require("../../assets/images/stromdevice.png")} style={{ width: 44, height: 44, resizeMode: "contain", marginRight: 16 }} />
-                  <YStack flex={1}>
-                    <TText fontFamily="Chirp-Heavy" fontSize={15} color={theme.textPrimary} marginBottom={2}>Get Personal Hardware</TText>
-                    <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary}>Track home power flow privately</TText>
-                  </YStack>
-                  <YStack width={32} height={32} borderRadius={16} backgroundColor="#00C48A" justifyContent="center" alignItems="center">
-                    <Feather name="arrow-right" size={14} color="#FFF" />
-                  </YStack>
-                </XStack>
-              </TouchableOpacity>
             </YStack>
           )}
         </ScrollView>
       </SafeAreaView>
 
-      {/* ---------- HOME MODAL ---------- */}
-      <Modal visible={isLocModalVisible} animationType="slide" transparent onRequestClose={() => setIsLocModalVisible(false)}>
-        <YStack flex={1} backgroundColor="rgba(0,0,0,0.6)" justifyContent="flex-end">
-          <TouchableOpacity style={{ flex: 1 }} onPress={() => setIsLocModalVisible(false)} />
-          <YStack backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg} borderTopLeftRadius={32} borderTopRightRadius={32} paddingHorizontal={24} paddingTop={16} height={height * 0.88}>
-            <XStack alignItems="center" justifyContent="center" marginBottom={16}>
-              <YStack width={40} height={4} borderRadius={2} backgroundColor={divider} />
-              <TouchableOpacity onPress={() => setIsLocModalVisible(false)} style={{ position: "absolute", right: 0 }} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                <Feather name="x" size={20} color={theme.textSecondary} />
-              </TouchableOpacity>
-            </XStack>
-
-            {/* Two distinct, highlighted containers instead of the old "Home Dashboard" label */}
-            <XStack gap={10} marginBottom={20}>
-              {([{ key: "analytics", icon: "bar-chart-2", label: "Analytics" }, { key: "address", icon: "home", label: "Change Home Address" }] as const).map((t) => {
-                const active = homeModalTab === t.key;
-                const disabled = t.key === "analytics" && !defaultLocation;
-                return (
-                  <TouchableOpacity key={t.key} style={{ flex: 1 }} disabled={disabled} onPress={() => setHomeModalTab(t.key)}>
-                    <XStack paddingVertical={12} borderRadius={16} borderWidth={1.5} borderColor={active ? "#00C48A" : divider} backgroundColor={active ? "#00C48A" : cardBg} alignItems="center" justifyContent="center" gap={6} opacity={disabled ? 0.5 : 1}>
-                      <Feather name={t.icon as any} size={14} color={active ? "#FFF" : theme.textSecondary} />
-                      <TText fontFamily="Chirp-Bold" fontSize={12} color={active ? "#FFF" : theme.textSecondary}>{t.label}</TText>
-                    </XStack>
-                  </TouchableOpacity>
-                );
-              })}
-            </XStack>
+      {/* ---------- HOME SHEET ---------- */}
+      <Modal visible={isLocModalVisible} animationType="slide" transparent statusBarTranslucent onRequestClose={() => setIsLocModalVisible(false)}>
+        <View style={{ flex: 1, justifyContent: "flex-end" }}>
+          <TouchableOpacity style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.5)" }} activeOpacity={1} onPress={() => setIsLocModalVisible(false)} />
+          <View style={{ height: Math.round(height * 0.82), flexShrink: 0, backgroundColor: T.page, borderTopLeftRadius: 32, borderTopRightRadius: 32, overflow: "hidden" }}>
+            <YStack paddingHorizontal={20} paddingTop={10}>
+              <YStack width={44} height={5} borderRadius={3} backgroundColor={T.line} alignSelf="center" marginBottom={14} />
+              <XStack alignItems="center" justifyContent="space-between" marginBottom={14}>
+                <TText fontFamily={F.b} fontSize={26} color={T.ink} letterSpacing={-0.6}>Your home</TText>
+                <TouchableOpacity onPress={() => setIsLocModalVisible(false)}>
+                  <Bubble size={40} bg={T.card}><X size={17} color={T.ink} weight="bold" /></Bubble>
+                </TouchableOpacity>
+              </XStack>
+              <Segmented
+                value={homeModalTab}
+                onChange={(k) => setHomeModalTab(k)}
+                options={[
+                  { key: "analytics", label: "Analytics", disabled: !defaultLocation, icon: (on) => <ChartBar size={15} color={on ? "#FFF" : T.sub} weight={on ? "fill" : "bold"} /> },
+                  { key: "address", label: "Change address", icon: (on) => <MapPin size={15} color={on ? "#FFF" : T.sub} weight={on ? "fill" : "bold"} /> },
+                ]}
+              />
+            </YStack>
 
             {homeModalTab === "analytics" && defaultLocation ? (
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-                <XStack backgroundColor={cardBg} borderRadius={20} padding={16} alignItems="center" borderWidth={1} borderColor={homeBorderColor} marginBottom={16}>
-                  <YStack width={40} height={40} borderRadius={20} backgroundColor={`${statusColor(defaultLocStatus)}22`} justifyContent="center" alignItems="center" marginRight={12}>
-                    <Feather name="home" size={18} color={statusColor(defaultLocStatus)} />
-                  </YStack>
+              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 18, paddingBottom: 40 }}>
+                <XStack backgroundColor={homeColor} borderRadius={24} padding={16} alignItems="center" gap={12} marginBottom={14}>
+                  <Bubble size={46} bg="rgba(255,255,255,0.22)">
+                    {defaultLocStatus?.isOnline ? <Lightning size={22} color="#FFF" weight="fill" /> : <LightningSlash size={22} color="#FFF" weight="fill" />}
+                  </Bubble>
                   <YStack flex={1}>
-                    <TText fontFamily="Chirp-Heavy" fontSize={14} color={theme.textPrimary} numberOfLines={1}>{defaultLocation.name}</TText>
-                    <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary}>{defaultLocStatus?.finalStatusText || "Checking Status"}{defaultLocStatus && defaultLocation.isCustom ? ` · via ${defaultLocStatus.name}` : ""}</TText>
+                    <TText fontFamily={F.b} fontSize={16} color="#FFF" numberOfLines={1}>{defaultLocation.name}</TText>
+                    <TText fontFamily={F.r} fontSize={12.5} color="rgba(255,255,255,0.85)" numberOfLines={1}>
+                      {defaultLocStatus?.finalStatusText || "Checking status"}{defaultLocStatus && defaultLocation.isCustom ? ` · via ${defaultLocStatus.name}` : ""}
+                    </TText>
                   </YStack>
+                  <TText fontFamily={F.b} fontSize={24} color="#FFF">{homeBig}</TText>
                 </XStack>
-
-                {renderAnalyticsCard("Electricity Analytics", "How much electricity your home area has had", homeChartTimeRange, setHomeChartTimeRange, "home")}
+                {renderAnalyticsCard("Electricity analytics", "How much power your home area has had", homeChartTimeRange, setHomeChartTimeRange, "home")}
                 {renderPredictionCard("home")}
               </ScrollView>
             ) : (
               <YStack flex={1}>
-                {/* Search + confirm stay pinned at the top so users never scroll to save */}
-                <XStack backgroundColor={cardBg} borderRadius={16} paddingHorizontal={16} height={56} alignItems="center" borderWidth={1} borderColor={divider}>
-                  <Feather name="search" size={16} color={theme.textSecondary} />
-                  <TextInput style={{ flex: 1, marginLeft: 12, color: theme.textPrimary, fontFamily: "Chirp-Medium", fontSize: 15 }} placeholder={`Search your address in ${selectedCity}...`} placeholderTextColor={theme.textSecondary} value={locSearchQuery} onChangeText={(t) => { setLocSearchQuery(t); setSelectedLocResult(null); }} />
-                  {isLocSearching && <ActivityIndicator size="small" color="#00C48A" />}
-                  {locSearchQuery.length > 0 && !isLocSearching && (
-                    <TouchableOpacity onPress={() => { setLocSearchQuery(""); setSelectedLocResult(null); }}>
-                      <Feather name="x-circle" size={16} color={theme.textSecondary} />
-                    </TouchableOpacity>
-                  )}
-                </XStack>
-
-                <XStack marginTop={12} alignItems="center" gap={10}>
-                  <XStack flex={1} alignItems="center" gap={8} backgroundColor={selectedLocResult ? (isDarkMode ? "rgba(0,196,138,0.08)" : "#F0FDF4") : "transparent"} borderRadius={14} paddingHorizontal={selectedLocResult ? 12 : 0} height={52}>
-                    <Feather name={selectedLocResult ? "check-circle" : "info"} size={14} color={selectedLocResult ? "#00C48A" : theme.textSecondary} />
-                    <TText flex={1} fontFamily={selectedLocResult ? "Chirp-Bold" : "Chirp-Medium"} fontSize={12} color={selectedLocResult ? theme.textPrimary : theme.textSecondary} numberOfLines={2}>
-                      {selectedLocResult ? (selectedLocResult.name || selectedLocResult.title) : "Search or pick an address below"}
-                    </TText>
+                <YStack paddingHorizontal={18} paddingTop={14}>
+                  <XStack backgroundColor={T.card} borderRadius={22} paddingHorizontal={16} height={50} alignItems="center" {...T.shadow}>
+                    <MagnifyingGlass size={18} color={T.sub} weight="bold" />
+                    <TextInput style={{ flex: 1, marginLeft: 10, color: T.ink, fontFamily: F.r, fontSize: 14.5, paddingVertical: 0 }} placeholder={`Search your address in ${selectedCity}`} placeholderTextColor={T.sub} value={locSearchQuery} onChangeText={(t) => { setLocSearchQuery(t); setSelectedLocResult(null); }} />
+                    {isLocSearching && <ActivityIndicator size="small" color={T.accent} />}
+                    {locSearchQuery.length > 0 && !isLocSearching && (
+                      <TouchableOpacity onPress={() => { setLocSearchQuery(""); setSelectedLocResult(null); }}>
+                        <Bubble size={26} bg={T.soft}><X size={13} color={T.ink} weight="bold" /></Bubble>
+                      </TouchableOpacity>
+                    )}
                   </XStack>
-                  <TouchableOpacity onPress={saveDefaultLocation} disabled={!selectedLocResult || isSavingLoc}>
-                    <YStack backgroundColor={selectedLocResult ? "#00C48A" : (isDarkMode ? "#1A221E" : theme.divider)} height={52} paddingHorizontal={18} borderRadius={14} justifyContent="center" alignItems="center">
-                      {isSavingLoc ? <ActivityIndicator color="#FFF" /> : (
-                        <TText fontFamily="Chirp-Bold" fontSize={14} color={selectedLocResult ? "#FFF" : theme.textSecondary}>{defaultLocation ? "Confirm" : "Save"}</TText>
-                      )}
-                    </YStack>
-                  </TouchableOpacity>
-                </XStack>
+                </YStack>
 
-                <ScrollView style={{ flex: 1, marginTop: 4 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 40 }}>
-                {locSearchResults.length > 0 && (
-                  <YStack marginTop={20}>
-                    <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textSecondary} marginBottom={12} letterSpacing={1.5}>ADDRESSES IN {selectedCity.toUpperCase()}</TText>
-                    <YStack backgroundColor={cardBg} borderRadius={20} borderWidth={1} borderColor={divider} overflow="hidden">
-                      {locSearchResults.map((item, idx) => {
-                        const sel = selectedLocResult?.id === item.id;
-                        return (
-                          <TouchableOpacity key={item.id} onPress={() => setSelectedLocResult(item)}>
-                            <XStack padding={16} alignItems="center" borderBottomWidth={idx === locSearchResults.length - 1 ? 0 : 1} borderColor={divider} backgroundColor={sel ? (isDarkMode ? "rgba(0,196,138,0.08)" : "#F0FDF4") : "transparent"}>
-                              <Feather name="map-pin" size={14} color="#00C48A" style={{ marginRight: 12 }} />
-                              <YStack flex={1}>
-                                <TText fontFamily="Chirp-Bold" fontSize={14} color={theme.textPrimary} numberOfLines={1}>{item.title}</TText>
-                                {!!item.subtitle && <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary} numberOfLines={1}>{item.subtitle}</TText>}
-                              </YStack>
-                              {sel && <Feather name="check-circle" size={18} color="#00C48A" />}
-                            </XStack>
-                          </TouchableOpacity>
-                        );
-                      })}
+                <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 20 }}>
+                  {locSearchResults.length > 0 && (
+                    <YStack>
+                      <Title size={17} top={18}>{`Addresses in ${selectedCity}`}</Title>
+                      <YStack backgroundColor={T.card} borderRadius={24} paddingHorizontal={14} {...T.shadow}>
+                        {locSearchResults.map((item, idx) => {
+                          const sel = selectedLocResult?.id === item.id;
+                          return (
+                            <TouchableOpacity key={item.id} onPress={() => setSelectedLocResult(item)}>
+                              <XStack paddingVertical={14} alignItems="center" gap={12} borderTopWidth={idx ? 1 : 0} borderTopColor={T.line}>
+                                <Radio on={sel} />
+                                <YStack flex={1}>
+                                  <TText fontFamily={sel ? F.b : F.m} fontSize={14} color={T.ink} numberOfLines={1}>{item.title}</TText>
+                                  {!!item.subtitle && <TText fontFamily={F.r} fontSize={11.5} color={T.sub} numberOfLines={1}>{item.subtitle}</TText>}
+                                </YStack>
+                              </XStack>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </YStack>
                     </YStack>
-                  </YStack>
-                )}
+                  )}
 
-                <YStack marginTop={20}>
-                  <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textSecondary} marginBottom={12} letterSpacing={1.5}>STROMPULSE COVERAGE AREAS</TText>
-                  <YStack backgroundColor={cardBg} borderRadius={20} borderWidth={1} borderColor={divider} overflow="hidden">
+                  <Title size={17} top={18}>StromPulse coverage areas</Title>
+                  <YStack backgroundColor={T.card} borderRadius={24} paddingHorizontal={14} {...T.shadow}>
                     {(() => {
                       const list = cityGridItems.filter((i) => i.name.toLowerCase().includes(locSearchQuery.toLowerCase()));
-                      if (list.length === 0) return <TText padding={16} fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary}>No coverage areas match.</TText>;
+                      if (list.length === 0) return <TText paddingVertical={16} fontFamily={F.r} fontSize={13} color={T.sub}>No coverage areas match.</TText>;
                       return list.map((item, idx) => {
                         const sel = selectedLocResult?.id === item.id;
                         return (
                           <TouchableOpacity key={item.id} onPress={() => setSelectedLocResult({ id: item.id, name: item.name, lat: item.lat, lng: item.lng, isCustom: false })}>
-                            <XStack padding={16} alignItems="center" borderBottomWidth={idx === list.length - 1 ? 0 : 1} borderColor={divider} backgroundColor={sel ? (isDarkMode ? "rgba(0,196,138,0.08)" : "#F0FDF4") : "transparent"}>
-                              <Feather name="grid" size={14} color="#00C48A" style={{ marginRight: 12 }} />
-                              <TText flex={1} fontFamily="Chirp-Bold" fontSize={14} color={theme.textPrimary}>{item.name}</TText>
-                              {sel && <Feather name="check-circle" size={18} color="#00C48A" />}
+                            <XStack paddingVertical={14} alignItems="center" gap={12} borderTopWidth={idx ? 1 : 0} borderTopColor={T.line}>
+                              <Radio on={sel} />
+                              <TText flex={1} fontFamily={sel ? F.b : F.m} fontSize={14} color={T.ink}>{item.name}</TText>
+                              <YStack width={9} height={9} borderRadius={5} backgroundColor={statusColor(item)} />
                             </XStack>
                           </TouchableOpacity>
                         );
                       });
                     })()}
                   </YStack>
-                </YStack>
-
                 </ScrollView>
+
+                {/* Pinned button */}
+                <YStack paddingHorizontal={18} paddingTop={10} paddingBottom={Platform.OS === "ios" ? 34 : 18} backgroundColor={T.page}>
+                  {selectedLocResult && (
+                    <XStack alignItems="center" gap={6} marginBottom={8} paddingHorizontal={4}>
+                      <CheckCircle size={15} color={T.accentText} weight="fill" />
+                      <TText flex={1} fontFamily={F.r} fontSize={12.5} color={T.sub} numberOfLines={1}>{selectedLocResult.name || selectedLocResult.title}</TText>
+                    </XStack>
+                  )}
+                  <PillButton
+                    label={selectedLocResult ? (defaultLocation ? "Confirm new address" : "Save home address") : "Choose an address"}
+                    onPress={saveDefaultLocation}
+                    disabled={!selectedLocResult}
+                    loading={isSavingLoc}
+                  />
+                </YStack>
               </YStack>
             )}
-          </YStack>
-        </YStack>
+          </View>
+        </View>
       </Modal>
 
-      {/* ---------- SIDEBAR ---------- */}
       {isSidebarOpen && (
-        <YStack position="absolute" top={0} left={0} right={0} bottom={0} zIndex={99999}>
-          <TouchableOpacity style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)" }} activeOpacity={1} onPress={() => toggleSidebar(false)} />
-          <Animated.View style={{ position: "absolute", top: 0, bottom: 0, right: 0, width: width * 0.78, backgroundColor: cardBg, transform: [{ translateX: sidebarAnim }], paddingTop: Platform.OS === "android" ? StatusBar.currentHeight || 24 : 50, paddingHorizontal: 20, borderLeftWidth: 1, borderLeftColor: divider }}>
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-              <TouchableOpacity onPress={() => toggleSidebar(false)} style={{ alignSelf: "flex-end", padding: 8, marginBottom: 12 }}>
-                <Feather name="x" size={24} color={theme.textPrimary} />
-              </TouchableOpacity>
-              <TouchableOpacity activeOpacity={0.8} onPress={() => { toggleSidebar(false); navigation.navigate("Profile"); }} style={{ flexDirection: "row", alignItems: "center", marginBottom: 28, paddingBottom: 20, borderBottomWidth: 1, borderBottomColor: isDarkMode ? "#1F2E27" : theme.soft }}>
-                {displayAvatar ? (
-                  <Image source={{ uri: displayAvatar }} style={{ width: 56, height: 56, borderRadius: 28, borderWidth: 2, borderColor: "#00C48A", marginRight: 14 }} />
-                ) : (
-                  <YStack width={56} height={56} borderRadius={28} backgroundColor="#064E3B" justifyContent="center" alignItems="center" borderWidth={2} borderColor="#00C48A" marginRight={14}>
-                    <TText fontFamily="Chirp-Heavy" fontSize={22} color="#FFFFFF">{fullName.charAt(0).toUpperCase()}</TText>
-                  </YStack>
-                )}
-                <YStack flex={1}>
-                  <TText fontFamily="Chirp-Heavy" fontSize={16} color={theme.textPrimary} numberOfLines={1}>{fullName}</TText>
-                  <TText fontFamily="Chirp-Medium" fontSize={12} color="#00C48A" marginTop={2}>View Profile →</TText>
-                </YStack>
-              </TouchableOpacity>
-
-              <YStack gap={4} marginBottom={28} paddingBottom={20} borderBottomWidth={1} borderBottomColor={isDarkMode ? "#1F2E27" : theme.soft}>
-                <TouchableOpacity onPress={() => { toggleSidebar(false); navigation.navigate("Profile"); }} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 16 }}>
-                  <Feather name="user" size={20} color={theme.textPrimary} />
-                  <TText fontFamily="Chirp-Bold" fontSize={15} color={theme.textPrimary}>Profile</TText>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => { toggleSidebar(false); navigation.navigate("RequestDeviceScreen"); }} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 16 }}>
-                  <Feather name="cpu" size={20} color="#00C48A" />
-                  <TText fontFamily="Chirp-Bold" fontSize={15} color="#00C48A">Become a Stromer</TText>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => { toggleSidebar(false); navigation.navigate("MySubscriptionsScreen"); }} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 16 }}>
-                  <Feather name="bookmark" size={20} color={theme.textPrimary} />
-                  <TText fontFamily="Chirp-Bold" fontSize={15} color={theme.textPrimary}>My Subscriptions</TText>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => { toggleSidebar(false); navigation.navigate("AboutScreen"); }} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 16 }}>
-                  <Feather name="info" size={20} color={theme.textPrimary} />
-                  <TText fontFamily="Chirp-Bold" fontSize={15} color={theme.textPrimary}>About Strompulse</TText>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => { toggleSidebar(false); navigation.navigate("PrivacySecurityScreen"); }} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 16 }}>
-                  <Feather name="shield" size={20} color={theme.textPrimary} />
-                  <TText fontFamily="Chirp-Bold" fontSize={15} color={theme.textPrimary}>Privacy and Security</TText>
-                </TouchableOpacity>
-              </YStack>
-
-              <YStack gap={4}>
-                <ThemeModeSelector />
-                <TouchableOpacity onPress={() => { toggleSidebar(false); navigation.navigate("SettingsScreen", { currentName: fullName, currentImage: displayAvatar }); }} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 16 }}>
-                  <Feather name="settings" size={20} color={theme.textPrimary} />
-                  <TText fontFamily="Chirp-Bold" fontSize={15} color={theme.textPrimary}>Settings</TText>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => { toggleSidebar(false); navigation.navigate("HelpSupportScreen"); }} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 16 }}>
-                  <Feather name="help-circle" size={20} color={theme.textPrimary} />
-                  <TText fontFamily="Chirp-Bold" fontSize={15} color={theme.textPrimary}>Help Center</TText>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={handleLogoutPress} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 16, marginTop: 10 }}>
-                  <Feather name="log-out" size={20} color="#EF4444" />
-                  <TText fontFamily="Chirp-Bold" fontSize={15} color="#EF4444">Log out</TText>
-                </TouchableOpacity>
-              </YStack>
-            </ScrollView>
-          </Animated.View>
-        </YStack>
+        <FreshSidebar anim={sidebarAnim} onClose={() => toggleSidebar(false)} navigation={navigation} fullName={fullName} avatar={displayAvatar} onLogout={handleLogoutPress} />
       )}
     </YStack>
   );

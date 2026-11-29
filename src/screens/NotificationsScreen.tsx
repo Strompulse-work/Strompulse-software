@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useMemo, useEffect } from "react";
-import { StatusBar, Platform, SafeAreaView, ActivityIndicator, ScrollView, TouchableOpacity, Alert } from "react-native";
+import { StatusBar, Platform, SafeAreaView, ActivityIndicator, ScrollView, TouchableOpacity, Alert, RefreshControl } from "react-native";
 import { XStack, YStack, Text as TText } from "tamagui";
+import { GXStack, GYStack, GradientFill } from "../components/GreenGradient";
 import { Feather } from "@expo/vector-icons";
 import { useTheme } from "../theme/ThemeContext";
 import { supabase } from "../config/supabase";
@@ -9,7 +10,24 @@ import { DEVICE_LOCATIONS } from "../constants/gridLocations";
 import { useFocusEffect } from "@react-navigation/native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getMyIdentity, isAlertForMe, phoneKey } from "../utils/myIdentity";
-import { markNotificationsSeen, notifyNotificationsChanged, READ_KEY, DISMISSED_KEY } from "../utils/notificationCenter";
+import {
+  markNotificationsSeen, notifyNotificationsChanged, onNotificationsChanged, getCommunityActivity, CommunityActivity,
+  READ_KEY, DISMISSED_KEY,
+} from "../utils/notificationCenter";
+import { onCommunitiesChanged } from "../utils/communities";
+import { avatarColor } from "../utils/chat";
+import { F, useFresh, useFreshFonts } from "../theme/fresh";
+import { FreshHeader, Title, useFreshMenu } from "../components/fresh";
+
+// Stromers (communities) activity → notification cards
+const STROMER_STYLE: Record<string, { icon: string; color: string }> = {
+  post_new: { icon: "file-text", color: "#00A878" },
+  post_alert: { icon: "alert-triangle", color: "#EF4444" },
+  post_comment: { icon: "message-circle", color: "#3B82F6" },
+  post_reply: { icon: "corner-down-right", color: "#8B5CF6" },
+  post_like: { icon: "heart", color: "#EC4899" },
+  community: { icon: "users", color: "#00A878" },
+};
 
 
 
@@ -87,9 +105,9 @@ const parseDbAlert = (dbAlert: any, isDarkMode: boolean) => {
     uiType = "sos"; bg = isDarkMode ? "rgba(239,68,68,0.1)" : "#FEE2E2"; color = "#EF4444"; icon = "alert-circle";
     if (!senderName) senderName = title.replace(/^.*?(SOS alert from|SOS from)\s*/i, "").replace(/^🚨\s*/, "").trim();
   } else if (type.includes("journey_end")) {
-    uiType = "journey_end"; bg = isDarkMode ? "rgba(0,196,138,0.1)" : "#ECFDF5"; color = "#00C48A"; icon = "check-circle";
+    uiType = "journey_end"; bg = isDarkMode ? "rgba(0,168,120,0.1)" : "#ECFDF5"; color = "#00A878"; icon = "check-circle";
   } else if (type.includes("journey") || message.toLowerCase().includes("journey")) {
-    uiType = "journey"; bg = isDarkMode ? "rgba(0,196,138,0.1)" : "#ECFDF5"; color = "#00C48A"; icon = "navigation";
+    uiType = "journey"; bg = isDarkMode ? "rgba(0,168,120,0.1)" : "#ECFDF5"; color = "#00A878"; icon = "navigation";
     if (!senderName) senderName = title.replace(/ started a journey$/i, "").trim();
   } else if (type.includes("location")) {
     uiType = "location"; bg = isDarkMode ? "rgba(59,130,246,0.1)" : "#EFF6FF"; color = "#3B82F6"; icon = "map-pin";
@@ -123,9 +141,16 @@ const parseDbAlert = (dbAlert: any, isDarkMode: boolean) => {
 };
 
 const NotificationsScreen = ({ navigation }: any) => {
-  const { theme, isDarkMode } = useTheme();
+  const { isDarkMode } = useTheme();
+  const T = useFresh();
+  useFreshFonts();
+  const menu = useFreshMenu(navigation);
+  // Older parts of this screen read these two colours
+  const theme = { textPrimary: T.ink, textSecondary: T.sub };
 
-  const [activeTab, setActiveTab] = useState<"All" | "Security" | "Electricity">("All");
+  const [activeTab, setActiveTab] = useState<"All" | "Stromers" | "Security" | "Electricity">("All");
+  const [communityActivity, setCommunityActivity] = useState<CommunityActivity[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
   const [supabaseAlerts, setSupabaseAlerts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -138,8 +163,23 @@ const NotificationsScreen = ({ navigation }: any) => {
 
   const { devices, loading: devicesLoading } = useAllGridDevices();
 
-  const solidActionBg = isDarkMode ? "#FFFFFF" : "#000000";
-  const solidActionIcon = isDarkMode ? "#000000" : "#FFFFFF";
+
+  // Everything about my Stromers communities: new posts, comments, replies, pushes received
+  const refreshCommunityActivity = useCallback(async (force = false) => {
+    try { setCommunityActivity(await getCommunityActivity(force)); } catch {}
+  }, []);
+
+  useEffect(() => {
+    const offA = onNotificationsChanged(() => refreshCommunityActivity());
+    const offB = onCommunitiesChanged(() => refreshCommunityActivity(true));
+    return () => { offA(); offB(); };
+  }, [refreshCommunityActivity]);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await refreshCommunityActivity(true);
+    setRefreshing(false);
+  };
 
   useEffect(() => {
     Promise.all([
@@ -189,6 +229,8 @@ const NotificationsScreen = ({ navigation }: any) => {
         if (isMounted) setLoading(false);
       };
       start().catch(() => { if (isMounted) setLoading(false); });
+
+      refreshCommunityActivity(true);
 
       // Viewing this tab clears the badge (and the app-icon badge)
       markNotificationsSeen();
@@ -273,7 +315,7 @@ const NotificationsScreen = ({ navigation }: any) => {
             body: `Grid sensors confirm power came back online in ${meta.name}.`,
             time: getRelativeTime(restoredDate), dateGroup: getDateGroup(restoredDate),
             isUnread: now - restoredDate.getTime() < 15 * 60 * 1000,
-            userColor: "#00C48A", userBg: isDarkMode ? "rgba(0,196,138,0.15)" : "#ECFDF5", icon: "zap", rawDate: restoredDate,
+            userColor: "#00A878", userBg: isDarkMode ? "rgba(0,168,120,0.15)" : "#ECFDF5", icon: "zap", rawDate: restoredDate,
           });
         });
       }
@@ -294,12 +336,37 @@ const NotificationsScreen = ({ navigation }: any) => {
     return alerts;
   }, [devices, persistedOutages, isDarkMode]);
 
+  const stromerItems = useMemo(() => communityActivity.map((a) => {
+    const d = new Date(a.createdAt);
+    const style = STROMER_STYLE[a.kind] || STROMER_STYLE.community;
+    return {
+      id: a.id,
+      type: `stromer_${a.kind}`,
+      category: "stromers",
+      title: a.title,
+      body: a.body,
+      time: getRelativeTime(d),
+      dateGroup: getDateGroup(d),
+      isUnread: Date.now() - d.getTime() < 3 * 24 * 3600 * 1000,
+      userColor: style.color,
+      userBg: `${style.color}22`,
+      icon: style.icon,
+      rawDate: d,
+      postId: a.postId,
+      communityId: a.communityId,
+      communityName: a.communityName,
+      actorName: a.actorName,
+      senderName: a.actorName || "Stromer",
+      recipientNames: [],
+    };
+  }), [communityActivity]);
+
   const finalNotifications = useMemo(() => {
-    return [...supabaseAlerts, ...derivedPowerAlerts]
+    return [...supabaseAlerts, ...stromerItems, ...derivedPowerAlerts]
       .filter((item) => !dismissedIds.has(item.id))
       .map((item) => ({ ...item, isUnread: readIds.has(item.id) ? false : item.isUnread }))
       .sort((a, b) => new Date(b.rawDate || 0).getTime() - new Date(a.rawDate || 0).getTime());
-  }, [supabaseAlerts, derivedPowerAlerts, dismissedIds, readIds]);
+  }, [supabaseAlerts, stromerItems, derivedPowerAlerts, dismissedIds, readIds]);
 
   // Big box: always shown on All/Security — latest SOS + latest journey share, or an empty state
   const activeSosAlert = finalNotifications.find((n) => n.type === "sos");
@@ -311,11 +378,13 @@ const NotificationsScreen = ({ navigation }: any) => {
     if (showFeatured && activeJourneyAlert && item.id === activeJourneyAlert.id) return false;
     if (activeTab === "All") return true;
     if (activeTab === "Security") return item.category === "security";
+    if (activeTab === "Stromers") return item.category === "stromers";
     return item.category === "electricity";
   });
 
   const unreadCounts = useMemo(() => ({
     All: finalNotifications.filter((n) => n.isUnread).length,
+    Stromers: finalNotifications.filter((n) => n.isUnread && n.category === "stromers").length,
     Security: finalNotifications.filter((n) => n.isUnread && n.category === "security").length,
     Electricity: finalNotifications.filter((n) => n.isUnread && n.category === "electricity").length,
   }), [finalNotifications]);
@@ -387,9 +456,9 @@ const NotificationsScreen = ({ navigation }: any) => {
     !!myPhoneKey && !!item.localSecurityPhone && phoneKey(item.localSecurityPhone) === myPhoneKey;
 
   const LocalSecurityTag = ({ item }: any) => isLocalSecurityForItem(item) ? (
-    <XStack alignSelf="flex-start" alignItems="center" gap={5} marginTop={6} backgroundColor={isDarkMode ? "rgba(0,196,138,0.12)" : "#ECFDF5"} paddingHorizontal={8} paddingVertical={4} borderRadius={8}>
-      <Feather name="shield" size={10} color="#00C48A" />
-      <TText fontSize={10} fontFamily="Chirp-Bold" color="#00C48A">You're {item.senderName.split(" ")[0]}'s local security contact</TText>
+    <XStack alignSelf="flex-start" alignItems="center" gap={5} marginTop={6} backgroundColor={isDarkMode ? "rgba(0,168,120,0.12)" : "#ECFDF5"} paddingHorizontal={8} paddingVertical={4} borderRadius={8}>
+      <Feather name="shield" size={10} color="#00A878" />
+      <TText fontSize={10.5} fontFamily={F.b} color={T.accentText}>You're {item.senderName.split(" ")[0]}'s local security contact</TText>
     </XStack>
   ) : null;
 
@@ -401,43 +470,47 @@ const NotificationsScreen = ({ navigation }: any) => {
     return null;
   };
 
+  const TABS = ["All", "Stromers", "Security", "Electricity"] as const;
+
   const renderSegmentedControl = () => (
-    <XStack marginHorizontal={24} marginBottom={24} justifyContent="space-between" gap={8}>
-      {(["All", "Security", "Electricity"] as const).map((tab) => {
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 18, gap: 8, paddingBottom: 16 }}>
+      {TABS.map((tab) => {
         const isActive = activeTab === tab;
         const unreadCount = unreadCounts[tab];
         return (
-          <TouchableOpacity key={tab} activeOpacity={0.8} onPress={() => setActiveTab(tab)} style={{ flex: 1 }}>
-            <XStack paddingVertical={10} alignItems="center" justifyContent="center" borderRadius={24} borderWidth={1} borderColor={isActive ? "transparent" : (isDarkMode ? "#2D3B34" : theme.divider)} backgroundColor={isActive ? solidActionBg : "transparent"}>
-              <TText fontFamily={isActive ? "Chirp-Heavy" : "Chirp-Bold"} fontSize={12} color={isActive ? solidActionIcon : (isDarkMode ? "#64748B" : "#94A3B8")}>{tab}</TText>
+          <TouchableOpacity key={tab} activeOpacity={0.85} onPress={() => setActiveTab(tab)}>
+            <XStack height={38} paddingHorizontal={16} borderRadius={19} alignItems="center" gap={6}
+              backgroundColor={isActive ? T.primary : T.card} borderWidth={isActive ? 0 : 1} borderColor={T.line}>{(isActive) && <GradientFill radius={19} />}
+              <TText fontFamily={isActive ? F.b : F.m} fontSize={13} color={isActive ? T.onPrimary : T.ink}>{tab}</TText>
               {unreadCount > 0 && (
-                <YStack minWidth={16} height={16} borderRadius={8} backgroundColor="#EF4444" justifyContent="center" alignItems="center" paddingHorizontal={4} marginLeft={6}>
-                  <TText color="#FFFFFF" fontSize={9} fontFamily="Chirp-Heavy">{formatCount(unreadCount)}</TText>
+                <YStack minWidth={18} height={18} borderRadius={9} backgroundColor={T.danger} justifyContent="center" alignItems="center" paddingHorizontal={4}>
+                  <TText color="#FFFFFF" fontSize={9.5} fontFamily={F.b}>{formatCount(unreadCount)}</TText>
                 </YStack>
               )}
             </XStack>
           </TouchableOpacity>
         );
       })}
-    </XStack>
+    </ScrollView>
   );
 
   const renderCardIcon = (item: any) => {
-    if (item.type === "journey") {
+    if (item.type === "journey" || (item.category === "stromers" && item.actorName)) {
+      const letter = (item.category === "stromers" ? item.actorName : item.senderName || "?").charAt(0).toUpperCase();
       return (
-        <YStack position="relative" marginRight={14}>
-          <YStack width={44} height={44} borderRadius={22} backgroundColor={isDarkMode ? "#1A221E" : theme.soft} justifyContent="center" alignItems="center">
-            <TText fontSize={18} fontFamily="Chirp-Heavy" color={isDarkMode ? "#94A3B8" : "#64748B"}>{item.senderName.charAt(0).toUpperCase()}</TText>
+        <YStack position="relative" marginRight={12}>
+          <YStack width={46} height={46} borderRadius={23} backgroundColor={item.category === "stromers" ? avatarColor(item.actorName || "?") : T.soft} justifyContent="center" alignItems="center">
+            <TText fontSize={18} fontFamily={F.b} color={item.category === "stromers" ? "#FFFFFF" : T.sub}>{letter}</TText>
           </YStack>
-          <YStack position="absolute" bottom={-2} right={-2} width={16} height={16} borderRadius={8} backgroundColor={isDarkMode ? "#121A16" : "#FFFFFF"} justifyContent="center" alignItems="center" borderWidth={1} borderColor={isDarkMode ? "#2D3B34" : theme.divider}>
-            <Feather name="navigation" size={8} color="#00C48A" />
+          <YStack position="absolute" bottom={-2} right={-2} width={20} height={20} borderRadius={10} backgroundColor={item.category === "stromers" ? item.userColor : T.card} justifyContent="center" alignItems="center" borderWidth={2} borderColor={T.card}>
+            <Feather name={item.category === "stromers" ? item.icon : "navigation"} size={9} color={item.category === "stromers" ? "#FFFFFF" : T.accent} />
           </YStack>
         </YStack>
       );
     }
     return (
-      <YStack position="relative" marginRight={14}>
-        <YStack width={44} height={44} borderRadius={22} backgroundColor={item.userBg} justifyContent="center" alignItems="center">
+      <YStack marginRight={12}>
+        <YStack width={46} height={46} borderRadius={23} backgroundColor={item.userBg} justifyContent="center" alignItems="center">
           <Feather name={item.icon} size={20} color={item.userColor} />
         </YStack>
       </YStack>
@@ -446,136 +519,137 @@ const NotificationsScreen = ({ navigation }: any) => {
 
   const ActionPill = ({ label, color, onPress, icon, solid }: any) => (
     <TouchableOpacity onPress={onPress}>
-      <XStack paddingHorizontal={14} paddingVertical={7} borderRadius={16} borderWidth={1} borderColor={color} backgroundColor={solid ? color : "transparent"} alignSelf="flex-start" marginTop={12} alignItems="center" gap={6}>
+      <XStack paddingHorizontal={14} height={34} borderRadius={17} borderWidth={solid ? 0 : 1} borderColor={color} backgroundColor={solid ? color : "transparent"} alignSelf="flex-start" marginTop={12} alignItems="center" gap={6}>
+        {solid && (color === T.accent || color === "#00A878") && <GradientFill radius={17} />}
         {icon && <Feather name={icon} size={12} color={solid ? "#FFFFFF" : color} />}
-        <TText fontFamily="Chirp-Bold" fontSize={11} color={solid ? "#FFFFFF" : color}>{label}</TText>
+        <TText fontFamily={F.b} fontSize={12} color={solid ? "#FFFFFF" : color}>{label}</TText>
       </XStack>
     </TouchableOpacity>
   );
 
-  const showInitialLoader = loading && supabaseAlerts.length === 0 && derivedPowerAlerts.length === 0;
+  const markRead = (id: string) => {
+    setReadIds((prev) => {
+      if (prev.has(id)) return prev;
+      const next = new Set(prev); next.add(id);
+      AsyncStorage.setItem(READ_KEY, JSON.stringify([...next])).then(notifyNotificationsChanged);
+      return next;
+    });
+  };
+
+  const openStromerItem = (item: any) => {
+    markRead(item.id);
+    if (item.postId) navigation.navigate("PostDetailScreen", { postId: item.postId });
+    else if (item.communityId) navigation.navigate("CommunityDetailScreen", { communityId: item.communityId, name: item.communityName });
+    else navigation.navigate("MainTabs", { screen: "Stromers" });
+  };
+
+  const showInitialLoader = loading && supabaseAlerts.length === 0 && derivedPowerAlerts.length === 0 && stromerItems.length === 0;
+
+  const FeaturedLabel = ({ color, bg, text, round, icon }: any) => (
+    <XStack alignItems="center" gap={8}>
+      <YStack width={28} height={28} borderRadius={round ? 14 : 9} backgroundColor={bg} justifyContent="center" alignItems="center">
+        {icon ? <Feather name={icon} size={13} color={color === "#FFFFFF" ? "#FFFFFF" : color} /> : <TText fontSize={8} fontFamily={F.b} color={color}>SOS</TText>}
+      </YStack>
+      <TText color={bg === T.danger || bg === T.accent ? (bg === T.danger ? T.danger : T.accentText) : (color === "#FFFFFF" ? T.ink : color)} fontSize={11} fontFamily={F.b} letterSpacing={0.8}>{text}</TText>
+    </XStack>
+  );
 
   return (
-    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg}>
-      <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg} />
+    <YStack flex={1} backgroundColor={T.page}>
+      <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} backgroundColor={T.page} />
       <SafeAreaView style={{ flex: 1 }}>
-        <XStack justifyContent="center" alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={20}>
-          <TText style={{ fontFamily: "SoraTitle-Bold", fontSize: 18 }} color={theme.textPrimary}>Notifications</TText>
-        </XStack>
+        <FreshHeader onMenu={menu.open} />
+
+        <YStack paddingHorizontal={18}>
+          <Title top={6} size={26}>Notifications</Title>
+        </YStack>
 
         {renderSegmentedControl()}
 
         {missingPhone && (
-          <TouchableOpacity onPress={() => navigation.navigate("LinkPhone")} style={{ marginHorizontal: 24, marginBottom: 16 }}>
-            <XStack backgroundColor={isDarkMode ? "rgba(245,158,11,0.12)" : "#FEF3C7"} borderRadius={16} padding={12} alignItems="center" gap={10}>
+          <TouchableOpacity onPress={() => navigation.navigate("LinkPhone")} style={{ marginHorizontal: 18, marginBottom: 14 }}>
+            <XStack backgroundColor={isDarkMode ? "rgba(245,158,11,0.12)" : "#FEF3C7"} borderRadius={20} padding={14} alignItems="center" gap={10}>
               <Feather name="alert-circle" size={16} color="#F59E0B" />
-              <TText flex={1} fontFamily="Chirp-Bold" fontSize={12} color={theme.textPrimary}>Verify your phone number so your contacts' SOS and journey alerts can reach you. Tap to add it.</TText>
+              <TText flex={1} fontFamily={F.m} fontSize={12.5} color={T.ink}>Verify your phone number so your contacts' SOS and journey alerts can reach you. Tap to add it.</TText>
             </XStack>
           </TouchableOpacity>
         )}
 
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 120 }}>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 130 }}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={T.accent} colors={[T.accent]} />}
+        >
           {showFeatured && (
-            <YStack backgroundColor={isDarkMode ? "#121A16" : "#FFFFFF"} borderRadius={24} marginBottom={24} borderWidth={1.5} borderColor={activeSosAlert ? "#EF4444" : activeJourneyAlert ? "#00C48A" : (isDarkMode ? "#2D3B34" : theme.divider)} overflow="hidden" shadowColor={activeSosAlert ? "#EF4444" : "#00C48A"} shadowOffset={{ width: 0, height: 4 }} shadowOpacity={0.12} shadowRadius={12} elevation={6}>
+            <YStack backgroundColor={T.card} borderRadius={28} marginBottom={22} borderWidth={1.5} borderColor={activeSosAlert ? T.danger : activeJourneyAlert ? T.accent : T.line} overflow="hidden" {...T.shadow}>
               {/* --- SOS half --- */}
-              {activeSosAlert && (
-                <YStack padding={18} backgroundColor={isDarkMode ? "rgba(239,68,68,0.06)" : "#FFF7F7"}>
+              {activeSosAlert ? (
+                <YStack padding={18} backgroundColor={isDarkMode ? "rgba(239,68,68,0.06)" : "#FFF7F6"}>
                   <XStack justifyContent="space-between" alignItems="center" marginBottom={10}>
-                    <XStack alignItems="center" gap={8}>
-                      <YStack width={26} height={26} borderRadius={7} backgroundColor="#EF4444" justifyContent="center" alignItems="center">
-                        <TText fontSize={8} fontFamily="Chirp-Heavy" color="#FFFFFF">SOS</TText>
-                      </YStack>
-                      <TText color="#EF4444" fontSize={10} fontFamily="Chirp-Bold" letterSpacing={1}>EMERGENCY · {activeSosAlert.time.toUpperCase()}</TText>
-                    </XStack>
+                    <FeaturedLabel color="#FFFFFF" bg={T.danger} text={`EMERGENCY · ${activeSosAlert.time.toUpperCase()}`} />
                     <TouchableOpacity onPress={() => handleDismissSos(activeSosAlert.id)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                      <Feather name="x" size={16} color={theme.textSecondary} />
+                      <Feather name="x" size={16} color={T.sub} />
                     </TouchableOpacity>
                   </XStack>
-                  <TText fontSize={15} fontFamily="Chirp-Heavy" color={theme.textPrimary} marginBottom={4}>{activeSosAlert.title}</TText>
-                  <TText fontSize={12} fontFamily="Chirp-Medium" color={theme.textSecondary} lineHeight={18} numberOfLines={3}>{activeSosAlert.body}</TText>
+                  <TText fontSize={17} fontFamily={F.b} color={T.ink} letterSpacing={-0.3} marginBottom={4}>{activeSosAlert.title}</TText>
+                  <TText fontSize={13} fontFamily={F.r} color={T.sub} lineHeight={19} numberOfLines={3}>{activeSosAlert.body}</TText>
                   {!!sharedWithText(activeSosAlert) && (
                     <XStack alignItems="center" gap={5} marginTop={6}>
-                      <Feather name="users" size={11} color={theme.textSecondary} />
-                      <TText fontSize={11} fontFamily="Chirp-Medium" color={theme.textSecondary}>{sharedWithText(activeSosAlert)}</TText>
+                      <Feather name="users" size={11} color={T.sub} />
+                      <TText fontSize={11.5} fontFamily={F.m} color={T.sub}>{sharedWithText(activeSosAlert)}</TText>
                     </XStack>
                   )}
                   <LocalSecurityTag item={activeSosAlert} />
-                  <TouchableOpacity onPress={() => openTracking(activeSosAlert, "sos")} style={{ marginTop: 12 }}>
-                    <XStack backgroundColor="#EF4444" borderRadius={14} paddingVertical={12} justifyContent="center" alignItems="center" gap={8}>
+                  <TouchableOpacity onPress={() => openTracking(activeSosAlert, "sos")} style={{ marginTop: 14 }}>
+                    <XStack backgroundColor={T.danger} borderRadius={20} height={50} justifyContent="center" alignItems="center" gap={8}>
                       <Feather name="map-pin" size={15} color="#FFFFFF" />
-                      <TText fontSize={14} fontFamily="Chirp-Bold" color="#FFFFFF">View Location</TText>
+                      <TText fontSize={15} fontFamily={F.b} color="#FFFFFF">View location</TText>
                     </XStack>
                   </TouchableOpacity>
                 </YStack>
-              )}
-
-              {!activeSosAlert && (
+              ) : (
                 <YStack padding={18}>
-                  <XStack alignItems="center" gap={8} marginBottom={8}>
-                    <YStack width={26} height={26} borderRadius={7} backgroundColor={isDarkMode ? "rgba(239,68,68,0.15)" : "#FEE2E2"} justifyContent="center" alignItems="center">
-                      <TText fontSize={8} fontFamily="Chirp-Heavy" color="#EF4444">SOS</TText>
-                    </YStack>
-                    <TText color="#EF4444" fontSize={10} fontFamily="Chirp-Bold" letterSpacing={1}>SOS ALERTS</TText>
-                  </XStack>
-                  <TText fontSize={14} fontFamily="Chirp-Heavy" color={theme.textPrimary} marginBottom={2}>No SOS alerts</TText>
-                  <TText fontSize={12} fontFamily="Chirp-Medium" color={theme.textSecondary} lineHeight={18}>
+                  <FeaturedLabel color={T.danger} bg={T.dangerSoft} text="SOS ALERTS" />
+                  <TText fontSize={15.5} fontFamily={F.b} color={T.ink} marginTop={10} marginBottom={2}>No SOS alerts</TText>
+                  <TText fontSize={12.5} fontFamily={F.r} color={T.sub} lineHeight={18}>
                     If someone who added you as an emergency contact sends an SOS, it appears here with their live location.
                   </TText>
-                  <XStack marginTop={12} backgroundColor={isDarkMode ? "#1A221E" : theme.soft} borderRadius={14} paddingVertical={12} justifyContent="center" alignItems="center" gap={8} opacity={0.7}>
-                    <Feather name="map-pin" size={15} color={theme.textSecondary} />
-                    <TText fontSize={14} fontFamily="Chirp-Bold" color={theme.textSecondary}>View Location</TText>
-                  </XStack>
                 </YStack>
               )}
 
-              <YStack height={1} backgroundColor={isDarkMode ? "#2D3B34" : theme.soft} />
+              <YStack height={1} backgroundColor={T.line} />
 
               {/* --- Journey share half --- */}
-              {activeJourneyAlert && (
+              {activeJourneyAlert ? (
                 <YStack padding={18}>
                   <XStack justifyContent="space-between" alignItems="center" marginBottom={10}>
-                    <XStack alignItems="center" gap={8}>
-                      <YStack width={26} height={26} borderRadius={13} backgroundColor="#00C48A" justifyContent="center" alignItems="center">
-                        <Feather name="navigation" size={12} color="#FFF" />
-                      </YStack>
-                      <TText color="#00C48A" fontSize={10} fontFamily="Chirp-Bold" letterSpacing={1}>JOURNEY SHARE · {activeJourneyAlert.time.toUpperCase()}</TText>
-                    </XStack>
+                    <FeaturedLabel color="#FFFFFF" bg={T.accent} round icon="navigation" text={`JOURNEY SHARE · ${activeJourneyAlert.time.toUpperCase()}`} />
                     <TouchableOpacity onPress={() => handleDismissSos(activeJourneyAlert.id)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                      <Feather name="x" size={16} color={theme.textSecondary} />
+                      <Feather name="x" size={16} color={T.sub} />
                     </TouchableOpacity>
                   </XStack>
-                  <TText fontSize={15} fontFamily="Chirp-Heavy" color={theme.textPrimary} marginBottom={4}>{activeJourneyAlert.title}</TText>
-                  <TText fontSize={12} fontFamily="Chirp-Medium" color={theme.textSecondary} lineHeight={18} numberOfLines={3}>{activeJourneyAlert.body}</TText>
+                  <TText fontSize={17} fontFamily={F.b} color={T.ink} letterSpacing={-0.3} marginBottom={4}>{activeJourneyAlert.title}</TText>
+                  <TText fontSize={13} fontFamily={F.r} color={T.sub} lineHeight={19} numberOfLines={3}>{activeJourneyAlert.body}</TText>
                   {!!sharedWithText(activeJourneyAlert) && (
                     <XStack alignItems="center" gap={5} marginTop={6}>
-                      <Feather name="users" size={11} color={theme.textSecondary} />
-                      <TText fontSize={11} fontFamily="Chirp-Medium" color={theme.textSecondary}>{sharedWithText(activeJourneyAlert)}</TText>
+                      <Feather name="users" size={11} color={T.sub} />
+                      <TText fontSize={11.5} fontFamily={F.m} color={T.sub}>{sharedWithText(activeJourneyAlert)}</TText>
                     </XStack>
                   )}
-                  <TouchableOpacity onPress={() => openTracking(activeJourneyAlert, "journey")} style={{ marginTop: 12 }}>
-                    <XStack backgroundColor="#00C48A" borderRadius={14} paddingVertical={12} justifyContent="center" alignItems="center" gap={8}>
-                      <Feather name="navigation" size={15} color="#FFFFFF" />
-                      <TText fontSize={14} fontFamily="Chirp-Bold" color="#FFFFFF">Follow the Journey</TText>
-                    </XStack>
+                  <TouchableOpacity onPress={() => openTracking(activeJourneyAlert, "journey")} style={{ marginTop: 14 }}>
+                    <GXStack backgroundColor={T.primary} borderRadius={20} height={50} justifyContent="center" alignItems="center" gap={8}>
+                      <Feather name="navigation" size={15} color={T.onPrimary} />
+                      <TText fontSize={15} fontFamily={F.b} color={T.onPrimary}>Follow the journey</TText>
+                    </GXStack>
                   </TouchableOpacity>
                 </YStack>
-              )}
-              {!activeJourneyAlert && (
+              ) : (
                 <YStack padding={18}>
-                  <XStack alignItems="center" gap={8} marginBottom={8}>
-                    <YStack width={26} height={26} borderRadius={13} backgroundColor={isDarkMode ? "rgba(0,196,138,0.15)" : "#ECFDF5"} justifyContent="center" alignItems="center">
-                      <Feather name="navigation" size={12} color="#00C48A" />
-                    </YStack>
-                    <TText color="#00C48A" fontSize={10} fontFamily="Chirp-Bold" letterSpacing={1}>JOURNEY SHARE</TText>
-                  </XStack>
-                  <TText fontSize={14} fontFamily="Chirp-Heavy" color={theme.textPrimary} marginBottom={2}>No journeys shared with you</TText>
-                  <TText fontSize={12} fontFamily="Chirp-Medium" color={theme.textSecondary} lineHeight={18}>
+                  <FeaturedLabel color={T.accentText} bg={T.accentSoft} round icon="navigation" text="JOURNEY SHARE" />
+                  <TText fontSize={15.5} fontFamily={F.b} color={T.ink} marginTop={10} marginBottom={2}>No journeys shared with you</TText>
+                  <TText fontSize={12.5} fontFamily={F.r} color={T.sub} lineHeight={18}>
                     When a contact or community shares a journey with you, you can follow their live movement from here.
                   </TText>
-                  <XStack marginTop={12} backgroundColor={isDarkMode ? "#1A221E" : theme.soft} borderRadius={14} paddingVertical={12} justifyContent="center" alignItems="center" gap={8} opacity={0.7}>
-                    <Feather name="navigation" size={15} color={theme.textSecondary} />
-                    <TText fontSize={14} fontFamily="Chirp-Bold" color={theme.textSecondary}>Follow the Journey</TText>
-                  </XStack>
                 </YStack>
               )}
             </YStack>
@@ -583,60 +657,85 @@ const NotificationsScreen = ({ navigation }: any) => {
 
           {showInitialLoader ? (
             <YStack alignItems="center" marginTop={60}>
-              <ActivityIndicator size="small" color="#00C48A" />
-              <TText marginTop={12} fontFamily="Chirp-Medium" fontSize={13} color={theme.textSecondary}>Loading notifications...</TText>
+              <ActivityIndicator size="small" color={T.accent} />
+              <TText marginTop={12} fontFamily={F.m} fontSize={13} color={T.sub}>Loading notifications…</TText>
             </YStack>
           ) : Object.keys(groupedNotifs).length === 0 && !showFeatured ? (
-            <YStack alignItems="center" marginTop={60}>
-              {activeTab === "Electricity" && devicesLoading ? <ActivityIndicator size="small" color="#00C48A" /> : (
+            <YStack alignItems="center" marginTop={50} paddingHorizontal={20}>
+              {activeTab === "Electricity" && devicesLoading ? <ActivityIndicator size="small" color={T.accent} /> : (
                 <>
-                  <Feather name="bell-off" size={32} color={theme.textSecondary} style={{ opacity: 0.5, marginBottom: 12 }} />
-                  <TText fontFamily="Chirp-Medium" fontSize={14} color={theme.textSecondary}>No notifications yet.</TText>
+                  <YStack width={72} height={72} borderRadius={36} backgroundColor={T.accentSoft} justifyContent="center" alignItems="center" marginBottom={14}>
+                    <Feather name={activeTab === "Stromers" ? "users" : "bell-off"} size={28} color={T.accentText} />
+                  </YStack>
+                  <TText fontFamily={F.b} fontSize={16} color={T.ink} marginBottom={4}>
+                    {activeTab === "Stromers" ? "No Stromers activity yet" : "No notifications yet"}
+                  </TText>
+                  <TText fontFamily={F.r} fontSize={13} color={T.sub} textAlign="center" lineHeight={19}>
+                    {activeTab === "Stromers"
+                      ? "New posts in the communities you're in, and comments or replies on your posts, show up here."
+                      : "You're all caught up."}
+                  </TText>
                 </>
               )}
             </YStack>
           ) : (
             ["Today", "Yesterday", "Earlier"].filter((key) => groupedNotifs[key]).map((groupKey) => (
-              <YStack key={groupKey} marginBottom={24}>
-                <TText fontSize={11} fontFamily="Chirp-Bold" letterSpacing={1.5} color={theme.textSecondary} marginBottom={12} marginLeft={4}>{groupKey.toUpperCase()}</TText>
-                {groupedNotifs[groupKey].map((item: any) => (
-                  <XStack key={item.id} backgroundColor={isDarkMode ? "#121A16" : "#FFFFFF"} borderRadius={20} padding={16} marginBottom={12} borderWidth={1} borderColor={isDarkMode ? "#2D3B34" : theme.divider} alignItems="flex-start" opacity={item.isUnread ? 1 : (isDarkMode ? 0.6 : 0.55)}>
-                    {renderCardIcon(item)}
-                    <YStack flex={1} marginTop={2}>
-                      <XStack justifyContent="space-between" alignItems="center" marginBottom={4}>
-                        <TText fontSize={15} fontFamily="Chirp-Heavy" color={theme.textPrimary} flex={1} marginRight={8} numberOfLines={1}>{item.title}</TText>
-                        <TText fontSize={11} fontFamily="Chirp-Medium" color={theme.textSecondary}>{item.time}</TText>
-                      </XStack>
-                      <TText fontSize={13} fontFamily="Chirp-Regular" color={theme.textSecondary} lineHeight={20} paddingRight={4}>{item.body}</TText>
+              <YStack key={groupKey} marginBottom={18}>
+                <Title top={4} size={17}>{groupKey}</Title>
+                {groupedNotifs[groupKey].map((item: any) => {
+                  const isStromer = item.category === "stromers";
+                  return (
+                    <TouchableOpacity key={item.id} activeOpacity={isStromer ? 0.85 : 1} disabled={!isStromer} onPress={() => openStromerItem(item)}>
+                      <XStack backgroundColor={T.card} borderRadius={24} padding={14} marginBottom={10} alignItems="flex-start" opacity={item.isUnread ? 1 : (isDarkMode ? 0.62 : 0.6)} {...T.shadow}>
+                        {renderCardIcon(item)}
+                        <YStack flex={1} marginTop={1}>
+                          <XStack justifyContent="space-between" alignItems="center" marginBottom={3}>
+                            <TText fontSize={14.5} fontFamily={F.b} color={T.ink} flex={1} marginRight={8} numberOfLines={isStromer ? 2 : 1}>{item.title}</TText>
+                            <TText fontSize={11.5} fontFamily={F.m} color={T.sub}>{item.time}</TText>
+                          </XStack>
+                          <TText fontSize={13} fontFamily={F.r} color={T.sub} lineHeight={19} paddingRight={4} numberOfLines={isStromer ? 3 : undefined}>{item.body}</TText>
 
-                      {!!sharedWithText(item) && <TText fontSize={11} fontFamily="Chirp-Medium" color={theme.textSecondary} marginTop={4}>{sharedWithText(item)}</TText>}
-                      {item.type === "sos" && <LocalSecurityTag item={item} />}
-                      {item.type === "community" && <ActionPill label="View Community" icon="users" color="#8B5CF6" solid onPress={() => {
-                        setReadIds((prev) => {
-                          if (prev.has(item.id)) return prev;
-                          const next = new Set(prev); next.add(item.id);
-                          AsyncStorage.setItem(READ_KEY, JSON.stringify([...next])).then(notifyNotificationsChanged);
-                          return next;
-                        });
-                        navigation.navigate("CommunitiesScreen");
-                      }} />}
-                      {item.type === "journey" && <ActionPill label="Follow the Journey" icon="navigation" color="#00C48A" solid onPress={() => openTracking(item, "journey")} />}
-                      {item.type === "delay" && <ActionPill label="View Location" icon="clock" color="#F59E0B" solid onPress={() => openTracking(item, "journey")} />}
-                      {item.type === "journey_end" && <ActionPill label="View Journey" icon="flag" color="#00C48A" onPress={() => openTracking(item, "journey")} />}
-                      {item.type === "location" && <ActionPill label="View Location" icon="map-pin" color="#3B82F6" onPress={() => openTracking(item, "location")} />}
-                      {item.type === "sos" && <ActionPill label="View Location" icon="alert-triangle" color="#EF4444" solid onPress={() => openTracking(item, "sos")} />}
-                      {(item.type === "outage" || item.type === "restored") && (
-                        <ActionPill label="View Status" color={item.userColor} onPress={() => navigation.navigate("CommunityZonesScreen", { areaId: item.deviceId, areaName: item.areaName })} />
-                      )}
-                    </YStack>
-                    {item.isUnread && <YStack width={8} height={8} borderRadius={4} backgroundColor="#00C48A" alignSelf="center" marginLeft={8} />}
-                  </XStack>
-                ))}
+                          {!!sharedWithText(item) && <TText fontSize={11.5} fontFamily={F.m} color={T.sub} marginTop={4}>{sharedWithText(item)}</TText>}
+                          {isStromer && !!item.communityName && (
+                            <XStack alignItems="center" gap={5} marginTop={6}>
+                              <Feather name="map-pin" size={11} color={T.accentText} />
+                              <TText fontSize={11.5} fontFamily={F.m} color={T.accentText} numberOfLines={1}>{item.communityName}</TText>
+                            </XStack>
+                          )}
+                          {item.type === "sos" && <LocalSecurityTag item={item} />}
+                          {isStromer && (
+                            <ActionPill
+                              label={item.postId ? (item.type === "stromer_post_comment" || item.type === "stromer_post_reply" ? "Reply" : "View post") : "Open"}
+                              icon={item.postId ? "message-circle" : "users"}
+                              color={item.userColor}
+                              solid
+                              onPress={() => openStromerItem(item)}
+                            />
+                          )}
+                          {item.type === "community" && <ActionPill label="View group" icon="users" color="#8B5CF6" solid onPress={() => {
+                            markRead(item.id);
+                            navigation.navigate("CommunitiesScreen");
+                          }} />}
+                          {item.type === "journey" && <ActionPill label="Follow the journey" icon="navigation" color={T.accent} solid onPress={() => openTracking(item, "journey")} />}
+                          {item.type === "delay" && <ActionPill label="View location" icon="clock" color="#F59E0B" solid onPress={() => openTracking(item, "journey")} />}
+                          {item.type === "journey_end" && <ActionPill label="View journey" icon="flag" color={T.accentText} onPress={() => openTracking(item, "journey")} />}
+                          {item.type === "location" && <ActionPill label="View location" icon="map-pin" color="#3B82F6" onPress={() => openTracking(item, "location")} />}
+                          {item.type === "sos" && <ActionPill label="View location" icon="alert-triangle" color={T.danger} solid onPress={() => openTracking(item, "sos")} />}
+                          {(item.type === "outage" || item.type === "restored") && (
+                            <ActionPill label="View status" color={item.type === "restored" ? T.accentText : item.userColor} onPress={() => navigation.navigate("CommunityZonesScreen", { areaId: item.deviceId, areaName: item.areaName })} />
+                          )}
+                        </YStack>
+                        {item.isUnread && <YStack width={9} height={9} borderRadius={5} backgroundColor={T.accent} alignSelf="center" marginLeft={8} />}
+                      </XStack>
+                    </TouchableOpacity>
+                  );
+                })}
               </YStack>
             ))
           )}
         </ScrollView>
       </SafeAreaView>
+      {menu.element}
     </YStack>
   );
 };

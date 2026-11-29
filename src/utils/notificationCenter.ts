@@ -1,6 +1,8 @@
 // src/utils/notificationCenter.ts
 // One source of truth for the Notifications tab badge.
 //  • Counts ONLY alerts addressed to me (never alerts sent to other people, never my own).
+//  • Counts Stromers activity: new posts in communities I joined, comments & replies on my posts,
+//    and every Stromers push notification I received (see getCommunityActivity).
 //  • Counts electricity events from the last 15 minutes.
 //  • Opening the Notifications tab clears the badge (and the app-icon badge).
 import { useEffect, useState } from "react";
@@ -10,6 +12,8 @@ import * as Notifications from "expo-notifications";
 import { supabase } from "../config/supabase";
 import { parseStromTimestamp } from "../hooks/useDeviceData";
 import { getMyIdentity, isAlertForMe } from "./myIdentity";
+import { loadFeed, loadComments, onCommunitiesChanged, Post, PostComment } from "./communities";
+import { getMyUserId } from "./chat";
 
 export const READ_KEY = "strompulse_read_alerts";
 export const DISMISSED_KEY = "strompulse_dismissed_alerts";
@@ -69,6 +73,13 @@ async function computeUnread(devices: any[]): Promise<number> {
     });
   }
 
+  try {
+    const activity = await getCommunityActivity();
+    activity.forEach((a) => {
+      if (new Date(a.createdAt).getTime() > seenAt && !read.has(a.id) && !dismissed.has(a.id)) count += 1;
+    });
+  } catch {}
+
   const now = Date.now();
   (devices || []).forEach((device: any) => {
     if (device.history) {
@@ -118,11 +129,13 @@ export function useUnreadNotificationCount(devices: any[]) {
     });
 
     const off = onNotificationsChanged(refresh);
+    const offCommunities = onCommunitiesChanged(refresh);
     const timer = setInterval(refresh, 30000);
     const appSub = AppState.addEventListener("change", (s) => { if (s === "active") refresh(); });
     return () => {
       mounted = false;
       off();
+      offCommunities();
       clearInterval(timer);
       appSub.remove();
       if (channel) supabase.removeChannel(channel);
@@ -130,4 +143,168 @@ export function useUnreadNotificationCount(devices: any[]) {
   }, [devices]);
 
   return count;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Stromers activity (communities) for the Notifications tab
+// ---------------------------------------------------------------------------------------------
+export type CommunityActivityKind = "post_new" | "post_alert" | "post_comment" | "post_reply" | "post_like" | "community";
+
+export type CommunityActivity = {
+  id: string;
+  kind: CommunityActivityKind;
+  title: string;
+  body: string;
+  createdAt: string;          // ISO
+  postId?: string | null;
+  communityId?: string | null;
+  communityName?: string | null;
+  actorName?: string | null;
+  source: "push" | "feed";
+};
+
+const PUSH_INBOX_KEY = "strompulse_stromer_push_inbox_v1";
+const ACTIVITY_CACHE_KEY = "strompulse_stromer_activity_v1";
+const ACTIVITY_TTL_MS = 60 * 1000;          // don't hit the server more than once a minute
+const POSTS_WINDOW_MS = 7 * 24 * 3600 * 1000;
+const COMMENTS_WINDOW_MS = 14 * 24 * 3600 * 1000;
+
+const isStromerPushType = (type: string, kind?: string) =>
+  kind !== "community_added" && (type.startsWith("post_") || type.startsWith("community") || type.startsWith("stromer"));
+
+const kindFromPushType = (type: string): CommunityActivityKind => {
+  if (type === "post_alert") return "post_alert";
+  if (type === "post_comment") return "post_comment";
+  if (type === "post_reply" || type === "comment_reply") return "post_reply";
+  if (type === "post_like") return "post_like";
+  if (type === "post_new") return "post_new";
+  return "community";
+};
+
+const userKey = async (base: string) => `${base}:${(await getMyUserId()) || "anon"}`;
+
+/**
+ * Saves a Stromers push (new post, comment, reply, like, ⚠️ alert…) so it shows in the Notifications
+ * tab even if it was never tapped. Safe to call more than once for the same notification.
+ */
+export async function recordCommunityPush(n: Notifications.Notification | null | undefined) {
+  try {
+    const content: any = n?.request?.content;
+    const data: any = content?.data || {};
+    const type = String(data.type || "");
+    if (!isStromerPushType(type, data.kind)) return;
+    const id = `push-${n?.request?.identifier || `${type}-${data.postId || ""}-${data.createdAt || ""}`}`;
+    const key = await userKey(PUSH_INBOX_KEY);
+    const list: CommunityActivity[] = JSON.parse((await AsyncStorage.getItem(key)) || "[]");
+    if (list.some((x) => x.id === id)) return;
+    const when = data.createdAt || (n?.date ? new Date(n.date).toISOString() : new Date().toISOString());
+    list.unshift({
+      id,
+      kind: kindFromPushType(type),
+      title: content?.title || "Stromers",
+      body: content?.body || "",
+      createdAt: when,
+      postId: data.postId || null,
+      communityId: data.communityId || null,
+      communityName: data.communityName || null,
+      actorName: data.senderName || data.authorName || null,
+      source: "push",
+    });
+    await AsyncStorage.setItem(key, JSON.stringify(list.slice(0, 150)));
+    activityMemo = null;
+    emit();
+  } catch {}
+}
+
+const postTitle = (p: Post) => ((p.title || "").length > 60 ? `${p.title.slice(0, 60)}…` : p.title);
+
+/** Builds activity straight from the server, so nothing is missed when a push didn't arrive. */
+async function activityFromServer(): Promise<CommunityActivity[]> {
+  const me = await getMyUserId();
+  if (!me) return [];
+  const now = Date.now();
+  const out: CommunityActivity[] = [];
+
+  // 1) New posts in communities I follow (not mine)
+  const feed = await loadFeed({ mode: "joined", sort: "new", limit: 30 });
+  feed.forEach((p) => {
+    if (p.is_mine || p.author_id === me) return;
+    if (now - new Date(p.created_at).getTime() > POSTS_WINDOW_MS) return;
+    const alert = p.tag === "alert";
+    out.push({
+      id: `stromer-post-${p.id}`,
+      kind: alert ? "post_alert" : "post_new",
+      title: alert ? `⚠️ Alert in ${p.community_name}` : `New post in ${p.community_name}`,
+      body: `${p.author_name}: ${postTitle(p)}`,
+      createdAt: p.created_at,
+      postId: p.id,
+      communityId: p.community_id,
+      communityName: p.community_name,
+      actorName: p.author_name,
+      source: "feed",
+    });
+  });
+
+  // 2) Comments on my posts, and replies to my comments on them
+  const myPosts = await loadFeed({ mode: "user", userId: me, sort: "new", limit: 12 }).catch(() => [] as Post[]);
+  const withComments = myPosts.filter((p) => p.comment_count > 0).slice(0, 8);
+  const lists = await Promise.all(
+    withComments.map((p) => loadComments(p.id).then((c) => ({ p, c })).catch(() => ({ p, c: [] as PostComment[] })))
+  );
+  lists.forEach(({ p, c }) => {
+    const myCommentIds = new Set(c.filter((x) => x.is_mine).map((x) => x.id));
+    c.forEach((cm) => {
+      if (cm.is_mine || cm.author_id === me) return;
+      if (now - new Date(cm.created_at).getTime() > COMMENTS_WINDOW_MS) return;
+      const isReply = !!cm.parent_id && myCommentIds.has(cm.parent_id);
+      out.push({
+        id: `stromer-comment-${cm.id}`,
+        kind: isReply ? "post_reply" : "post_comment",
+        title: isReply ? `${cm.author_name} replied to you` : `${cm.author_name} commented on your post`,
+        body: `"${String(cm.body || "").slice(0, 120)}" · ${postTitle(p)}`,
+        createdAt: cm.created_at,
+        postId: p.id,
+        communityId: p.community_id,
+        communityName: p.community_name,
+        actorName: cm.author_name,
+        source: "feed",
+      });
+    });
+  });
+  return out;
+}
+
+let activityMemo: { at: number; list: CommunityActivity[] } | null = null;
+let activityInFlight: Promise<CommunityActivity[]> | null = null;
+
+/** Everything that happened in my Stromers communities, newest first. */
+export async function getCommunityActivity(force = false): Promise<CommunityActivity[]> {
+  if (!force && activityMemo && Date.now() - activityMemo.at < ACTIVITY_TTL_MS) return activityMemo.list;
+  if (activityInFlight) return activityInFlight;
+  activityInFlight = (async () => {
+    const cacheKey = await userKey(ACTIVITY_CACHE_KEY);
+    let fromServer: CommunityActivity[] | null = null;
+    try {
+      fromServer = await activityFromServer();
+      AsyncStorage.setItem(cacheKey, JSON.stringify(fromServer.slice(0, 150))).catch(() => {});
+    } catch {}
+    if (!fromServer) {
+      // Offline: show what we found last time
+      try { fromServer = JSON.parse((await AsyncStorage.getItem(cacheKey)) || "[]"); } catch { fromServer = []; }
+    }
+    const server = fromServer || [];
+    let pushed: CommunityActivity[] = [];
+    try { pushed = JSON.parse((await AsyncStorage.getItem(await userKey(PUSH_INBOX_KEY))) || "[]"); } catch {}
+
+    // A push and the server can describe the same thing — keep the server's version
+    const samePost = (a: CommunityActivity, b: CommunityActivity) =>
+      !!a.postId && a.postId === b.postId &&
+      (a.kind === b.kind || ((a.kind === "post_new" || a.kind === "post_alert") && (b.kind === "post_new" || b.kind === "post_alert"))) &&
+      Math.abs(new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()) < 10 * 60 * 1000;
+    const list = [...server, ...pushed.filter((p) => !server.some((f) => samePost(f, p)))]
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    activityMemo = { at: Date.now(), list };
+    return list;
+  })();
+  try { return await activityInFlight; } finally { activityInFlight = null; }
 }

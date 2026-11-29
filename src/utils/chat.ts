@@ -515,6 +515,6 @@ export const chatDayLabel = (iso: string) => {
   return d.toLocaleDateString("en-US", { weekday: "long", day: "numeric", month: "long" });
 };
 
-const AVATAR_COLORS = ["#00C48A", "#3B82F6", "#8B5CF6", "#F59E0B", "#EF4444", "#0EA5E9", "#EC4899"];
+const AVATAR_COLORS = ["#00A878", "#3B82F6", "#8B5CF6", "#F59E0B", "#EF4444", "#0EA5E9", "#EC4899"];
 export const avatarColor = (seed: string) =>
   AVATAR_COLORS[Math.abs([...(seed || "?")].reduce((a, c) => a + c.charCodeAt(0), 0)) % AVATAR_COLORS.length];

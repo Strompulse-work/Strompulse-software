@@ -4,7 +4,7 @@ import MapView, { Marker, Circle, PROVIDER_GOOGLE } from "react-native-maps";
 import { useTheme } from "../theme/ThemeContext";
 
 const STATUS_COLORS = {
-  online: { solid: "#00C48A", coverage: "rgba(0, 196, 138, 0.25)" },
+  online: { solid: "#00A878", coverage: "rgba(0,168,120, 0.25)" },
   checking: { solid: "#F59E0B", coverage: "rgba(245, 158, 11, 0.25)" },
   offline: { solid: "#EF4444", coverage: "rgba(239, 68, 68, 0.25)" },
 };
@@ -113,7 +113,7 @@ const CustomMapView = ({
           styles.legendContainer, 
           { 
             backgroundColor: isDarkMode ? "rgba(18, 26, 22, 0.95)" : "rgba(255, 255, 255, 0.95)",
-            borderColor: isDarkMode ? "#2D3B34" : "#F1F5F9"
+            borderColor: isDarkMode ? "#252C28" : "#F1F5F9"
           }
         ]}>
           <View style={styles.legendRow}>

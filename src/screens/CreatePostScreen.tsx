@@ -5,13 +5,14 @@ import {
   StatusBar, SafeAreaView, Platform, TouchableOpacity, TextInput, ActivityIndicator, Alert, ScrollView, Image, Switch,
   KeyboardAvoidingView, BackHandler,
 } from "react-native";
+import { GradientFill } from "../components/GreenGradient";
 import { XStack, YStack, Text as TText } from "tamagui";
 import { Feather } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { useFocusEffect } from "@react-navigation/native";
 import {
   Community, Post, PostCategory, PostTag, PostMedia, PickedAsset, CATEGORIES, TAGS, myCommunities, createPost, editPost,
-  uploadMedia, hasAcceptedGuidelines, looksAbusive, communityErrorMessage, MAX_IMAGES, MAX_VIDEO_SECONDS, MAX_FILE_MB,
+  uploadMedia, hasAcceptedGuidelines, acceptGuidelines, looksAbusive, communityErrorMessage, MAX_IMAGES, MAX_VIDEO_SECONDS, MAX_FILE_MB,
 } from "../utils/communities";
 import { useCColors, GREEN, CommunityIcon } from "../components/community/ui";
 
@@ -35,7 +36,6 @@ const CreatePostScreen = ({ navigation, route }: any) => {
     (editing?.media || []).map((m, i) => ({ saved: m, type: m.type, uri: m.url, key: `s${i}` }))
   );
   const [commentsEnabled, setCommentsEnabled] = useState(editing ? editing.comments_enabled : true);
-  const [guidelinesOk, setGuidelinesOk] = useState<boolean | null>(editing ? true : null);
   const [loadingCommunities, setLoadingCommunities] = useState(!editing);
   const [posting, setPosting] = useState(false);
   const [progress, setProgress] = useState("");
@@ -51,10 +51,12 @@ const CreatePostScreen = ({ navigation, route }: any) => {
       .finally(() => setLoadingCommunities(false));
   }, []);
 
-  // Re-check after coming back from the guidelines screen
-  useFocusEffect(useCallback(() => {
-    if (!editing) hasAcceptedGuidelines().then(setGuidelinesOk);
-  }, []));
+  // No "agree to the guidelines" step: the server still needs the acceptance recorded,
+  // so it's done quietly in the background (the guidelines stay readable from each community).
+  const ensureGuidelines = async () => {
+    try { if (!(await hasAcceptedGuidelines())) await acceptGuidelines(); } catch {}
+  };
+  useEffect(() => { if (!editing) ensureGuidelines(); }, []);
 
   const dirty = useMemo(() => {
     if (!editing) return !!(title.trim() || body.trim() || attachments.length);
@@ -115,7 +117,7 @@ const CreatePostScreen = ({ navigation, route }: any) => {
   const removeAttachment = (key: string) => setAttachments((prev) => prev.filter((a) => a.key !== key));
 
   // ---------- submit ----------
-  const valid = !!communityId && !!category && title.trim().length >= 3 && guidelinesOk !== false;
+  const valid = !!communityId && !!category && title.trim().length >= 3;
 
   const submit = async () => {
     if (!communityId) { Alert.alert("Choose a community", "Pick where to post."); return; }
@@ -125,7 +127,6 @@ const CreatePostScreen = ({ navigation, route }: any) => {
       Alert.alert("Please edit your post", "It contains words that aren't allowed in StromPulse communities.");
       return;
     }
-    if (!editing && !guidelinesOk) { navigation.navigate("StromerGuidelinesScreen", { requireAccept: true }); return; }
     if (tag === "alert" && !editing) {
       const go = await new Promise<boolean>((resolve) =>
         Alert.alert("Send as ⚠️ Alert?", "Every member of this community gets a push notification. Only use Alerts for urgent, real situations.", [
@@ -148,6 +149,7 @@ const CreatePostScreen = ({ navigation, route }: any) => {
         media.push(await uploadMedia(a.local!));
       }
       setProgress(editing ? "Saving…" : "Posting…");
+      if (!editing) await ensureGuidelines();
       if (editing) {
         const kept = new Set(media.map((m) => m.path).filter(Boolean));
         const removed = editing.media.map((m) => m.path).filter((p): p is string => !!p && !kept.has(p));
@@ -158,12 +160,7 @@ const CreatePostScreen = ({ navigation, route }: any) => {
         navigation.replace("PostDetailScreen", { postId: id, justPosted: true });
       }
     } catch (e: any) {
-      if (/guidelines_required/.test(String(e?.message))) {
-        setGuidelinesOk(false);
-        navigation.navigate("StromerGuidelinesScreen", { requireAccept: true });
-      } else {
-        Alert.alert(editing ? "Couldn't save" : "Couldn't post", communityErrorMessage(e));
-      }
+      Alert.alert(editing ? "Couldn't save" : "Couldn't post", communityErrorMessage(e));
     } finally {
       setPosting(false);
       setProgress("");
@@ -188,7 +185,7 @@ const CreatePostScreen = ({ navigation, route }: any) => {
           <TouchableOpacity onPress={confirmLeave} style={{ padding: 6 }}><Feather name="x" size={23} color={c.text} /></TouchableOpacity>
           <TText flex={1} fontFamily="Chirp-Heavy" fontSize={17} color={c.text} marginLeft={10}>{editing ? "Edit post" : "Create post"}</TText>
           <TouchableOpacity onPress={submit} disabled={!valid || posting}>
-            <XStack backgroundColor={valid ? GREEN : c.divider} borderRadius={20} paddingHorizontal={18} paddingVertical={9} minWidth={78} justifyContent="center">
+            <XStack backgroundColor={valid ? GREEN : c.divider} borderRadius={20} paddingHorizontal={18} paddingVertical={9} minWidth={78} justifyContent="center">{(valid) && <GradientFill radius={20} />}
               {posting ? <ActivityIndicator size="small" color="#FFF" /> : <TText fontFamily="Chirp-Bold" fontSize={14} color="#FFF">{editing ? "Save" : "Post"}</TText>}
             </XStack>
           </TouchableOpacity>
@@ -202,20 +199,6 @@ const CreatePostScreen = ({ navigation, route }: any) => {
 
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
           <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
-            {/* Guidelines gate */}
-            {!editing && guidelinesOk === false && (
-              <TouchableOpacity onPress={() => navigation.navigate("StromerGuidelinesScreen", { requireAccept: true })} style={{ marginTop: 14 }}>
-                <XStack backgroundColor={c.isDarkMode ? "rgba(245,158,11,0.12)" : "#FEF3C7"} borderRadius={16} padding={14} alignItems="center" gap={12}>
-                  <Feather name="book-open" size={18} color="#B45309" />
-                  <YStack flex={1}>
-                    <TText fontFamily="Chirp-Heavy" fontSize={13} color={c.isDarkMode ? "#FBBF24" : "#92400E"}>Read the STROMER guidelines first</TText>
-                    <TText fontFamily="Chirp-Medium" fontSize={12} color={c.isDarkMode ? "#FCD34D" : "#92400E"}>Posts must be about electricity, security or safety — no unrelated or abusive content.</TText>
-                  </YStack>
-                  <Feather name="chevron-right" size={18} color="#B45309" />
-                </XStack>
-              </TouchableOpacity>
-            )}
-
             {/* Community */}
             <Label>POST IN</Label>
             {editing ? (
@@ -239,7 +222,7 @@ const CreatePostScreen = ({ navigation, route }: any) => {
                   const on = m.id === communityId;
                   return (
                     <TouchableOpacity key={m.id} onPress={() => setCommunityId(m.id!)}>
-                      <XStack alignItems="center" gap={8} backgroundColor={on ? GREEN : c.cardBg} borderWidth={1} borderColor={on ? GREEN : c.divider} borderRadius={20} paddingLeft={6} paddingRight={14} paddingVertical={6}>
+                      <XStack alignItems="center" gap={8} backgroundColor={on ? GREEN : c.cardBg} borderWidth={1} borderColor={on ? GREEN : c.divider} borderRadius={20} paddingLeft={6} paddingRight={14} paddingVertical={6}>{(on) && <GradientFill radius={20} />}
                         <YStack width={26} height={26} borderRadius={13} backgroundColor={on ? "rgba(255,255,255,0.25)" : c.greenSoft} justifyContent="center" alignItems="center">
                           <Feather name="users" size={12} color={on ? "#FFF" : GREEN} />
                         </YStack>
@@ -313,7 +296,7 @@ const CreatePostScreen = ({ navigation, route }: any) => {
             <Label right={hasVideo ? "1 video" : `${imageCount}/${MAX_IMAGES} photos`}>PHOTOS & VIDEO</Label>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
               {attachments.map((a) => (
-                <YStack key={a.key} width={92} height={92} borderRadius={14} overflow="hidden" backgroundColor={a.type === "video" ? "#0B0F0D" : c.soft}>
+                <YStack key={a.key} width={92} height={92} borderRadius={14} overflow="hidden" backgroundColor={a.type === "video" ? "#0E110F" : c.soft}>
                   {a.type === "image" ? (
                     <Image source={{ uri: a.uri }} style={{ width: 92, height: 92 }} />
                   ) : (

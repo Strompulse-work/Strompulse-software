@@ -16,10 +16,10 @@ import {
 
 const SafetySettingsScreen = ({ navigation }: any) => {
   const { theme, isDarkMode } = useTheme();
-  const cardBg = isDarkMode ? "#121A16" : "#FFFFFF";
-  const cardBorder = isDarkMode ? "#2D3B34" : theme.soft;
-  const inputBg = isDarkMode ? "#1A221E" : theme.softAlt;
-  const inputBorder = isDarkMode ? "#2D3B34" : theme.divider;
+  const cardBg = isDarkMode ? "#171C19" : "#FFFFFF";
+  const cardBorder = isDarkMode ? "#252C28" : theme.soft;
+  const inputBg = isDarkMode ? "#1F2622" : theme.softAlt;
+  const inputBorder = isDarkMode ? "#252C28" : theme.divider;
 
   const [settings, setSettings] = useState<SecuritySettings>(DEFAULT_SECURITY_SETTINGS);
   const [userName, setUserName] = useState("Stromer");
@@ -122,7 +122,7 @@ const SafetySettingsScreen = ({ navigation }: any) => {
         <TText fontFamily="Chirp-Bold" fontSize={15} color={theme.textPrimary} marginBottom={2}>{title}</TText>
         <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary} lineHeight={17}>{subtitle}</TText>
       </YStack>
-      <Switch trackColor={{ false: inputBorder, true: "#00C48A" }} thumbColor="#FFFFFF" onValueChange={onChange} value={value} />
+      <Switch trackColor={{ false: inputBorder, true: "#00A878" }} thumbColor="#FFFFFF" onValueChange={onChange} value={value} />
     </XStack>
   );
 
@@ -141,7 +141,7 @@ const SafetySettingsScreen = ({ navigation }: any) => {
   ];
 
   return (
-    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg}>
+    <YStack flex={1} backgroundColor={isDarkMode ? "#0E110F" : theme.pageBg}>
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
       <SafeAreaView style={{ flex: 1 }}>
         <XStack alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={24}>
@@ -159,7 +159,7 @@ const SafetySettingsScreen = ({ navigation }: any) => {
           {/* 1. EMERGENCY CONTACTS (top) — same card as the old one on the Safety screen */}
           <SectionLabel>EMERGENCY CONTACTS</SectionLabel>
           <TouchableOpacity activeOpacity={0.9} onPress={() => navigation.navigate("ContactsScreen")}>
-            <YStack backgroundColor={cardBg} borderRadius={24} paddingVertical={16} paddingHorizontal={18} borderWidth={1} borderColor="#00C48A" marginBottom={12}>
+            <YStack backgroundColor={cardBg} borderRadius={24} paddingVertical={16} paddingHorizontal={18} borderWidth={1} borderColor="#00A878" marginBottom={12}>
               <XStack justifyContent="space-between" alignItems="flex-start" marginBottom={14}>
                 <YStack flex={1}>
                   <XStack alignItems="center" marginBottom={4}>
@@ -168,7 +168,7 @@ const SafetySettingsScreen = ({ navigation }: any) => {
                   </XStack>
                   <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary}>{emergencyContacts.length} of 3 contacts will be alerted{settings.addLocalSecurityToSos && settings.localSecurityPhone ? " + local security" : ""}</TText>
                 </YStack>
-                <TText fontFamily="Chirp-Bold" fontSize={13} color="#00C48A">Manage</TText>
+                <TText fontFamily="Chirp-Bold" fontSize={13} color="#00A878">Manage</TText>
               </XStack>
               <XStack gap={16} alignItems="center">
                 {emergencyContacts.slice(0, 3).map((contact, i) => (
@@ -182,7 +182,7 @@ const SafetySettingsScreen = ({ navigation }: any) => {
                 {emergencyContacts.length < 3 && (
                   <YStack alignItems="center">
                     <YStack width={48} height={48} borderRadius={24} backgroundColor={inputBg} justifyContent="center" alignItems="center" marginBottom={6} borderWidth={1} borderColor={inputBorder} borderStyle="dashed">
-                      <Feather name="plus" size={18} color="#00C48A" />
+                      <Feather name="plus" size={18} color="#00A878" />
                     </YStack>
                     <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary}>Add</TText>
                   </YStack>
@@ -199,7 +199,7 @@ const SafetySettingsScreen = ({ navigation }: any) => {
 
           <TouchableOpacity activeOpacity={0.9} onPress={() => navigation.navigate("CommunitiesScreen")}>
             <XStack backgroundColor={cardBg} borderRadius={18} borderWidth={1} borderColor={cardBorder} paddingVertical={12} paddingHorizontal={16} alignItems="center" marginBottom={32}>
-              <Feather name="users" size={16} color="#00C48A" style={{ marginRight: 10 }} />
+              <Feather name="users" size={16} color="#00A878" style={{ marginRight: 10 }} />
               <TText flex={1} fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary}>Also alert a whole community on SOS — turn it on inside the group.</TText>
               <Feather name="chevron-right" size={16} color={theme.textSecondary} />
             </XStack>
@@ -208,7 +208,7 @@ const SafetySettingsScreen = ({ navigation }: any) => {
           {/* 2. ALERT DELIVERY */}
           <SectionLabel>ALERT DELIVERY METHODS</SectionLabel>
           <YStack backgroundColor={cardBg} borderRadius={24} borderWidth={1} borderColor={cardBorder} marginBottom={12}>
-            <ToggleRow icon="bell" iconColor="#00C48A" iconBg={isDarkMode ? "rgba(0,196,138,0.1)" : "#ECFDF5"} title="StromPulse In-App" subtitle="Instant alert to contacts who use StromPulse" value={settings.notifyInApp} onChange={(v: boolean) => update({ notifyInApp: v })} />
+            <ToggleRow icon="bell" iconColor="#00A878" iconBg={isDarkMode ? "rgba(0,168,120,0.1)" : "#ECFDF5"} title="StromPulse In-App" subtitle="Instant alert to contacts who use StromPulse" value={settings.notifyInApp} onChange={(v: boolean) => update({ notifyInApp: v })} />
             <ToggleRow icon="message-circle" iconColor="#22C55E" iconBg={isDarkMode ? "rgba(34,197,94,0.1)" : "#F0FDF4"} title="WhatsApp (Online)" subtitle="Used when you have internet. Unlimited." value={settings.notifyWhatsApp} onChange={(v: boolean) => update({ notifyWhatsApp: v })} />
             <ToggleRow isLast icon="message-square" iconColor="#3B82F6" iconBg={isDarkMode ? "rgba(59,130,246,0.1)" : "#EFF6FF"} title="SMS (Offline)" subtitle={`Used with no internet. ${smsQuota.remaining} of ${smsQuota.limit} SMS SOS alerts left this month.`} value={settings.notifySms} onChange={(v: boolean) => update({ notifySms: v })} />
           </YStack>
@@ -225,7 +225,7 @@ const SafetySettingsScreen = ({ navigation }: any) => {
             <NumberInput label="Police" icon="shield" iconColor="#3B82F6" value={policeNumber} onChangeText={setPoliceNumber} onBlur={() => saveNumber("policeNumber", policeNumber, setPoliceNumber)} />
             <NumberInput label="Ambulance" icon="plus-circle" iconColor="#EF4444" value={ambulanceNumber} onChangeText={setAmbulanceNumber} onBlur={() => saveNumber("ambulanceNumber", ambulanceNumber, setAmbulanceNumber)} />
             <TouchableOpacity onPress={() => { setPoliceNumber(DEFAULT_EMERGENCY_NUMBER); setAmbulanceNumber(DEFAULT_EMERGENCY_NUMBER); update({ policeNumber: DEFAULT_EMERGENCY_NUMBER, ambulanceNumber: DEFAULT_EMERGENCY_NUMBER }); }}>
-              <TText fontFamily="Chirp-Bold" fontSize={12} color="#00C48A" marginTop={4}>Reset both to {DEFAULT_EMERGENCY_NUMBER}</TText>
+              <TText fontFamily="Chirp-Bold" fontSize={12} color="#00A878" marginTop={4}>Reset both to {DEFAULT_EMERGENCY_NUMBER}</TText>
             </TouchableOpacity>
           </YStack>
 
@@ -251,8 +251,8 @@ const SafetySettingsScreen = ({ navigation }: any) => {
                     const selected = secPhone === c.phone;
                     return (
                       <TouchableOpacity key={c.id || c.phone} onPress={() => pickLocalSecurityFromContacts(c)}>
-                        <YStack paddingHorizontal={14} paddingVertical={8} borderRadius={16} borderWidth={1} borderColor={selected ? "#00C48A" : inputBorder} backgroundColor={selected ? "rgba(0,196,138,0.1)" : "transparent"}>
-                          <TText fontFamily="Chirp-Bold" fontSize={12} color={selected ? "#00C48A" : theme.textSecondary}>{c.name.split(" ")[0]}</TText>
+                        <YStack paddingHorizontal={14} paddingVertical={8} borderRadius={16} borderWidth={1} borderColor={selected ? "#00A878" : inputBorder} backgroundColor={selected ? "rgba(0,168,120,0.1)" : "transparent"}>
+                          <TText fontFamily="Chirp-Bold" fontSize={12} color={selected ? "#00A878" : theme.textSecondary}>{c.name.split(" ")[0]}</TText>
                         </YStack>
                       </TouchableOpacity>
                     );
@@ -274,7 +274,7 @@ const SafetySettingsScreen = ({ navigation }: any) => {
                     : "Also alert your local security contact every time you send SOS."}
                 </TText>
               </YStack>
-              <Switch trackColor={{ false: inputBorder, true: "#00C48A" }} thumbColor="#FFFFFF" onValueChange={toggleLocalSecurityInSos} value={!!settings.addLocalSecurityToSos} />
+              <Switch trackColor={{ false: inputBorder, true: "#00A878" }} thumbColor="#FFFFFF" onValueChange={toggleLocalSecurityInSos} value={!!settings.addLocalSecurityToSos} />
             </XStack>
           </YStack>
 
@@ -289,8 +289,8 @@ const SafetySettingsScreen = ({ navigation }: any) => {
                 const selected = settings.autoShareFrequency === opt.value;
                 return (
                   <TouchableOpacity key={opt.value} style={{ flex: 1 }} onPress={() => update({ autoShareFrequency: opt.value })}>
-                    <YStack backgroundColor={selected ? "rgba(0,196,138,0.1)" : "transparent"} borderWidth={1} borderColor={selected ? "#00C48A" : inputBorder} paddingVertical={12} borderRadius={12} alignItems="center">
-                      <TText fontFamily="Chirp-Bold" fontSize={12} color={selected ? "#00C48A" : theme.textSecondary}>{opt.label}</TText>
+                    <YStack backgroundColor={selected ? "rgba(0,168,120,0.1)" : "transparent"} borderWidth={1} borderColor={selected ? "#00A878" : inputBorder} paddingVertical={12} borderRadius={12} alignItems="center">
+                      <TText fontFamily="Chirp-Bold" fontSize={12} color={selected ? "#00A878" : theme.textSecondary}>{opt.label}</TText>
                     </YStack>
                   </TouchableOpacity>
                 );
@@ -345,7 +345,7 @@ const SafetySettingsScreen = ({ navigation }: any) => {
           {/* 8. PRIVACY */}
           <SectionLabel>PRIVACY</SectionLabel>
           <YStack backgroundColor={cardBg} borderRadius={24} borderWidth={1} borderColor={cardBorder} marginBottom={32}>
-            <ToggleRow isLast icon="map-pin" iconColor="#00C48A" iconBg={isDarkMode ? "rgba(0,196,138,0.1)" : "#ECFDF5"} title="Include Location in Alerts" subtitle="Adds your location link to SOS and journey alerts" value={settings.locationSharing} onChange={(v: boolean) => update({ locationSharing: v })} />
+            <ToggleRow isLast icon="map-pin" iconColor="#00A878" iconBg={isDarkMode ? "rgba(0,168,120,0.1)" : "#ECFDF5"} title="Include Location in Alerts" subtitle="Adds your location link to SOS and journey alerts" value={settings.locationSharing} onChange={(v: boolean) => update({ locationSharing: v })} />
           </YStack>
 
           {/* 9. BACKGROUND TRIGGER (premium) */}

@@ -4,6 +4,7 @@ import {
   FlatList, TextInput, ActivityIndicator, Share
 } from "react-native";
 import { XStack, YStack, Text as TText } from "tamagui";
+import { GXStack, GYStack, GradientFill } from "../components/GreenGradient";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useTheme } from "../theme/ThemeContext";
 import * as Contacts from "expo-contacts";
@@ -20,9 +21,9 @@ const STROMPULSE_USERS_TABLE = "profiles";
 const STROMPULSE_PHONE_COLUMN = "phone";
 const MAX_EMERGENCY = 3;
 
-const COLORS = ["#00C48A", "#3B82F6", "#8B5CF6", "#F59E0B", "#EF4444"];
+const COLORS = ["#00A878", "#3B82F6", "#8B5CF6", "#F59E0B", "#EF4444"];
 const BGS_LIGHT = ["#ECFDF5", "#DBEAFE", "#F3E8FF", "#FEF3C7", "#FEE2E2"];
-const BGS_DARK = ["rgba(0,196,138,0.15)", "rgba(59,130,246,0.15)", "rgba(139,92,246,0.15)", "rgba(245,158,11,0.15)", "rgba(239,68,68,0.15)"];
+const BGS_DARK = ["rgba(0,168,120,0.15)", "rgba(59,130,246,0.15)", "rgba(139,92,246,0.15)", "rgba(245,158,11,0.15)", "rgba(239,68,68,0.15)"];
 
 const phoneKey = (phone: string) => normalizePhone(phone, false);
 
@@ -56,8 +57,8 @@ const lookupStrompulseUsers = async (phones: string[]): Promise<Record<string, s
 
 const ContactsScreen = ({ navigation }: any) => {
   const { theme, isDarkMode } = useTheme();
-  const cardBg = isDarkMode ? "#121A16" : "#FFFFFF";
-  const divider = isDarkMode ? "#2D3B34" : theme.divider;
+  const cardBg = isDarkMode ? "#171C19" : "#FFFFFF";
+  const divider = isDarkMode ? "#252C28" : theme.divider;
 
   const [savedContacts, setSavedContacts] = useState<any[]>([]);
   const [phoneContacts, setPhoneContacts] = useState<any[]>([]);
@@ -242,9 +243,9 @@ const ContactsScreen = ({ navigation }: any) => {
   };
 
   const StrompulseBadge = () => (
-    <XStack alignItems="center" gap={4} backgroundColor={isDarkMode ? "rgba(0,196,138,0.15)" : "#ECFDF5"} paddingHorizontal={6} paddingVertical={2} borderRadius={6} alignSelf="flex-start" marginTop={4}>
-      <Feather name="zap" size={9} color="#00C48A" />
-      <TText fontSize={9} fontFamily="Chirp-Bold" color="#00C48A" letterSpacing={0.4}>ON STROMPULSE</TText>
+    <XStack alignItems="center" gap={4} backgroundColor={isDarkMode ? "rgba(0,168,120,0.15)" : "#ECFDF5"} paddingHorizontal={6} paddingVertical={2} borderRadius={6} alignSelf="flex-start" marginTop={4}>
+      <Feather name="zap" size={9} color="#00A878" />
+      <TText fontSize={9} fontFamily="Chirp-Bold" color="#00A878" letterSpacing={0.4}>ON STROMPULSE</TText>
     </XStack>
   );
 
@@ -259,7 +260,7 @@ const ContactsScreen = ({ navigation }: any) => {
   const otherList = savedContacts.filter((c) => !c.isEmergency);
 
   const renderSavedRow = (contact: any) => (
-    <XStack key={contact.id} backgroundColor={cardBg} borderRadius={20} padding={16} alignItems="center" borderWidth={contact.isEmergency ? 1.5 : 1} borderColor={contact.isEmergency ? "#00C48A" : divider} marginBottom={12}>
+    <XStack key={contact.id} backgroundColor={cardBg} borderRadius={20} padding={16} alignItems="center" borderWidth={contact.isEmergency ? 1.5 : 1} borderColor={contact.isEmergency ? "#00A878" : divider} marginBottom={12}>
       <YStack marginRight={14} position="relative">
         <Avatar c={contact} />
         {contact.isEmergency && (
@@ -278,8 +279,8 @@ const ContactsScreen = ({ navigation }: any) => {
         )}
       </YStack>
       <YStack alignItems="center" marginRight={12}>
-        <TText fontSize={9} fontFamily="Chirp-Bold" color={contact.isEmergency ? "#00C48A" : theme.textSecondary} marginBottom={4} letterSpacing={0.5}>SOS ALERT</TText>
-        <Switch value={!!contact.isEmergency} onValueChange={() => toggleEmergency(contact.id)} trackColor={{ false: divider, true: "#00C48A" }} thumbColor="#FFFFFF" />
+        <TText fontSize={9} fontFamily="Chirp-Bold" color={contact.isEmergency ? "#00A878" : theme.textSecondary} marginBottom={4} letterSpacing={0.5}>SOS ALERT</TText>
+        <Switch value={!!contact.isEmergency} onValueChange={() => toggleEmergency(contact.id)} trackColor={{ false: divider, true: "#00A878" }} thumbColor="#FFFFFF" />
       </YStack>
       <TouchableOpacity hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} onPress={() => removeContact(contact.id)}>
         <Feather name="trash-2" size={18} color={theme.textSecondary} />
@@ -290,7 +291,7 @@ const ContactsScreen = ({ navigation }: any) => {
   const Header = (
     <>
       <XStack alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={20}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: isDarkMode ? "#1A221E" : "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: divider }}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: isDarkMode ? "#1F2622" : "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: divider }}>
           <Feather name="chevron-left" size={20} color={theme.textPrimary} />
         </TouchableOpacity>
         <YStack marginLeft={16}>
@@ -304,7 +305,7 @@ const ContactsScreen = ({ navigation }: any) => {
           const isActive = activeTab === tab;
           return (
             <TouchableOpacity key={tab} activeOpacity={0.8} onPress={() => setActiveTab(tab)} style={{ flex: 1 }}>
-              <XStack paddingVertical={12} borderRadius={16} borderWidth={1.5} borderColor={isActive ? "#00C48A" : divider} backgroundColor={isActive ? "#00C48A" : cardBg} alignItems="center" justifyContent="center" gap={6}>
+              <XStack paddingVertical={12} borderRadius={16} borderWidth={1.5} borderColor={isActive ? "#00A878" : divider} backgroundColor={isActive ? "#00A878" : cardBg} alignItems="center" justifyContent="center" gap={6}>{(isActive) && <GradientFill radius={16} />}
                 <Feather name={tab === "My Network" ? "users" : "book"} size={14} color={isActive ? "#FFF" : theme.textSecondary} />
                 <TText fontFamily="Chirp-Bold" fontSize={12} color={isActive ? "#FFF" : theme.textSecondary}>{tab === "My Network" ? `My Network (${savedContacts.length})` : "Phone Contacts"}</TText>
               </XStack>
@@ -316,7 +317,7 @@ const ContactsScreen = ({ navigation }: any) => {
   );
 
   return (
-    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg}>
+    <YStack flex={1} backgroundColor={isDarkMode ? "#0E110F" : theme.pageBg}>
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
       <SafeAreaView style={{ flex: 1 }}>
         {Header}
@@ -324,18 +325,18 @@ const ContactsScreen = ({ navigation }: any) => {
         {activeTab === "Phone Contacts" ? (
           <YStack flex={1}>
             <TouchableOpacity activeOpacity={0.8} onPress={openContactPicker} style={{ marginHorizontal: 24, marginBottom: 12 }}>
-              <XStack backgroundColor={cardBg} borderRadius={16} padding={14} alignItems="center" justifyContent="center" borderWidth={1} borderColor="#00C48A" borderStyle="dashed" gap={8}>
-                <Feather name="plus" size={16} color="#00C48A" />
-                <TText fontSize={14} fontFamily="Chirp-Bold" color="#00C48A">Add from Phonebook</TText>
+              <XStack backgroundColor={cardBg} borderRadius={16} padding={14} alignItems="center" justifyContent="center" borderWidth={1} borderColor="#00A878" borderStyle="dashed" gap={8}>
+                <Feather name="plus" size={16} color="#00A878" />
+                <TText fontSize={14} fontFamily="Chirp-Bold" color="#00A878">Add from Phonebook</TText>
               </XStack>
             </TouchableOpacity>
             <XStack marginHorizontal={24} marginBottom={12} backgroundColor={cardBg} borderRadius={16} paddingHorizontal={16} height={50} alignItems="center" borderWidth={1} borderColor={divider}>
               <Feather name="search" size={16} color={theme.textSecondary} />
               <TextInput style={{ flex: 1, marginLeft: 12, color: theme.textPrimary, fontFamily: "Chirp-Medium", fontSize: 14 }} placeholder="Search name or number..." placeholderTextColor={theme.textSecondary} value={search} onChangeText={setSearch} />
-              {phoneLoading && <ActivityIndicator size="small" color="#00C48A" />}
+              {phoneLoading && <ActivityIndicator size="small" color="#00A878" />}
             </XStack>
             <XStack marginHorizontal={24} marginBottom={12} alignItems="center" gap={6}>
-              <Feather name="zap" size={11} color="#00C48A" />
+              <Feather name="zap" size={11} color="#00A878" />
               <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary}>Contacts already on StromPulse are shown first.</TText>
             </XStack>
 
@@ -344,9 +345,9 @@ const ContactsScreen = ({ navigation }: any) => {
                 <Feather name="lock" size={24} color={theme.textSecondary} />
                 <TText fontFamily="Chirp-Medium" fontSize={13} color={theme.textSecondary} textAlign="center" marginVertical={12}>Allow access to your contacts to choose emergency contacts.</TText>
                 <TouchableOpacity onPress={() => Linking.openSettings()}>
-                  <YStack backgroundColor="#00C48A" borderRadius={14} paddingHorizontal={20} paddingVertical={10}>
+                  <GYStack backgroundColor="#00A878" borderRadius={14} paddingHorizontal={20} paddingVertical={10}>
                     <TText fontFamily="Chirp-Bold" fontSize={13} color="#FFF">Open Settings</TText>
-                  </YStack>
+                  </GYStack>
                 </TouchableOpacity>
               </YStack>
             ) : (
@@ -357,7 +358,7 @@ const ContactsScreen = ({ navigation }: any) => {
                 keyboardShouldPersistTaps="handled"
                 initialNumToRender={20}
                 ListEmptyComponent={phoneLoading ? (
-                  <YStack alignItems="center" marginTop={24}><ActivityIndicator color="#00C48A" /><TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary} marginTop={8}>Loading your contacts...</TText></YStack>
+                  <YStack alignItems="center" marginTop={24}><ActivityIndicator color="#00A878" /><TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary} marginTop={8}>Loading your contacts...</TText></YStack>
                 ) : (
                   <TText fontFamily="Chirp-Medium" fontSize={13} color={theme.textSecondary} textAlign="center" marginTop={24}>{search ? "No contacts match your search." : "No contacts to show. Use \"Add from Phonebook\" above."}</TText>
                 )}
@@ -381,15 +382,15 @@ const ContactsScreen = ({ navigation }: any) => {
                         </XStack>
                       ) : isAdded ? (
                         <XStack alignItems="center" gap={4} paddingHorizontal={10} paddingVertical={6}>
-                          <Feather name="check" size={13} color="#00C48A" />
-                          <TText fontSize={11} fontFamily="Chirp-Bold" color="#00C48A">Added</TText>
+                          <Feather name="check" size={13} color="#00A878" />
+                          <TText fontSize={11} fontFamily="Chirp-Bold" color="#00A878">Added</TText>
                         </XStack>
                       ) : (
                         <TouchableOpacity onPress={() => addContact(item)}>
-                          <XStack alignItems="center" gap={4} backgroundColor="#00C48A" paddingHorizontal={12} paddingVertical={7} borderRadius={12}>
+                          <GXStack alignItems="center" gap={4} backgroundColor="#00A878" paddingHorizontal={12} paddingVertical={7} borderRadius={12}>
                             <Feather name="plus" size={12} color="#FFF" />
                             <TText fontSize={11} fontFamily="Chirp-Bold" color="#FFF">Add</TText>
-                          </XStack>
+                          </GXStack>
                         </TouchableOpacity>
                       )}
                     </XStack>
@@ -418,8 +419,8 @@ const ContactsScreen = ({ navigation }: any) => {
             {otherList.length > 0 ? otherList.map(renderSavedRow) : (
               <TouchableOpacity onPress={openContactPicker}>
                 <XStack backgroundColor={cardBg} borderRadius={20} padding={16} alignItems="center" justifyContent="center" borderWidth={1} borderColor={divider} borderStyle="dashed" marginBottom={12} gap={8}>
-                  <Feather name="plus" size={16} color="#00C48A" />
-                  <TText fontSize={14} fontFamily="Chirp-Bold" color="#00C48A">Add from Phonebook</TText>
+                  <Feather name="plus" size={16} color="#00A878" />
+                  <TText fontSize={14} fontFamily="Chirp-Bold" color="#00A878">Add from Phonebook</TText>
                 </XStack>
               </TouchableOpacity>
             )}
@@ -428,8 +429,8 @@ const ContactsScreen = ({ navigation }: any) => {
             <TText fontSize={11} fontFamily="Chirp-Bold" color={theme.textSecondary} letterSpacing={1.5} marginBottom={12} marginLeft={4} marginTop={20}>INVITE TO STROMPULSE</TText>
             <XStack backgroundColor={cardBg} borderRadius={20} borderWidth={1} borderColor={divider} paddingHorizontal={16} paddingVertical={12} marginBottom={12} alignItems="center">
               <TText flex={1} fontSize={13} fontFamily="Chirp-Medium" color={theme.textSecondary} marginRight={12} numberOfLines={1}>{inviteLink}</TText>
-              <TouchableOpacity onPress={copyInvite} style={{ backgroundColor: isDarkMode ? "rgba(0,196,138,0.12)" : "#ECFDF5", paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12 }}>
-                <TText fontSize={13} fontFamily="Chirp-Bold" color="#00C48A">Copy</TText>
+              <TouchableOpacity onPress={copyInvite} style={{ backgroundColor: isDarkMode ? "rgba(0,168,120,0.12)" : "#ECFDF5", paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12 }}>
+                <TText fontSize={13} fontFamily="Chirp-Bold" color="#00A878">Copy</TText>
               </TouchableOpacity>
             </XStack>
             <XStack backgroundColor={cardBg} borderRadius={20} padding={20} borderWidth={1} borderColor={divider} justifyContent="space-around">

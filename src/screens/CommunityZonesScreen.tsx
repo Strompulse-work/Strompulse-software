@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { StatusBar, TouchableOpacity, SafeAreaView, Platform, ActivityIndicator, ScrollView, Alert, Linking } from "react-native";
 import { XStack, YStack, Text as TText } from "tamagui";
+import { GXStack, GYStack } from "../components/GreenGradient";
 import { Feather } from "@expo/vector-icons";
 import { useTheme } from "../theme/ThemeContext";
 import { useAllGridDevices, computeHistoryAnalytics, formatDurationShort } from "../hooks/useDeviceData";
@@ -37,8 +38,8 @@ const formatFriendlyRestorationTime = (date: Date): string => {
 
 const CommunityZonesScreen = ({ route, navigation }: any) => {
   const { theme, isDarkMode } = useTheme();
-  const cardBg = isDarkMode ? "#121A16" : "#FFFFFF";
-  const divider = isDarkMode ? "#2D3B34" : theme.soft;
+  const cardBg = isDarkMode ? "#171C19" : "#FFFFFF";
+  const divider = isDarkMode ? "#252C28" : theme.soft;
 
   const [userVote, setUserVote] = useState<string | null>(null);
   const [range, setRange] = useState<Range>("Today");
@@ -90,8 +91,8 @@ const CommunityZonesScreen = ({ route, navigation }: any) => {
 
   if (loading && !liveDevice) {
     return (
-      <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg} justifyContent="center" alignItems="center">
-        <ActivityIndicator size="large" color="#00C48A" />
+      <YStack flex={1} backgroundColor={isDarkMode ? "#0E110F" : theme.pageBg} justifyContent="center" alignItems="center">
+        <ActivityIndicator size="large" color="#00A878" />
       </YStack>
     );
   }
@@ -99,7 +100,7 @@ const CommunityZonesScreen = ({ route, navigation }: any) => {
   const connectionState = liveDevice ? (liveDevice.connectionState || (liveDevice.isOnline ? "online" : "offline")) : "offline";
   const isOnline = connectionState === "online";
   const isChecking = connectionState === "checking";
-  const mainColor = isChecking ? CHECKING_COLOR : isOnline ? "#00C48A" : "#EF4444";
+  const mainColor = isChecking ? CHECKING_COLOR : isOnline ? "#00A878" : "#EF4444";
   const historyAnalytics = computeHistoryAnalytics(liveDevice?.history, "Today", isOnline);
 
   // ---------- analytics ----------
@@ -116,7 +117,7 @@ const CommunityZonesScreen = ({ route, navigation }: any) => {
   const hasPrediction = prediction.bars.some((b) => b.value !== null);
   const rangeWord = range === "Today" ? "hour" : range === "This Week" ? "day" : "week";
 
-  const pctColor = (v: number | null) => (v === null ? theme.textSecondary : v >= 70 ? "#00C48A" : v >= 40 ? "#F59E0B" : "#EF4444");
+  const pctColor = (v: number | null) => (v === null ? theme.textSecondary : v >= 70 ? "#00A878" : v >= 40 ? "#F59E0B" : "#EF4444");
 
   const StatTile = ({ label, value, color, icon }: { label: string; value: string; color: string; icon: any }) => (
     <YStack flex={1} backgroundColor={cardBg} borderRadius={18} borderWidth={1} borderColor={divider} padding={14}>
@@ -129,12 +130,12 @@ const CommunityZonesScreen = ({ route, navigation }: any) => {
   );
 
   return (
-    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg}>
-      <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg} />
+    <YStack flex={1} backgroundColor={isDarkMode ? "#0E110F" : theme.pageBg}>
+      <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} backgroundColor={isDarkMode ? "#0E110F" : theme.pageBg} />
 
       <SafeAreaView style={{ zIndex: 10 }}>
         <XStack alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={16}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: isDarkMode ? "#1A221E" : "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: isDarkMode ? "#2D3B34" : theme.divider }}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: isDarkMode ? "#1F2622" : "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: isDarkMode ? "#252C28" : theme.divider }}>
             <Feather name="chevron-left" size={20} color={theme.textPrimary} />
           </TouchableOpacity>
           <YStack marginLeft={16} flex={1}>
@@ -163,14 +164,14 @@ const CommunityZonesScreen = ({ route, navigation }: any) => {
 
           <XStack paddingTop={14} borderTopWidth={1} borderTopColor={divider} alignItems="center" justifyContent="space-between">
             {userVote ? (
-              <TText fontSize={12} fontFamily="Chirp-Bold" color="#00C48A">Thanks — you voted {userVote.toUpperCase()} ✓</TText>
+              <TText fontSize={12} fontFamily="Chirp-Bold" color="#00A878">Thanks — you voted {userVote.toUpperCase()} ✓</TText>
             ) : (
               <>
                 <TText fontSize={12} fontFamily="Chirp-Medium" color={theme.textSecondary}>Is this status accurate?</TText>
                 <XStack gap={8}>
                   <TouchableOpacity onPress={() => handleVote("yes")}>
-                    <YStack backgroundColor={isDarkMode ? "rgba(0,196,138,0.15)" : "#ECFDF5"} paddingHorizontal={14} paddingVertical={6} borderRadius={10}>
-                      <TText fontSize={12} fontFamily="Chirp-Bold" color="#00C48A">Yes</TText>
+                    <YStack backgroundColor={isDarkMode ? "rgba(0,168,120,0.15)" : "#ECFDF5"} paddingHorizontal={14} paddingVertical={6} borderRadius={10}>
+                      <TText fontSize={12} fontFamily="Chirp-Bold" color="#00A878">Yes</TText>
                     </YStack>
                   </TouchableOpacity>
                   <TouchableOpacity onPress={() => handleVote("no")}>
@@ -196,27 +197,13 @@ const CommunityZonesScreen = ({ route, navigation }: any) => {
           />
         </XStack>
 
-        {/* Accuracy notice */}
-        <TouchableOpacity activeOpacity={0.8} onPress={() => navigation.navigate("RequestDeviceScreen")}>
-          <XStack backgroundColor={cardBg} borderRadius={20} padding={16} alignItems="center" borderWidth={1} borderColor={divider} marginBottom={24}>
-            <YStack width={36} height={36} borderRadius={18} backgroundColor={isDarkMode ? "rgba(0,196,138,0.1)" : "#ECFDF5"} justifyContent="center" alignItems="center" marginRight={12}>
-              <Feather name="shield" size={16} color="#00C48A" />
-            </YStack>
-            <TText flex={1} fontSize={13} fontFamily="Chirp-Medium" color={theme.textPrimary} lineHeight={18}>
-              Community analytics is about 70% accurate. For 100% accuracy at your address, get a personal StromPulse device.
-            </TText>
-            <YStack width={32} height={32} borderRadius={16} backgroundColor="#00C48A" justifyContent="center" alignItems="center" marginLeft={8}>
-              <Feather name="arrow-right" size={14} color="#FFFFFF" />
-            </YStack>
-          </XStack>
-        </TouchableOpacity>
 
         {/* Detailed analytics — same chart as the Electricity dashboard */}
         <TText fontSize={11} fontFamily="Chirp-Bold" color={theme.textSecondary} letterSpacing={1.5} marginBottom={12} marginLeft={4}>PERFORMANCE ANALYTICS</TText>
         <YStack backgroundColor={cardBg} borderRadius={24} padding={20} borderWidth={1} borderColor={divider} marginBottom={16}>
           <XStack alignItems="center" gap={12} marginBottom={16}>
-            <YStack width={36} height={36} borderRadius={12} backgroundColor={isDarkMode ? "rgba(0,196,138,0.1)" : "#ECFDF5"} justifyContent="center" alignItems="center">
-              <Feather name="bar-chart-2" size={18} color="#00C48A" />
+            <YStack width={36} height={36} borderRadius={12} backgroundColor={isDarkMode ? "rgba(0,168,120,0.1)" : "#ECFDF5"} justifyContent="center" alignItems="center">
+              <Feather name="bar-chart-2" size={18} color="#00A878" />
             </YStack>
             <YStack flex={1}>
               <TText fontFamily="Chirp-Heavy" fontSize={15} color={theme.textPrimary} numberOfLines={1}>{displayTitle} Uptime</TText>
@@ -232,7 +219,7 @@ const CommunityZonesScreen = ({ route, navigation }: any) => {
           <XStack gap={10} marginTop={16} paddingTop={16} borderTopWidth={1} borderTopColor={divider}>
             {[
               { label: "AVERAGE", value: rangeAvg !== null ? `${rangeAvg}%` : "—", color: pctColor(rangeAvg) },
-              { label: `BEST ${rangeWord.toUpperCase()}`, value: best ? `${best.label} · ${best.value}%` : "—", color: "#00C48A" },
+              { label: `BEST ${rangeWord.toUpperCase()}`, value: best ? `${best.label} · ${best.value}%` : "—", color: "#00A878" },
               { label: `WORST ${rangeWord.toUpperCase()}`, value: worst ? `${worst.label} · ${worst.value}%` : "—", color: "#EF4444" },
             ].map((s) => (
               <YStack key={s.label} flex={1} alignItems="center">
@@ -263,10 +250,10 @@ const CommunityZonesScreen = ({ route, navigation }: any) => {
 
         {/* Register your community / estate */}
         <TText fontSize={11} fontFamily="Chirp-Bold" color={theme.textSecondary} letterSpacing={1.5} marginTop={8} marginBottom={12} marginLeft={4}>REGISTER YOUR COMMUNITY</TText>
-        <YStack backgroundColor={cardBg} borderRadius={24} padding={20} borderWidth={1.5} borderColor="#00C48A" marginBottom={8}>
+        <YStack backgroundColor={cardBg} borderRadius={24} padding={20} borderWidth={1.5} borderColor="#00A878" marginBottom={8}>
           <XStack alignItems="center" gap={12} marginBottom={12}>
-            <YStack width={40} height={40} borderRadius={20} backgroundColor={isDarkMode ? "rgba(0,196,138,0.12)" : "#ECFDF5"} justifyContent="center" alignItems="center">
-              <Feather name="home" size={18} color="#00C48A" />
+            <YStack width={40} height={40} borderRadius={20} backgroundColor={isDarkMode ? "rgba(0,168,120,0.12)" : "#ECFDF5"} justifyContent="center" alignItems="center">
+              <Feather name="home" size={18} color="#00A878" />
             </YStack>
             <YStack flex={1}>
               <TText fontFamily="Chirp-Heavy" fontSize={15} color={theme.textPrimary}>Want your community or estate registered?</TText>
@@ -283,10 +270,10 @@ const CommunityZonesScreen = ({ route, navigation }: any) => {
               </XStack>
             </TouchableOpacity>
             <TouchableOpacity style={{ flex: 1 }} activeOpacity={0.85} onPress={registerViaEmail}>
-              <XStack backgroundColor="#00C48A" borderRadius={14} paddingVertical={12} justifyContent="center" alignItems="center" gap={8}>
+              <GXStack backgroundColor="#00A878" borderRadius={14} paddingVertical={12} justifyContent="center" alignItems="center" gap={8}>
                 <Feather name="mail" size={14} color="#FFF" />
                 <TText fontFamily="Chirp-Bold" fontSize={13} color="#FFF">Email</TText>
-              </XStack>
+              </GXStack>
             </TouchableOpacity>
           </XStack>
         </YStack>

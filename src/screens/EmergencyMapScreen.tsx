@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { StatusBar, TouchableOpacity, SafeAreaView, Platform, ActivityIndicator, ScrollView } from "react-native";
 import { XStack, YStack, Text as TText } from "tamagui";
+import { GXStack, GYStack } from "../components/GreenGradient";
 import { Feather } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import { useTheme } from "../theme/ThemeContext";
@@ -26,8 +27,8 @@ const getDistanceFromLatLonInKm = (lat1: number, lon1: number, lat2: number, lon
 const EmergencyMapScreen = ({ navigation, route }: any) => {
   const { theme, isDarkMode } = useTheme();
   const mapRef = useRef<MapView>(null);
-  const cardBg = isDarkMode ? "#121A16" : "#FFFFFF";
-  const divider = isDarkMode ? "#2D3B34" : theme.soft;
+  const cardBg = isDarkMode ? "#171C19" : "#FFFFFF";
+  const divider = isDarkMode ? "#252C28" : theme.soft;
 
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(
     route.params?.userLat && route.params?.userLng ? { lat: route.params.userLat, lng: route.params.userLng } : null
@@ -147,7 +148,7 @@ const EmergencyMapScreen = ({ navigation, route }: any) => {
           <TText padding={16} fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary}>None found within 8 km.</TText>
         ) : list.map((p, i) => (
           <TouchableOpacity key={p.id} activeOpacity={0.8} onPress={() => focusPlace(p)}>
-            <XStack padding={16} alignItems="center" borderBottomWidth={i === list.length - 1 ? 0 : 1} borderBottomColor={divider} backgroundColor={selectedId === p.id ? (isDarkMode ? "rgba(0,196,138,0.06)" : "#F0FDF4") : "transparent"}>
+            <XStack padding={16} alignItems="center" borderBottomWidth={i === list.length - 1 ? 0 : 1} borderBottomColor={divider} backgroundColor={selectedId === p.id ? (isDarkMode ? "rgba(0,168,120,0.06)" : "#F0FDF4") : "transparent"}>
               <YStack flex={1} paddingRight={10}>
                 <TText fontFamily="Chirp-Bold" fontSize={9} color={color} letterSpacing={0.8} marginBottom={2}>{RANK_LABELS[i].toUpperCase()}</TText>
                 <TText fontFamily="Chirp-Heavy" fontSize={14} color={theme.textPrimary} numberOfLines={1}>{p.name}</TText>
@@ -155,10 +156,10 @@ const EmergencyMapScreen = ({ navigation, route }: any) => {
                 <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textPrimary} marginTop={4}>{p.dist} km • ~{p.time} min</TText>
               </YStack>
               <TouchableOpacity onPress={() => getDirections(p)}>
-                <XStack backgroundColor="#00C48A" borderRadius={14} paddingHorizontal={12} paddingVertical={8} alignItems="center" gap={6}>
+                <GXStack backgroundColor="#00A878" borderRadius={14} paddingHorizontal={12} paddingVertical={8} alignItems="center" gap={6}>
                   <Feather name="navigation" size={12} color="#FFF" />
                   <TText fontFamily="Chirp-Bold" fontSize={11} color="#FFF">Directions</TText>
-                </XStack>
+                </GXStack>
               </TouchableOpacity>
             </XStack>
           </TouchableOpacity>
@@ -168,11 +169,11 @@ const EmergencyMapScreen = ({ navigation, route }: any) => {
   );
 
   return (
-    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg}>
+    <YStack flex={1} backgroundColor={isDarkMode ? "#0E110F" : theme.pageBg}>
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
       <SafeAreaView style={{ flex: 1 }}>
         <XStack alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={16}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: isDarkMode ? "#1A221E" : "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: isDarkMode ? "#2D3B34" : theme.divider }}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: isDarkMode ? "#1F2622" : "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: isDarkMode ? "#252C28" : theme.divider }}>
             <Feather name="chevron-left" size={20} color={theme.textPrimary} />
           </TouchableOpacity>
           <YStack marginLeft={16}>
@@ -184,10 +185,10 @@ const EmergencyMapScreen = ({ navigation, route }: any) => {
         <XStack marginHorizontal={24} marginBottom={12} gap={8}>
           {(["all", "hospital", "pharmacy", "police"] as const).map((f) => {
             const active = filter === f;
-            const color = f === "all" ? "#00C48A" : TYPE_STYLE[f].color;
+            const color = f === "all" ? "#00A878" : TYPE_STYLE[f].color;
             return (
               <TouchableOpacity key={f} style={{ flex: 1 }} onPress={() => setFilter(f)}>
-                <XStack paddingVertical={8} borderRadius={14} borderWidth={1} borderColor={active ? color : (isDarkMode ? "#2D3B34" : theme.divider)} backgroundColor={active ? `${color}1A` : cardBg} justifyContent="center" alignItems="center" gap={4}>
+                <XStack paddingVertical={8} borderRadius={14} borderWidth={1} borderColor={active ? color : (isDarkMode ? "#252C28" : theme.divider)} backgroundColor={active ? `${color}1A` : cardBg} justifyContent="center" alignItems="center" gap={4}>
                   {f !== "all" && <Feather name={TYPE_STYLE[f].icon} size={11} color={active ? color : theme.textSecondary} />}
                   <TText fontFamily="Chirp-Bold" fontSize={11} color={active ? color : theme.textSecondary} numberOfLines={1}>{f === "all" ? "All" : TYPE_STYLE[f].chip}</TText>
                 </XStack>
@@ -196,9 +197,9 @@ const EmergencyMapScreen = ({ navigation, route }: any) => {
           })}
         </XStack>
 
-        <YStack height={240} marginHorizontal={24} borderRadius={24} overflow="hidden" borderWidth={1} borderColor={isDarkMode ? "#2D3B34" : theme.divider} marginBottom={20}>
+        <YStack height={240} marginHorizontal={24} borderRadius={24} overflow="hidden" borderWidth={1} borderColor={isDarkMode ? "#252C28" : theme.divider} marginBottom={20}>
           {!coords ? (
-            <YStack flex={1} justifyContent="center" alignItems="center"><ActivityIndicator color="#00C48A" /></YStack>
+            <YStack flex={1} justifyContent="center" alignItems="center"><ActivityIndicator color="#00A878" /></YStack>
           ) : (
             <MapView
               ref={mapRef}
@@ -223,7 +224,7 @@ const EmergencyMapScreen = ({ navigation, route }: any) => {
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}>
           {loading ? (
             <YStack alignItems="center" marginTop={24}>
-              <ActivityIndicator color="#00C48A" />
+              <ActivityIndicator color="#00A878" />
               <TText fontFamily="Chirp-Medium" fontSize={13} color={theme.textSecondary} marginTop={12}>Finding nearest facilities...</TText>
             </YStack>
           ) : error ? (

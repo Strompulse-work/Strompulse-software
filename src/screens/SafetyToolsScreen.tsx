@@ -14,8 +14,8 @@ import {
 
 const SafetyToolsScreen = ({ navigation }: any) => {
   const { theme, isDarkMode } = useTheme();
-  const cardBg = isDarkMode ? "#121A16" : "#FFFFFF";
-  const divider = isDarkMode ? "#2D3B34" : theme.soft;
+  const cardBg = isDarkMode ? "#171C19" : "#FFFFFF";
+  const divider = isDarkMode ? "#252C28" : theme.soft;
 
   const [permission, requestPermission] = useCameraPermissions();
   const [isFlashlightOn, setIsFlashlightOn] = useState(false);
@@ -144,7 +144,7 @@ const SafetyToolsScreen = ({ navigation }: any) => {
       title: "HOW SOS IS DELIVERED",
       tips: [
         { title: "Tap SOS once — 5 seconds to cancel", desc: "Tap the SOS button and a 5-second countdown starts. Tap Cancel if it was a mistake; otherwise your alert is sent automatically.", icon: "alert-triangle", color: "#EF4444" },
-        { title: "Online SOS — in-app & WhatsApp", desc: "With internet, your emergency contacts (and any community set to receive SOS) get an instant StromPulse alert with your live location, and WhatsApp opens with your message ready.", icon: "wifi", color: "#00C48A" },
+        { title: "Online SOS — in-app & WhatsApp", desc: "With internet, your emergency contacts (and any community set to receive SOS) get an instant StromPulse alert with your live location, and WhatsApp opens with your message ready.", icon: "wifi", color: "#00A878" },
         { title: "Offline SOS — SMS", desc: "With no internet, SOS is sent by SMS. You need mobile network signal, but not data.", icon: "wifi-off", color: "#3B82F6" },
         { title: `SMS limit: ${SMS_SOS_MONTHLY_LIMIT} per month`, desc: `You can send up to ${SMS_SOS_MONTHLY_LIMIT} SMS SOS alerts each month. It resets on the 1st. You have ${quota.remaining} of ${quota.limit} left this month.`, icon: "message-square", color: "#F59E0B" },
       ],
@@ -153,7 +153,7 @@ const SafetyToolsScreen = ({ navigation }: any) => {
       title: "WHICH FEATURE TO USE",
       tips: [
         { title: "SOS — you need help now", desc: "A one-time emergency alert with your location goes to your emergency contacts.", icon: "alert-octagon", color: "#EF4444" },
-        { title: "Share My Journey — you're travelling", desc: "Contacts or a whole community follow your trip live until you check in. Purpose and destination are optional.", icon: "navigation", color: "#00C48A" },
+        { title: "Share My Journey — you're travelling", desc: "Contacts or a whole community follow your trip live until you check in. Purpose and destination are optional.", icon: "navigation", color: "#00A878" },
         { title: "Communities — your circles", desc: "Create groups like Family or Work and share a journey or SOS with everyone in the group at once. Members can see who else is in the group.", icon: "users", color: "#8B5CF6" },
         { title: "Automatic Location Sharing — daily check-ins", desc: "Sends your location to your contacts 1, 2 or 3 times a day. Set it in Security Preferences.", icon: "map-pin", color: "#3B82F6" },
       ],
@@ -164,9 +164,9 @@ const SafetyToolsScreen = ({ navigation }: any) => {
         { title: "In immediate danger, don't hesitate", desc: "If you feel unsafe right now, tap SOS immediately — you can always explain later.", icon: "zap", color: "#EF4444" },
         { title: "Fire emergency", desc: "Get yourself and others out first. Alert people nearby, then use SOS once you're safely away from the building.", icon: "alert-circle", color: "#F59E0B" },
         { title: "Travelling at night", desc: "Start Share My Journey before you set off so your contacts can follow your route in real time.", icon: "moon", color: "#F59E0B" },
-        { title: "Set a local security contact", desc: "Your estate security or vigilante is usually the fastest help nearby. Add them in Security Preferences and turn on \"Automatically add to SOS\".", icon: "shield", color: "#00C48A" },
+        { title: "Set a local security contact", desc: "Your estate security or vigilante is usually the fastest help nearby. Add them in Security Preferences and turn on \"Automatically add to SOS\".", icon: "shield", color: "#00A878" },
         { title: "Keep contacts current", desc: "Review your Emergency Contacts and Communities every few months — numbers and relationships change.", icon: "users", color: "#3B82F6" },
-        { title: "Know what's nearby", desc: "Check the closest hospitals, pharmacies and police stations on routes you travel often.", icon: "map", color: "#00C48A" },
+        { title: "Know what's nearby", desc: "Check the closest hospitals, pharmacies and police stations on routes you travel often.", icon: "map", color: "#00A878" },
       ],
     },
   ];
@@ -195,7 +195,7 @@ const SafetyToolsScreen = ({ navigation }: any) => {
   );
 
   return (
-    <YStack flex={1} backgroundColor={isDarkMode ? "#0B0F0D" : theme.pageBg}>
+    <YStack flex={1} backgroundColor={isDarkMode ? "#0E110F" : theme.pageBg}>
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
 
       <Modal visible={isFakeCallVisible} animationType="fade" transparent={false} onRequestClose={endFakeCall}>
@@ -242,7 +242,7 @@ const SafetyToolsScreen = ({ navigation }: any) => {
 
       <SafeAreaView style={{ flex: 1 }}>
         <XStack alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={24}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: isDarkMode ? "#1A221E" : "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: isDarkMode ? "#2D3B34" : theme.divider }}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: isDarkMode ? "#1F2622" : "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: isDarkMode ? "#252C28" : theme.divider }}>
             <Feather name="chevron-left" size={20} color={theme.textPrimary} />
           </TouchableOpacity>
           <YStack marginLeft={16}>
@@ -260,7 +260,7 @@ const SafetyToolsScreen = ({ navigation }: any) => {
               subtitle={isFakeCallPending ? "Your phone will ring in 3 seconds..." : `Simulate a call from "${settings.fakeCallName}" to exit a situation`}
               onPress={startFakeCallSequence}
               trailing={
-                <YStack paddingHorizontal={12} paddingVertical={8} borderRadius={14} backgroundColor={isFakeCallPending ? (isDarkMode ? "#2D3B34" : theme.divider) : "#F59E0B"}>
+                <YStack paddingHorizontal={12} paddingVertical={8} borderRadius={14} backgroundColor={isFakeCallPending ? (isDarkMode ? "#252C28" : theme.divider) : "#F59E0B"}>
                   <TText fontFamily="Chirp-Bold" fontSize={11} color={isFakeCallPending ? theme.textSecondary : "#FFF"}>{isFakeCallPending ? "Ringing..." : "Start"}</TText>
                 </YStack>
               }
@@ -277,18 +277,18 @@ const SafetyToolsScreen = ({ navigation }: any) => {
               }
             />
             <ToolRow
-              isLast icon="sun" iconColor="#00C48A"
-              title="Flashlight" titleColor={isFlashlightOn ? "#00C48A" : undefined}
+              isLast icon="sun" iconColor="#00A878"
+              title="Flashlight" titleColor={isFlashlightOn ? "#00A878" : undefined}
               subtitle={isFlashlightOn ? (cameraReady ? "Torch is ON — stays on until you switch it off" : "Turning on...") : "Turn on your device flashlight"}
               onPress={toggleFlashlight}
-              trailing={<Switch value={isFlashlightOn} onValueChange={toggleFlashlight} trackColor={{ false: isDarkMode ? "#2D3B34" : theme.divider, true: "#00C48A" }} thumbColor="#FFFFFF" />}
+              trailing={<Switch value={isFlashlightOn} onValueChange={toggleFlashlight} trackColor={{ false: isDarkMode ? "#252C28" : theme.divider, true: "#00A878" }} thumbColor="#FFFFFF" />}
             />
           </YStack>
 
           {/* The camera must be a real, visible view for the torch to stay on (iOS and Android
               pause hidden 1x1 / transparent cameras, which switches the torch off). */}
           {torchMounted && (
-            <XStack marginTop={12} backgroundColor={cardBg} borderRadius={20} borderWidth={1} borderColor="#00C48A" padding={14} alignItems="center">
+            <XStack marginTop={12} backgroundColor={cardBg} borderRadius={20} borderWidth={1} borderColor="#00A878" padding={14} alignItems="center">
               <View style={{ width: 56, height: 56, borderRadius: 14, overflow: "hidden", backgroundColor: "#000", marginRight: 14 }}>
                 <CameraView
                   style={{ width: 56, height: 56 }}
@@ -302,7 +302,7 @@ const SafetyToolsScreen = ({ navigation }: any) => {
                 />
               </View>
               <YStack flex={1}>
-                <TText fontFamily="Chirp-Heavy" fontSize={14} color="#00C48A">{cameraReady ? "Flashlight on" : "Starting flashlight..."}</TText>
+                <TText fontFamily="Chirp-Heavy" fontSize={14} color="#00A878">{cameraReady ? "Flashlight on" : "Starting flashlight..."}</TText>
                 <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary} marginTop={2}>Keep this screen open. Leaving it turns the torch off.</TText>
               </YStack>
               <TouchableOpacity onPress={() => setIsFlashlightOn(false)}>
@@ -317,13 +317,13 @@ const SafetyToolsScreen = ({ navigation }: any) => {
           <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textSecondary} letterSpacing={1.5} marginBottom={12} marginLeft={4}>EMERGENCY CALLS</TText>
           <YStack backgroundColor={cardBg} borderRadius={24} borderWidth={1} borderColor={divider} overflow="hidden" marginBottom={32}>
             <ToolRow
-              icon="shield" iconColor="#00C48A"
+              icon="shield" iconColor="#00A878"
               title={settings.localSecurityName ? `Call ${settings.localSecurityName}` : "Call Local Security"}
               subtitle={settings.localSecurityPhone
                 ? `${settings.localSecurityPhone}${settings.addLocalSecurityToSos ? " · also alerted on SOS" : ""}`
                 : "Not set — tap to add in Security Preferences"}
               onPress={callLocalSecurity}
-              trailing={<CallBadge color="#00C48A" />}
+              trailing={<CallBadge color="#00A878" />}
             />
             <ToolRow icon="phone-call" iconColor="#3B82F6" title="Call Police" subtitle={`Call ${settings.policeNumber}`} onPress={() => handleCall(settings.policeNumber)} trailing={<CallBadge color="#3B82F6" />} />
             <ToolRow isLast icon="plus-circle" iconColor="#EF4444" title="Call Ambulance" subtitle={`Call ${settings.ambulanceNumber}`} onPress={() => handleCall(settings.ambulanceNumber)} trailing={<CallBadge color="#EF4444" />} />

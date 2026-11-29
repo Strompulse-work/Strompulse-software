@@ -424,3 +424,9 @@ entrypoint = "./functions/send-alert-push/index.ts"
 # Specifies static files to be bundled with the function. Supports glob patterns.
 # For example, if you want to serve static HTML pages in your function:
 # static_files = [ "./functions/send-alert-push/*.html" ]
+
+[functions.stromer-push]
+enabled = true
+# Called by database webhooks; it checks its own x-webhook-secret header instead of a user JWT
+verify_jwt = false
+entrypoint = "./functions/stromer-push/index.ts"

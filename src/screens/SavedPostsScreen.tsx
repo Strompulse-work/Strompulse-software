@@ -1,6 +1,7 @@
 // src/screens/SavedPostsScreen.tsx — saved posts + people you've blocked
 import React, { useCallback, useEffect, useState } from "react";
 import { StatusBar, SafeAreaView, Platform, FlatList, TouchableOpacity, ActivityIndicator, Alert, RefreshControl } from "react-native";
+import { GradientFill } from "../components/GreenGradient";
 import { XStack, YStack, Text as TText } from "tamagui";
 import { Feather } from "@expo/vector-icons";
 import { Post, loadFeed, getBlockedUsers, unblockUser, communityErrorMessage } from "../utils/communities";
@@ -56,7 +57,7 @@ const SavedPostsScreen = ({ navigation, route }: any) => {
         <XStack marginHorizontal={16} backgroundColor={c.cardBg} borderRadius={14} borderWidth={1} borderColor={c.divider} padding={3} marginBottom={12}>
           {(["saved", "blocked"] as const).map((t) => (
             <TouchableOpacity key={t} style={{ flex: 1 }} onPress={() => setTab(t)}>
-              <YStack paddingVertical={9} borderRadius={11} alignItems="center" backgroundColor={tab === t ? GREEN : "transparent"}>
+              <YStack paddingVertical={9} borderRadius={11} alignItems="center" backgroundColor={tab === t ? GREEN : "transparent"}>{(tab === t) && <GradientFill radius={11} />}
                 <TText fontFamily="Chirp-Bold" fontSize={13} color={tab === t ? "#FFF" : c.sub}>{t === "saved" ? `Saved posts` : `Blocked (${blocked.length})`}</TText>
               </YStack>
             </TouchableOpacity>

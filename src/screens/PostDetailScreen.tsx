@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   StatusBar, SafeAreaView, Platform, FlatList, TouchableOpacity, TextInput, ActivityIndicator, Alert, KeyboardAvoidingView, RefreshControl,
 } from "react-native";
+import { GradientFill } from "../components/GreenGradient";
 import { XStack, YStack, Text as TText } from "tamagui";
 import { Feather } from "@expo/vector-icons";
 import {
@@ -258,7 +259,7 @@ const PostDetailScreen = ({ navigation, route }: any) => {
                     />
                   </YStack>
                   <TouchableOpacity onPress={send} disabled={!text.trim() || sending}>
-                    <YStack width={44} height={44} borderRadius={22} backgroundColor={text.trim() ? GREEN : c.divider} justifyContent="center" alignItems="center">
+                    <YStack width={44} height={44} borderRadius={22} backgroundColor={text.trim() ? GREEN : c.divider} justifyContent="center" alignItems="center">{(!!text.trim()) && <GradientFill radius={22} />}
                       {sending ? <ActivityIndicator size="small" color="#FFF" /> : <Feather name="send" size={18} color="#FFF" />}
                     </YStack>
                   </TouchableOpacity>

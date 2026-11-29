@@ -7,7 +7,7 @@ const MySubscriptionsScreen = ({ navigation }: any) => {
   const { theme, isDarkMode } = useTheme();
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: isDarkMode ? "#0B0F0D" : theme.pageBg }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: isDarkMode ? "#0E110F" : theme.pageBg }}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.goBack()}>
           <MaterialCommunityIcons name="arrow-left" size={24} color={theme.textPrimary} />
@@ -20,11 +20,11 @@ const MySubscriptionsScreen = ({ navigation }: any) => {
         
         {/* Active Plan */}
         <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>CURRENT PLAN</Text>
-        <View style={[styles.card, { backgroundColor: isDarkMode ? "#121A16" : "#FFFFFF", borderColor: "#00C48A" }]}>
+        <View style={[styles.card, { backgroundColor: isDarkMode ? "#171C19" : "#FFFFFF", borderColor: "#00A878" }]}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
             <View style={{ flexDirection: "row", alignItems: "center" }}>
               {/* Changed from "flash-circle" to "lightning-bolt-circle" */}
-              <MaterialCommunityIcons name="lightning-bolt-circle" size={24} color="#00C48A" style={{ marginRight: 8 }} />
+              <MaterialCommunityIcons name="lightning-bolt-circle" size={24} color="#00A878" style={{ marginRight: 8 }} />
               <Text style={[styles.planTitle, { color: theme.textPrimary }]}>Strompulse Basic</Text>
             </View>
             <View style={styles.activeBadge}>
@@ -32,22 +32,6 @@ const MySubscriptionsScreen = ({ navigation }: any) => {
             </View>
           </View>
           <Text style={[styles.planDesc, { color: theme.textSecondary }]}>Free access to regional power grids, community outage alerts, and basic live tracking capabilities.</Text>
-        </View>
-
-        {/* Upgrade Plan */}
-        <Text style={[styles.sectionTitle, { color: theme.textSecondary, marginTop: 12 }]}>AVAILABLE UPGRADES</Text>
-        <View style={[styles.card, { backgroundColor: isDarkMode ? "#121A16" : "#FFFFFF", borderColor: isDarkMode ? "#2D3B34" : theme.divider, opacity: 0.8 }]}>
-          <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 12 }}>
-            <MaterialCommunityIcons name="cpu-64-bit" size={24} color={theme.textPrimary} style={{ marginRight: 8 }} />
-            <Text style={[styles.planTitle, { color: theme.textPrimary }]}>Personal Hardware Node</Text>
-          </View>
-          <Text style={[styles.planDesc, { color: theme.textSecondary }]}>Install a physical node in your home. Get 100% accurate private analytics, cost tracking, and precise 1-second outage alerts.</Text>
-          <TouchableOpacity 
-            style={[styles.upgradeBtn, { backgroundColor: isDarkMode ? "#1A221E" : theme.soft }]} 
-            onPress={() => navigation.navigate("RequestDeviceScreen")}
-          >
-            <Text style={[styles.upgradeBtnText, { color: theme.textPrimary }]}>Learn More • ₦50,000</Text>
-          </TouchableOpacity>
         </View>
 
       </ScrollView>
@@ -62,8 +46,8 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 11, fontFamily: "Chirp-Bold", letterSpacing: 1.5, marginBottom: 12, marginLeft: 4 },
   card: { padding: 20, borderRadius: 24, borderWidth: 1.5, marginBottom: 24 },
   planTitle: { fontSize: 16, fontFamily: "Chirp-Heavy" },
-  activeBadge: { backgroundColor: "rgba(0,196,138,0.15)", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
-  activeBadgeText: { color: "#00C48A", fontSize: 10, fontFamily: "Chirp-Bold" },
+  activeBadge: { backgroundColor: "rgba(0,168,120,0.15)", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
+  activeBadgeText: { color: "#00A878", fontSize: 10, fontFamily: "Chirp-Bold" },
   planDesc: { fontSize: 13, fontFamily: "Chirp-Medium", lineHeight: 20 },
   upgradeBtn: { marginTop: 16, paddingVertical: 12, borderRadius: 14, alignItems: "center" },
   upgradeBtnText: { fontSize: 13, fontFamily: "Chirp-Bold" }

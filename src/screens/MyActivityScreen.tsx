@@ -61,8 +61,8 @@ const parseUserActivity = (item: any, isDarkMode: boolean) => {
     subtitle = "You sent out an SOS alert to your emergency network.";
   } else if (type.includes('journey') || rawMessage.includes('journey')) {
     icon = "map-marker-path";
-    color = "#00C48A";
-    bg = isDarkMode ? "rgba(0,196,138,0.1)" : "#ECFDF5";
+    color = "#00A878";
+    bg = isDarkMode ? "rgba(0,168,120,0.1)" : "#ECFDF5";
     title = "Journey Shared";
     subtitle = "You shared your live journey tracking route.";
   } else if (type.includes('report') || rawTitle.includes('report') || rawTitle.includes('power')) {
@@ -181,7 +181,7 @@ const MyActivityScreen = ({ navigation }: any) => {
   }, [userId, isDarkMode]);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: isDarkMode ? "#0B0F0D" : "#F4F6F8" }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: isDarkMode ? "#0E110F" : "#F4F6F8" }}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.goBack()}>
           <MaterialCommunityIcons name="arrow-left" size={24} color={theme.textPrimary} />
@@ -196,7 +196,7 @@ const MyActivityScreen = ({ navigation }: any) => {
 
       {loading ? (
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-          <ActivityIndicator size="large" color="#00C48A" />
+          <ActivityIndicator size="large" color="#00A878" />
         </View>
       ) : !userId ? (
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: 40 }}>
@@ -218,7 +218,7 @@ const MyActivityScreen = ({ navigation }: any) => {
       ) : (
         <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
           {activities.map((item) => (
-            <View key={item.id} style={[styles.card, { backgroundColor: isDarkMode ? "#121A16" : "#FFFFFF", borderColor: isDarkMode ? "#2D3B34" : "#F1F5F9" }]}>
+            <View key={item.id} style={[styles.card, { backgroundColor: isDarkMode ? "#171C19" : "#FFFFFF", borderColor: isDarkMode ? "#252C28" : "#F1F5F9" }]}>
               <View style={[styles.iconBox, { backgroundColor: item.bg }]}>
                 <MaterialCommunityIcons name={item.icon} size={20} color={item.color} />
               </View>

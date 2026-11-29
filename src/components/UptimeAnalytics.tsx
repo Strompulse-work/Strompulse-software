@@ -187,7 +187,7 @@ export const UptimeBarChart = ({ bars, yTitle, xTitle, isDarkMode, textColor, va
   const axisY = top + plotH;
   const labelArea = rotateLabels ? 34 : bars.some((b) => b.subLabel) ? 30 : 18;
   const chartHeight = axisY + labelArea + (xTitle ? 18 : 4);
-  const gridColor = isDarkMode ? "#2D3B34" : "#E2E8F0";
+  const gridColor = isDarkMode ? "#252C28" : "#E2E8F0";
 
   const svg = (
     <Svg width={chartWidth} height={chartHeight}>
@@ -207,7 +207,7 @@ export const UptimeBarChart = ({ bars, yTitle, xTitle, isDarkMode, textColor, va
         const v = hasValue ? (b.value as number) : 0;
         const h = hasValue ? Math.max(4, (v / 100) * plotH) : 4;
         const y = axisY - h;
-        let fill = variant === "predicted" ? "#3B82F6" : v >= 70 ? "#00C48A" : v >= 40 ? "#F59E0B" : "#EF4444";
+        let fill = variant === "predicted" ? "#3B82F6" : v >= 70 ? "#00A878" : v >= 40 ? "#F59E0B" : "#EF4444";
         if (!hasValue) fill = gridColor;
         return (
           <React.Fragment key={`b${i}`}>
@@ -244,9 +244,9 @@ export const UptimeBarChart = ({ bars, yTitle, xTitle, isDarkMode, textColor, va
 
 // ---------------- small shared UI ----------------
 export const RangeSelector = ({ value, onChange, isDarkMode, textSecondary }: { value: Range; onChange: (r: Range) => void; isDarkMode: boolean; textSecondary: string }) => (
-  <XStack backgroundColor={isDarkMode ? "#1A221E" : "#F1F5F9"} borderRadius={12} padding={4} alignSelf="flex-start">
+  <XStack backgroundColor={isDarkMode ? "#1F2622" : "#F1F5F9"} borderRadius={12} padding={4} alignSelf="flex-start">
     {(["Today", "This Week", "This Month"] as Range[]).map((r) => (
-      <TouchableOpacity key={r} onPress={() => onChange(r)} style={{ paddingVertical: 6, paddingHorizontal: 12, backgroundColor: value === r ? "#00C48A" : "transparent", borderRadius: 8 }}>
+      <TouchableOpacity key={r} onPress={() => onChange(r)} style={{ paddingVertical: 6, paddingHorizontal: 12, backgroundColor: value === r ? "#00A878" : "transparent", borderRadius: 8 }}>
         <TText fontSize={11} fontFamily="Chirp-Bold" color={value === r ? "#FFFFFF" : textSecondary}>{r === "Today" ? "Today" : r === "This Week" ? "This week" : "This month"}</TText>
       </TouchableOpacity>
     ))}
@@ -255,7 +255,7 @@ export const RangeSelector = ({ value, onChange, isDarkMode, textSecondary }: { 
 
 export const ChartLegend = ({ textSecondary, divider }: { textSecondary: string; divider: string }) => (
   <XStack gap={14} marginTop={12} flexWrap="wrap">
-    {[{ c: "#00C48A", l: "70%+" }, { c: "#F59E0B", l: "40–69%" }, { c: "#EF4444", l: "<40%" }, { c: divider, l: "No data" }].map((x) => (
+    {[{ c: "#00A878", l: "70%+" }, { c: "#F59E0B", l: "40–69%" }, { c: "#EF4444", l: "<40%" }, { c: divider, l: "No data" }].map((x) => (
       <XStack key={x.l} alignItems="center" gap={6}>
         <YStack width={8} height={8} borderRadius={4} backgroundColor={x.c} />
         <TText fontFamily="Chirp-Medium" fontSize={10} color={textSecondary}>{x.l}</TText>

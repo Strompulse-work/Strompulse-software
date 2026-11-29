@@ -11,6 +11,7 @@ import {
   Image,
   SafeAreaView,
 } from "react-native";
+import { GradientFill } from "../components/GreenGradient";
 import { MaterialCommunityIcons, Feather } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -160,7 +161,7 @@ const EditProfileScreen = ({ navigation, route }: any) => {
 
       {/* Sticky Bottom CTA */}
       <View style={styles.footer}>
-        <TouchableOpacity style={styles.footerBtn} onPress={handleSave} disabled={saving}>
+        <TouchableOpacity style={styles.footerBtn} onPress={handleSave} disabled={saving}><GradientFill radius={16} />
           {saving ? (
             <Text style={styles.footerBtnText}>Saving changes...</Text>
           ) : (
@@ -174,7 +175,7 @@ const EditProfileScreen = ({ navigation, route }: any) => {
 
 const getStyles = (theme: any, isDarkMode: boolean) =>
   StyleSheet.create({
-    safeArea: { flex: 1, backgroundColor: isDarkMode ? "#0B0F0D" : theme.pageBg },
+    safeArea: { flex: 1, backgroundColor: isDarkMode ? "#0E110F" : theme.pageBg },
     
     header: {
       flexDirection: "row",
@@ -191,7 +192,7 @@ const getStyles = (theme: any, isDarkMode: boolean) =>
     
     avatarSection: { alignItems: "center", marginBottom: 32, marginTop: 10 },
     avatarContainer: { position: "relative", marginBottom: 16 },
-    avatarImage: { width: 100, height: 100, borderRadius: 50, borderWidth: 3, borderColor: "#00C48A" },
+    avatarImage: { width: 100, height: 100, borderRadius: 50, borderWidth: 3, borderColor: "#00A878" },
     avatarPlaceholder: {
       width: 100,
       height: 100,
@@ -200,21 +201,21 @@ const getStyles = (theme: any, isDarkMode: boolean) =>
       justifyContent: "center",
       alignItems: "center",
       borderWidth: 3,
-      borderColor: "#00C48A",
+      borderColor: "#00A878",
     },
     avatarPlaceholderText: { fontSize: 40, fontFamily: "Chirp-Heavy", color: "#FFFFFF" },
     cameraBadge: {
       position: "absolute",
       bottom: 2,
       right: 2,
-      backgroundColor: "#00C48A",
+      backgroundColor: "#00A878",
       width: 32,
       height: 32,
       borderRadius: 16,
       justifyContent: "center",
       alignItems: "center",
       borderWidth: 2,
-      borderColor: isDarkMode ? "#0B0F0D" : theme.pageBg,
+      borderColor: isDarkMode ? "#0E110F" : theme.pageBg,
     },
     changePhotoText: { fontSize: 13, fontFamily: "Chirp-Bold", color: theme.textSecondary },
 
@@ -223,7 +224,7 @@ const getStyles = (theme: any, isDarkMode: boolean) =>
     textInputWrapper: {
       flexDirection: "row",
       alignItems: "center",
-      backgroundColor: isDarkMode ? "#121A16" : "#FFFFFF",
+      backgroundColor: isDarkMode ? "#171C19" : "#FFFFFF",
       borderRadius: 16,
       paddingHorizontal: 16,
       height: 56,
@@ -246,16 +247,16 @@ const getStyles = (theme: any, isDarkMode: boolean) =>
     footer: { 
       paddingHorizontal: 20, 
       paddingVertical: Platform.OS === "ios" ? 24 : 16, 
-      backgroundColor: isDarkMode ? "#0B0F0D" : theme.pageBg, 
+      backgroundColor: isDarkMode ? "#0E110F" : theme.pageBg, 
     },
     footerBtn: { 
       flexDirection: "row", 
-      backgroundColor: "#00C48A", 
+      backgroundColor: "#00A878", 
       borderRadius: 16, 
       paddingVertical: 18, 
       alignItems: "center", 
       justifyContent: "center", 
-      shadowColor: "#00C48A", 
+      shadowColor: "#00A878", 
       shadowOffset: { width: 0, height: 6 }, 
       shadowOpacity: 0.2, 
       shadowRadius: 10, 

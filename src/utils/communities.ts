@@ -176,7 +176,7 @@ export const looksAbusive = (text: string) => ABUSIVE.test(text || "");
 // ---------------------------------------------------------------------------------------------
 export function communityErrorMessage(e: any): string {
   const msg = String(e?.message || e || "");
-  if (/guidelines_required/.test(msg)) return "Please read and accept the STROMER guidelines first.";
+  if (/guidelines_required/.test(msg)) return "Couldn't post right now. Please try again.";
   if (/not_a_member/.test(msg)) return "Join this community first.";
   if (/inappropriate_content/.test(msg)) return "Your post contains words that aren't allowed in StromPulse communities. Please edit it.";
   if (/slow_down/.test(msg)) return "You're posting too fast. Wait a few minutes and try again.";
@@ -751,3 +751,95 @@ export const initialsOf = (name: string) =>
 /** Text used when sharing a post outside the app. */
 export const shareTextFor = (p: Post) =>
   `${p.title}\n\n${(p.body || "").slice(0, 280)}${(p.body || "").length > 280 ? "…" : ""}\n\n— ${p.author_name} in ${p.community_name} on StromPulse`;
+
+// ---------------------------------------------------------------------------------------------
+// My community — the one community where I live right now. I can change it any time (e.g. when I
+// relocate). Setting it also joins it, so I can post there and get its notifications.
+// ---------------------------------------------------------------------------------------------
+const HOME_COMMUNITY_KEY = "strompulse_home_community_v1";
+
+export async function getHomeCommunity(): Promise<Community | null> {
+  try {
+    const me = await getMyUserId();
+    const raw = await AsyncStorage.getItem(`${HOME_COMMUNITY_KEY}:${me || "anon"}`);
+    const c = raw ? (JSON.parse(raw) as Community) : null;
+    return c?.key ? c : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function setHomeCommunity(c: Community): Promise<Community> {
+  let saved: Community = { ...c };
+  if (!c.is_member) {
+    const { id, member_count } = await joinCommunity(c);
+    saved = { ...saved, id, member_count, is_member: true };
+  } else if (!c.id) {
+    saved = { ...saved, id: await ensureCommunity(c) };
+  }
+  const me = await getMyUserId();
+  await AsyncStorage.setItem(`${HOME_COMMUNITY_KEY}:${me || "anon"}`, JSON.stringify(saved));
+  emitCommunitiesChanged();
+  return saved;
+}
+
+/** Best guess for "where I live": the closest estate/neighbourhood, else district, else city. */
+export function suggestHomeCommunity(nearby: Community[]): Community | null {
+  const order: CommunityTier[] = ["neighbourhood", "district", "city"];
+  for (const t of order) {
+    const list = nearby.filter((c) => c.tier === t).sort((a, b) => (a.distance_km ?? 99) - (b.distance_km ?? 99));
+    if (list.length) return list[0];
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Tiers on the Stromers tab
+//  • Top tiers — what you can see and join first: Cities & LGAs, Districts & sub-localities,
+//    Neighbourhoods / Estates / Campuses.
+//  • Sub tiers — Streets, roads & landmarks, and Buildings & businesses — are listed inside
+//    their upline (the area they sit in) once you've joined it.
+// ---------------------------------------------------------------------------------------------
+export const TOP_TIERS: CommunityTier[] = ["city", "district", "neighbourhood"];
+export const SUB_TIERS: CommunityTier[] = ["street", "place"];
+export const isTopTier = (t: CommunityTier) => TOP_TIERS.includes(t);
+export const isSubTier = (t: CommunityTier) => SUB_TIERS.includes(t);
+
+/** How far a street or building can be from an area's centre and still count as inside it. */
+const UPLINE_RADIUS_KM: Partial<Record<CommunityTier, number>> = { neighbourhood: 2.5, district: 6, city: 20 };
+
+/** The area (top tier) a street / building belongs to — the closest, most local one that contains it. */
+export function uplineOf(child: Community, candidates: Community[]): Community | null {
+  const order: CommunityTier[] = ["neighbourhood", "district", "city"];
+  for (const t of order) {
+    const r = UPLINE_RADIUS_KM[t]!;
+    const best = candidates
+      .filter((p) => p.tier === t && p.key !== child.key)
+      .map((p) => ({ p, d: kmBetween(child, p) }))
+      .filter((x) => x.d <= r)
+      .sort((a, b) => a.d - b.d)[0];
+    if (best) return best.p;
+  }
+  return null;
+}
+
+/** Streets, landmarks, buildings and businesses inside an area. */
+export async function getSubCommunities(parent: Community, me?: Coords | null): Promise<Community[]> {
+  const radius = UPLINE_RADIUS_KM[parent.tier] ?? 3;
+  const byKey = new Map<string, Community>();
+  try {
+    await ensureSupabaseSession();
+    const { data, error } = await supabase.rpc("communities_near", { p_lat: parent.lat, p_lng: parent.lng, p_radius_km: radius, p_limit: 60 });
+    if (error) throw error;
+    ((data || []) as Community[]).filter((c) => isSubTier(c.tier)).forEach((c) => byKey.set(c.key, c));
+  } catch {}
+  // The street / building I'm at right now, if I'm inside this area
+  if (me && kmBetween(me, parent) <= radius) {
+    try {
+      const around = await getNearbyCommunities(me);
+      around.filter((c) => isSubTier(c.tier) && !byKey.has(c.key)).forEach((c) => byKey.set(c.key, c));
+    } catch {}
+  }
+  return [...byKey.values()].sort((a, b) =>
+    Number(b.is_member) - Number(a.is_member) || (b.member_count || 0) - (a.member_count || 0) || kmBetween(parent, a) - kmBetween(parent, b));
+}
