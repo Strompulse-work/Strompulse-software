@@ -317,7 +317,7 @@ const extractPowerMonitorNode = (liveHardwareTree: any): Record<string, any> | n
   }
 
   const deviceLikeEntries = Object.keys(liveHardwareTree).filter((key) =>
-    /^STROM\d+$/i.test(key)
+    /^STROM\d+$/i.test(key) || key in DEVICE_LOCATIONS
   );
 
   if (deviceLikeEntries.length === 0) return null;
@@ -347,7 +347,7 @@ export const useAllGridDevices = () => {
       const supabaseData = supabaseDataRef.current || [];
       const hasConnectivityIssue = hasConnectivityIssueRef.current;
 
-      // Base nodes list (Anchor nodes STROM001 - STROM012)
+      // Base nodes list (every device in DEVICE_LOCATIONS, e.g. STROM001–STROM012, CARLTONGATE)
       const baseDeviceIds = Object.keys(DEVICE_LOCATIONS);
       const incomingIds = powerMonitorNode ? Object.keys(powerMonitorNode) : [];
       const allDistinctIds = Array.from(new Set([...baseDeviceIds, ...incomingIds]));

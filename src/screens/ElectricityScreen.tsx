@@ -23,6 +23,8 @@ import AuthService from "../services/authService";
 import { useFocusEffect } from "@react-navigation/native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import NetInfo from "@react-native-community/netinfo";
+import { notifyNotificationsChanged } from "../utils/notificationCenter";
+import { syncHomePowerSubscription } from "../utils/homePower";
 
 const { height, width } = Dimensions.get("window");
 // Map height chosen so the whole Home tab (city, tabs, home address, map, hardware card) fits on one screen
@@ -584,6 +586,9 @@ const ElectricityScreen = ({ navigation }: any) => {
       }
       setDefaultLocation(toSave);
       await AsyncStorage.setItem("strompulse_default_location", JSON.stringify(toSave));
+      // Electricity notifications (in-app and push) follow the home address
+      notifyNotificationsChanged();
+      syncHomePowerSubscription(toSave);
       setLocSearchQuery("");
       setLocSearchResults([]);
       setSelectedLocResult(null);

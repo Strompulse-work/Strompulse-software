@@ -12,6 +12,11 @@
 //
 // The app already reads `last_seen` for the hourly/daily graphs and the outage notifications.
 // Accuracy = the device heartbeat interval (≈30 s).
+//
+// It also sends a PUSH NOTIFICATION to everyone whose home address (pinned on the Electricity tab)
+// is covered by that device — see supabase/home_power_alerts.sql:
+//   • "Power outage at home"  — when the device stops sending heartbeats
+//   • "Power is back at home" — when the device starts a new power session
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
@@ -93,6 +98,64 @@ const recentHistory = async (id: string, now: number, knownKey?: string | null) 
 
 type State = { device_id: string; session_key: string | null; last_heartbeat: string | null };
 
+// ---------- push alerts for people whose home is on this device ----------
+const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
+const PUSH_MAX_AGE_MS = 3 * 60 * 60 * 1000; // don't announce events older than this (e.g. after the watcher was down)
+
+const watClock = (ms: number) => {
+  const d = new Date(ms + WAT_OFFSET_MS);
+  const h = d.getUTCHours();
+  return `${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
+};
+
+const pushHomeUsers = async (deviceId: string, kind: "power_outage" | "power_restored", atMs: number) => {
+  if (Date.now() - atMs > PUSH_MAX_AGE_MS) return "too old to announce";
+  const { data: subs, error } = await sb.from("home_power_subscriptions").select("user_id, area_name").eq("device_id", deviceId);
+  if (error) return `subscriptions: ${error.message}`;
+  if (!subs?.length) return "no homes on this device";
+  const area = (subs.find((x: any) => x.area_name)?.area_name as string) || deviceId;
+  const userIds = subs.map((x: any) => x.user_id);
+
+  const tokens = new Set<string>();
+  for (let i = 0; i < userIds.length; i += 500) {
+    const { data } = await sb.from("user_tokens").select("push_token").in("user_id", userIds.slice(i, i + 500));
+    (data || []).forEach((t: any) => {
+      const tok = String(t.push_token || "");
+      if (tok.startsWith("ExponentPushToken") || tok.startsWith("ExpoPushToken")) tokens.add(tok);
+    });
+  }
+  if (!tokens.size) return "no push tokens";
+
+  const off = kind === "power_outage";
+  const messages = [...tokens].map((to) => ({
+    to,
+    sound: "default",
+    priority: "high",
+    channelId: "default",
+    title: off ? "⚡ Power outage at home" : "💡 Power is back at home",
+    body: off ? `Power went off in ${area} at ${watClock(atMs)}.` : `Power was restored in ${area} at ${watClock(atMs)}.`,
+    data: { type: kind, deviceId, areaName: area, createdAt: new Date(atMs).toISOString() },
+  }));
+
+  let sent = 0;
+  const dead: string[] = [];
+  for (let i = 0; i < messages.length; i += 100) {
+    const chunk = messages.slice(i, i + 100);
+    const res = await fetch(EXPO_PUSH_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(chunk),
+    });
+    const out = await res.json().catch(() => ({}));
+    (out?.data || []).forEach((r: any, idx: number) => {
+      if (r?.status === "ok") sent += 1;
+      else if (r?.details?.error === "DeviceNotRegistered") dead.push(chunk[idx].to);
+    });
+  }
+  if (dead.length) await sb.from("user_tokens").delete().in("push_token", dead);
+  return `pushed ${kind} to ${sent}`;
+};
+
 const processDevice = async (id: string, prev: State | undefined, now: number) => {
   const actions: string[] = [];
   const rt = await fbGet(`${ROOT}/${id}/realtime`);
@@ -119,6 +182,12 @@ const processDevice = async (id: string, prev: State | undefined, now: number) =
     }
   }
 
+  // Power came back: a new session appeared since the last run
+  if (prev?.session_key && latestKey && prev.session_key !== latestKey && latestStart !== null &&
+      (parseTs(prev.session_key) ?? 0) < latestStart) {
+    actions.push(await pushHomeUsers(id, "power_restored", latestStart).catch((e) => `push failed: ${e}`));
+  }
+
   const latest = latestKey ? history[latestKey] : null;
   const latestIsObject = latest && typeof latest === "object";
 
@@ -126,6 +195,7 @@ const processDevice = async (id: string, prev: State | undefined, now: number) =
   if (!alive && latestIsObject && !latest.last_seen && hb !== null && latestStart !== null && hb > latestStart) {
     await fbPatch(`${ROOT}/${id}/history/${latestKey}`, { last_seen: hbStr, last_seen_by: "watcher" });
     actions.push(`outage: ${latestKey} ended at ${hbStr}`);
+    actions.push(await pushHomeUsers(id, "power_outage", hb!).catch((e) => `push failed: ${e}`));
   }
 
   // (c) Heartbeats resumed in the SAME session (internet dropped, power didn't): undo our mark

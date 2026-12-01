@@ -16,6 +16,7 @@ import {
 } from "../utils/notificationCenter";
 import { onCommunitiesChanged } from "../utils/communities";
 import { avatarColor } from "../utils/chat";
+import { getHomeDeviceId } from "../utils/homePower";
 import { F, useFresh, useFreshFonts } from "../theme/fresh";
 import { FreshHeader, Title, useFreshMenu } from "../components/fresh";
 
@@ -150,6 +151,9 @@ const NotificationsScreen = ({ navigation }: any) => {
 
   const [activeTab, setActiveTab] = useState<"All" | "Stromers" | "Security" | "Electricity">("All");
   const [communityActivity, setCommunityActivity] = useState<CommunityActivity[]>([]);
+  // Electricity alerts are only for the device covering the home address pinned on the Electricity tab
+  // (undefined = still loading, null = no home pinned → no electricity notifications)
+  const [homeDeviceId, setHomeDeviceId] = useState<string | null | undefined>(undefined);
   const [refreshing, setRefreshing] = useState(false);
   const [supabaseAlerts, setSupabaseAlerts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -231,6 +235,7 @@ const NotificationsScreen = ({ navigation }: any) => {
       start().catch(() => { if (isMounted) setLoading(false); });
 
       refreshCommunityActivity(true);
+      getHomeDeviceId().then((id) => { if (isMounted) setHomeDeviceId(id); }).catch(() => { if (isMounted) setHomeDeviceId(null); });
 
       // Viewing this tab clears the badge (and the app-icon badge)
       markNotificationsSeen();
@@ -302,7 +307,9 @@ const NotificationsScreen = ({ navigation }: any) => {
   const derivedPowerAlerts = useMemo(() => {
     const alerts: any[] = [];
     const now = Date.now();
+    if (!homeDeviceId) return alerts;
     devices.forEach((device) => {
+      if (device.id !== homeDeviceId) return;
       const meta = (DEVICE_LOCATIONS as any)[device.id] || { name: device.id, type: "area" };
       if (device.history) {
         Object.keys(device.history).forEach((key) => {
@@ -320,7 +327,7 @@ const NotificationsScreen = ({ navigation }: any) => {
         });
       }
     });
-    persistedOutages.forEach((outage) => {
+    persistedOutages.filter((o) => o.deviceId === homeDeviceId).forEach((outage) => {
       const meta = (DEVICE_LOCATIONS as any)[outage.deviceId] || { name: outage.deviceId, type: "area" };
       const outageDate = new Date(outage.rawDate);
       alerts.push({
@@ -334,7 +341,7 @@ const NotificationsScreen = ({ navigation }: any) => {
       });
     });
     return alerts;
-  }, [devices, persistedOutages, isDarkMode]);
+  }, [devices, persistedOutages, isDarkMode, homeDeviceId]);
 
   const stromerItems = useMemo(() => communityActivity.map((a) => {
     const d = new Date(a.createdAt);
@@ -668,13 +675,24 @@ const NotificationsScreen = ({ navigation }: any) => {
                     <Feather name={activeTab === "Stromers" ? "users" : "bell-off"} size={28} color={T.accentText} />
                   </YStack>
                   <TText fontFamily={F.b} fontSize={16} color={T.ink} marginBottom={4}>
-                    {activeTab === "Stromers" ? "No Stromers activity yet" : "No notifications yet"}
+                    {activeTab === "Stromers" ? "No Stromers activity yet" : activeTab === "Electricity" && homeDeviceId === null ? "Pin your home address" : "No notifications yet"}
                   </TText>
                   <TText fontFamily={F.r} fontSize={13} color={T.sub} textAlign="center" lineHeight={19}>
                     {activeTab === "Stromers"
                       ? "New posts in the communities you're in, and comments or replies on your posts, show up here."
+                      : activeTab === "Electricity" && homeDeviceId === null
+                      ? "Power outage and restoration alerts are for your home area. Add your home address on the Electricity tab to get them."
                       : "You're all caught up."}
                   </TText>
+                  {activeTab === "Electricity" && homeDeviceId === null && (
+                    <TouchableOpacity onPress={() => navigation.navigate("MainTabs", { screen: "Electricity" })} style={{ marginTop: 16 }}>
+                      <XStack height={46} paddingHorizontal={20} borderRadius={23} alignItems="center" gap={8}>
+                        <GradientFill radius={23} />
+                        <Feather name="home" size={15} color="#FFFFFF" />
+                        <TText fontFamily={F.b} fontSize={13.5} color="#FFFFFF">Add home address</TText>
+                      </XStack>
+                    </TouchableOpacity>
+                  )}
                 </>
               )}
             </YStack>

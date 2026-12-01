@@ -11,6 +11,8 @@ export const DEVICE_LOCATIONS: Record<string, { name: string; type: string; lat:
   "STROM010": { name: "Eleyele", type: "area", lat: 7.4050, lng: 3.8550, roads: ["Waterworks", "Jericho Rd", "Polytechnic Rd"] },
   "STROM011": { name: "MONATAN", type: "area", lat: 7.3880, lng: 3.8750, roads: ["New Ife Road", "Old Ife Road"] },
   "STROM012": { name: "OKETEDO", type: "area", lat: 7.3780, lng: 3.9100, roads: ["Oyo Road", "Agbowo Road"] },
+  // Carlton Gate Estate, Akobo (the device itself reports 0,0 — this is the estate's location)
+  "CARLTONGATE": { name: "Carlton Gate Estate", type: "estate", lat: 7.4485, lng: 3.9513, roads: ["Akobo", "Carlton Gate"] },
 };
 
 export const CITIES = [

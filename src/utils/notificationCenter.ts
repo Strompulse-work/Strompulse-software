@@ -14,6 +14,7 @@ import { parseStromTimestamp } from "../hooks/useDeviceData";
 import { getMyIdentity, isAlertForMe } from "./myIdentity";
 import { loadFeed, loadComments, onCommunitiesChanged, Post, PostComment } from "./communities";
 import { getMyUserId } from "./chat";
+import { getHomeDeviceId } from "./homePower";
 
 export const READ_KEY = "strompulse_read_alerts";
 export const DISMISSED_KEY = "strompulse_dismissed_alerts";
@@ -80,8 +81,10 @@ async function computeUnread(devices: any[]): Promise<number> {
     });
   } catch {}
 
+  // Electricity events only count for the device covering my pinned home address
+  const homeDeviceId = await getHomeDeviceId();
   const now = Date.now();
-  (devices || []).forEach((device: any) => {
+  (devices || []).filter((d: any) => !!homeDeviceId && d.id === homeDeviceId).forEach((device: any) => {
     if (device.history) {
       Object.keys(device.history).forEach((key) => {
         const d = parseStromTimestamp(key);

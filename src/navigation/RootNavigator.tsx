@@ -13,6 +13,7 @@ import { useAllGridDevices } from "../hooks/useDeviceData";
 import { useUnreadNotificationCount, recordCommunityPush } from "../utils/notificationCenter";
 import { useChatUnreadTotal } from "../utils/chat";
 import { ensureSupabaseSession } from "../utils/sessionGuard";
+import { syncHomePowerSubscription } from "../utils/homePower";
 import AuthService from "../services/authService";
 
 import AuthNavigator from "./AuthNavigator";
@@ -116,6 +117,8 @@ const MainTabs = () => {
     ensureSupabaseSession().then((session) => {
       if (session) {
         registerForPushNotificationsAsync(session.user.id);
+        // Push alerts for power outages / restorations at my pinned home
+        syncHomePowerSubscription();
         return;
       }
       Alert.alert(
@@ -154,6 +157,11 @@ const MainTabs = () => {
       // Chat message → open that conversation
       if (type === "chat" && data.conversationId) {
         navigation.navigate("ChatScreen", { conversationId: data.conversationId });
+        return;
+      }
+      // Power went off / came back at my home → that area's status page
+      if ((type === "power_outage" || type === "power_restored") && data.deviceId) {
+        navigation.navigate("CommunityZonesScreen", { areaId: data.deviceId, areaName: data.areaName || data.deviceId });
         return;
       }
       // New post in a community I joined, comment, reply or ⚠️ alert → open the post
