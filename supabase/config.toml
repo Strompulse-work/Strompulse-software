@@ -430,3 +430,9 @@ enabled = true
 # Called by database webhooks; it checks its own x-webhook-secret header instead of a user JWT
 verify_jwt = false
 entrypoint = "./functions/stromer-push/index.ts"
+
+[functions.strompulse-news]
+enabled = true
+# Called by pg_cron; it checks its own x-news-secret header instead of a user JWT
+verify_jwt = false
+entrypoint = "./functions/strompulse-news/index.ts"

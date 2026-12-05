@@ -30,13 +30,13 @@ const HelpSupportScreen = ({ navigation }: any) => {
         
         {/* Contact Support Card */}
         <View style={[styles.contactCard, { backgroundColor: isDarkMode ? "#171C19" : "#FFFFFF", borderColor: isDarkMode ? "#252C28" : theme.divider }]}>
-          <View style={[styles.iconWrapper, { backgroundColor: isDarkMode ? "rgba(0,168,120,0.1)" : "#ECFDF5" }]}>
-            <MaterialCommunityIcons name="chat-question" size={28} color="#00A878" />
+          <View style={[styles.iconWrapper, { backgroundColor: isDarkMode ? "rgba(16,190,126,0.1)" : "#ECFDF5" }]}>
+            <MaterialCommunityIcons name="chat-question" size={28} color="#10BE7E" />
           </View>
           <Text style={[styles.title, { color: theme.textPrimary }]}>Need immediate help?</Text>
           <Text style={[styles.subtitle, { color: theme.textSecondary }]}>Our support team is available 24/7 to assist you with your devices and app issues.</Text>
           
-          <TouchableOpacity style={[styles.chatBtn, { backgroundColor: "#00A878" }]} onPress={handleSupport}><GradientFill radius={16} />
+          <TouchableOpacity style={[styles.chatBtn, { backgroundColor: "#10BE7E" }]} onPress={handleSupport}><GradientFill radius={16} />
             <Feather name="message-circle" size={18} color="#FFF" style={{ marginRight: 8 }} />
             <Text style={[styles.chatText, { color: "#FFF" }]}>Chat with us</Text>
           </TouchableOpacity>

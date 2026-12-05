@@ -84,7 +84,7 @@ const DeviceCard = ({ device, onRemove, theme, isDarkMode }: any) => {
   const isOnline = state === "online";
   const lastUpdate = realtime?.serverReceivedAt ? new Date(realtime.serverReceivedAt) : parseStromTimestamp(realtime?.timestamp);
   const uptime = todayUptime(node?.history || null, isOnline);
-  const color = loading ? "#F59E0B" : isOnline ? "#00A878" : "#EF4444";
+  const color = loading ? "#F59E0B" : isOnline ? "#10BE7E" : "#EF4444";
   const softBg = isDarkMode ? "#1F2622" : "#F8FAFC";
 
   return (
@@ -224,10 +224,10 @@ const DeviceAccessScreen = ({ navigation }: any) => {
         </XStack>
 
         <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}>
-          <YStack backgroundColor={cardBg} borderRadius={24} borderWidth={1} borderColor="#00A878" padding={20} marginBottom={28}>
+          <YStack backgroundColor={cardBg} borderRadius={24} borderWidth={1} borderColor="#10BE7E" padding={20} marginBottom={28}>
             <XStack alignItems="center" gap={12} marginBottom={16}>
-              <YStack width={40} height={40} borderRadius={20} backgroundColor={isDarkMode ? "rgba(0,168,120,0.12)" : "#ECFDF5"} justifyContent="center" alignItems="center">
-                <Feather name="key" size={18} color="#00A878" />
+              <YStack width={40} height={40} borderRadius={20} backgroundColor={isDarkMode ? "rgba(16,190,126,0.12)" : "#ECFDF5"} justifyContent="center" alignItems="center">
+                <Feather name="key" size={18} color="#10BE7E" />
               </YStack>
               <YStack flex={1}>
                 <TText fontFamily="Chirp-Heavy" fontSize={15} color={theme.textPrimary}>Add a device</TText>
@@ -256,7 +256,7 @@ const DeviceAccessScreen = ({ navigation }: any) => {
             </XStack>
 
             <TouchableOpacity onPress={linkDevice} disabled={!canSubmit}>
-              <YStack backgroundColor={canSubmit ? "#00A878" : (isDarkMode ? "#1F2622" : "#E2E8F0")} borderRadius={16} height={52} justifyContent="center" alignItems="center">{(canSubmit) && <GradientFill radius={16} />}
+              <YStack backgroundColor={canSubmit ? "#10BE7E" : (isDarkMode ? "#1F2622" : "#E2E8F0")} borderRadius={16} height={52} justifyContent="center" alignItems="center">{(canSubmit) && <GradientFill radius={16} />}
                 {checking ? <ActivityIndicator color="#FFF" /> : <TText fontFamily="Chirp-Bold" fontSize={15} color={canSubmit ? "#FFF" : theme.textSecondary}>Link Device</TText>}
               </YStack>
             </TouchableOpacity>

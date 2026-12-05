@@ -215,7 +215,7 @@ const CommunityDetailScreen = ({ navigation, route }: any) => {
           </XStack>
           {/* Pinned guidelines */}
           <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate("StromerGuidelinesScreen")} style={{ marginHorizontal: 16, marginBottom: 12 }}>
-            <XStack backgroundColor={c.greenSoft} borderRadius={18} borderWidth={1} borderColor={c.isDarkMode ? "rgba(0,168,120,0.3)" : "#A7F3D0"} padding={14} alignItems="center" gap={12}>
+            <XStack backgroundColor={c.greenSoft} borderRadius={18} borderWidth={1} borderColor={c.isDarkMode ? "rgba(16,190,126,0.3)" : "#A7F3D0"} padding={14} alignItems="center" gap={12}>
               <YStack flex={1}>
                 <XStack alignItems="center" gap={5} marginBottom={3}>
                   <Feather name="bookmark" size={11} color={GREEN} />

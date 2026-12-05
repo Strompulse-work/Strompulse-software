@@ -38,7 +38,7 @@ export const useModernTokens = () => {
     tint: isDarkMode ? "#1C2A23" : "#E5F1EA",        // replaces the reference's light ash fills
     primary: isDarkMode ? "#1C9A6E" : "#1E6B50",      // replaces the reference's charcoal buttons
     primarySoft: isDarkMode ? "rgba(28,154,110,0.22)" : "rgba(30,107,80,0.08)",
-    accent: "#00A878",                                // StromPulse green (status / highlights)
+    accent: "#10BE7E",                                // StromPulse green (status / highlights)
     danger: "#EF4444",
     warn: "#F59E0B",
     shadow: isDarkMode

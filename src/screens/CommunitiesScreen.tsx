@@ -17,7 +17,7 @@ import { CONTACTS_KEY, isValidPhone, normalizePhone } from "../utils/securityCon
 import { phoneKey, getMyIdentity } from "../utils/myIdentity";
 import { loadGroups, saveGroup, deleteGroup, leaveGroup, SafetyGroup, GroupMember, GROUP_EMOJIS } from "../utils/safetyGroups";
 
-const PALETTE = ["#00A878", "#3B82F6", "#8B5CF6", "#F59E0B", "#EF4444", "#0EA5E9"];
+const PALETTE = ["#10BE7E", "#3B82F6", "#8B5CF6", "#F59E0B", "#EF4444", "#0EA5E9"];
 const colorFor = (s: string) => PALETTE[Math.abs([...s].reduce((a, c) => a + c.charCodeAt(0), 0)) % PALETTE.length];
 
 const CommunitiesScreen = ({ navigation }: any) => {
@@ -188,8 +188,8 @@ const CommunitiesScreen = ({ navigation }: any) => {
 
   const GroupCard = ({ g, owned }: { g: SafetyGroup; owned: boolean }) => (
     <TouchableOpacity activeOpacity={0.85} onPress={() => (owned ? openEditor(g) : setViewing(g))}>
-      <XStack backgroundColor={cardBg} borderRadius={20} borderWidth={1} borderColor={owned ? "#00A878" : divider} padding={14} alignItems="center" marginBottom={10}>
-        <YStack width={46} height={46} borderRadius={23} backgroundColor={isDarkMode ? "rgba(0,168,120,0.12)" : "#ECFDF5"} justifyContent="center" alignItems="center" marginRight={12}>
+      <XStack backgroundColor={cardBg} borderRadius={20} borderWidth={1} borderColor={owned ? "#10BE7E" : divider} padding={14} alignItems="center" marginBottom={10}>
+        <YStack width={46} height={46} borderRadius={23} backgroundColor={isDarkMode ? "rgba(16,190,126,0.12)" : "#ECFDF5"} justifyContent="center" alignItems="center" marginRight={12}>
           <TText fontSize={22}>{g.emoji || "👥"}</TText>
         </YStack>
         <YStack flex={1}>
@@ -201,8 +201,8 @@ const CommunitiesScreen = ({ navigation }: any) => {
               </YStack>
             )}
             {g.alert_on_journey && (
-              <YStack backgroundColor={isDarkMode ? "rgba(0,168,120,0.15)" : "#ECFDF5"} paddingHorizontal={6} paddingVertical={2} borderRadius={6}>
-                <TText fontFamily="Chirp-Bold" fontSize={8} color="#00A878">JOURNEY</TText>
+              <YStack backgroundColor={isDarkMode ? "rgba(16,190,126,0.15)" : "#ECFDF5"} paddingHorizontal={6} paddingVertical={2} borderRadius={6}>
+                <TText fontFamily="Chirp-Bold" fontSize={8} color="#10BE7E">JOURNEY</TText>
               </YStack>
             )}
           </XStack>
@@ -233,10 +233,10 @@ const CommunitiesScreen = ({ navigation }: any) => {
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#00A878" />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#10BE7E" />}
         >
           <TouchableOpacity activeOpacity={0.85} onPress={() => openEditor()}>
-            <GXStack backgroundColor="#00A878" borderRadius={20} paddingVertical={16} justifyContent="center" alignItems="center" gap={8} marginBottom={20}>
+            <GXStack backgroundColor="#10BE7E" borderRadius={20} paddingVertical={16} justifyContent="center" alignItems="center" gap={8} marginBottom={20}>
               <Feather name="plus-circle" size={18} color="#FFF" />
               <TText fontFamily="Chirp-Bold" fontSize={15} color="#FFF">Create a Community</TText>
             </GXStack>
@@ -250,7 +250,7 @@ const CommunitiesScreen = ({ navigation }: any) => {
           )}
 
           {loading ? (
-            <YStack paddingVertical={40} alignItems="center"><ActivityIndicator color="#00A878" /></YStack>
+            <YStack paddingVertical={40} alignItems="center"><ActivityIndicator color="#10BE7E" /></YStack>
           ) : (
             <>
               <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textSecondary} letterSpacing={1.5} marginBottom={12} marginLeft={4}>MY COMMUNITIES ({mine.length})</TText>
@@ -287,7 +287,7 @@ const CommunitiesScreen = ({ navigation }: any) => {
               <TouchableOpacity onPress={() => setEditorOpen(false)}><TText fontFamily="Chirp-Bold" fontSize={14} color={theme.textSecondary}>Cancel</TText></TouchableOpacity>
               <TText fontFamily="Chirp-Heavy" fontSize={16} color={theme.textPrimary}>{editId ? "Edit Community" : "New Community"}</TText>
               <TouchableOpacity onPress={onSave} disabled={saving}>
-                {saving ? <ActivityIndicator color="#00A878" /> : <TText fontFamily="Chirp-Heavy" fontSize={14} color="#00A878">Save</TText>}
+                {saving ? <ActivityIndicator color="#10BE7E" /> : <TText fontFamily="Chirp-Heavy" fontSize={14} color="#10BE7E">Save</TText>}
               </TouchableOpacity>
             </XStack>
 
@@ -300,7 +300,7 @@ const CommunitiesScreen = ({ navigation }: any) => {
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 16 }}>
                 {GROUP_EMOJIS.map((e) => (
                   <TouchableOpacity key={e} onPress={() => setEmoji(e)}>
-                    <YStack width={42} height={42} borderRadius={21} justifyContent="center" alignItems="center" backgroundColor={emoji === e ? "rgba(0,168,120,0.15)" : cardBg} borderWidth={1} borderColor={emoji === e ? "#00A878" : divider}>
+                    <YStack width={42} height={42} borderRadius={21} justifyContent="center" alignItems="center" backgroundColor={emoji === e ? "rgba(16,190,126,0.15)" : cardBg} borderWidth={1} borderColor={emoji === e ? "#10BE7E" : divider}>
                       <TText fontSize={18}>{e}</TText>
                     </YStack>
                   </TouchableOpacity>
@@ -318,22 +318,22 @@ const CommunitiesScreen = ({ navigation }: any) => {
                 <Switch value={alertOnSos} onValueChange={setAlertOnSos} trackColor={{ false: divider, true: "#EF4444" }} thumbColor="#FFF" />
               </XStack>
 
-              <XStack backgroundColor={cardBg} borderRadius={18} borderWidth={1} borderColor={alertOnJourney ? "#00A878" : divider} padding={14} alignItems="center" marginTop={-10} marginBottom={20}>
-                <YStack width={36} height={36} borderRadius={18} backgroundColor={isDarkMode ? "rgba(0,168,120,0.15)" : "#ECFDF5"} justifyContent="center" alignItems="center" marginRight={12}>
-                  <Feather name="navigation" size={16} color="#00A878" />
+              <XStack backgroundColor={cardBg} borderRadius={18} borderWidth={1} borderColor={alertOnJourney ? "#10BE7E" : divider} padding={14} alignItems="center" marginTop={-10} marginBottom={20}>
+                <YStack width={36} height={36} borderRadius={18} backgroundColor={isDarkMode ? "rgba(16,190,126,0.15)" : "#ECFDF5"} justifyContent="center" alignItems="center" marginRight={12}>
+                  <Feather name="navigation" size={16} color="#10BE7E" />
                 </YStack>
                 <YStack flex={1} paddingRight={8}>
                   <TText fontFamily="Chirp-Heavy" fontSize={14} color={theme.textPrimary}>Share my journeys with this community</TText>
                   <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary}>Selected automatically every time you start Share My Journey</TText>
                 </YStack>
-                <Switch value={alertOnJourney} onValueChange={setAlertOnJourney} trackColor={{ false: divider, true: "#00A878" }} thumbColor="#FFF" />
+                <Switch value={alertOnJourney} onValueChange={setAlertOnJourney} trackColor={{ false: divider, true: "#10BE7E" }} thumbColor="#FFF" />
               </XStack>
 
               <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textSecondary} letterSpacing={1.5} marginBottom={8}>MEMBERS ({members.length})</TText>
               {members.length > 0 && (
                 <XStack flexWrap="wrap" gap={8} marginBottom={14}>
                   {members.map((m) => (
-                    <XStack key={m.phone} backgroundColor={isDarkMode ? "rgba(0,168,120,0.12)" : "#ECFDF5"} borderRadius={16} paddingLeft={10} paddingRight={6} paddingVertical={6} alignItems="center" gap={6}>
+                    <XStack key={m.phone} backgroundColor={isDarkMode ? "rgba(16,190,126,0.12)" : "#ECFDF5"} borderRadius={16} paddingLeft={10} paddingRight={6} paddingVertical={6} alignItems="center" gap={6}>
                       <TText fontFamily="Chirp-Bold" fontSize={12} color={theme.textPrimary}>{m.name}</TText>
                       <TouchableOpacity onPress={() => toggleMember(m)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
                         <Feather name="x" size={13} color={theme.textSecondary} />
@@ -344,9 +344,9 @@ const CommunitiesScreen = ({ navigation }: any) => {
               )}
 
               <TouchableOpacity onPress={addFromPhonebook}>
-                <XStack backgroundColor={cardBg} borderRadius={16} borderWidth={1} borderColor="#00A878" paddingVertical={12} justifyContent="center" alignItems="center" gap={8} marginBottom={12}>
-                  <Feather name="book" size={14} color="#00A878" />
-                  <TText fontFamily="Chirp-Bold" fontSize={13} color="#00A878">Add from Phonebook</TText>
+                <XStack backgroundColor={cardBg} borderRadius={16} borderWidth={1} borderColor="#10BE7E" paddingVertical={12} justifyContent="center" alignItems="center" gap={8} marginBottom={12}>
+                  <Feather name="book" size={14} color="#10BE7E" />
+                  <TText fontFamily="Chirp-Bold" fontSize={13} color="#10BE7E">Add from Phonebook</TText>
                 </XStack>
               </TouchableOpacity>
 
@@ -358,7 +358,7 @@ const CommunitiesScreen = ({ navigation }: any) => {
                   <TextInput style={{ fontFamily: "Chirp-Medium", fontSize: 13, color: theme.textPrimary }} placeholder="Phone number" keyboardType="phone-pad" placeholderTextColor={theme.textSecondary} value={newPhone} onChangeText={setNewPhone} />
                 </YStack>
                 <TouchableOpacity onPress={addByNumber}>
-                  <YStack width={46} height={46} borderRadius={14} backgroundColor="#00A878" justifyContent="center" alignItems="center">
+                  <YStack width={46} height={46} borderRadius={14} backgroundColor="#10BE7E" justifyContent="center" alignItems="center">
                     <Feather name="plus" size={18} color="#FFF" />
                   </YStack>
                 </TouchableOpacity>
@@ -374,13 +374,13 @@ const CommunitiesScreen = ({ navigation }: any) => {
                         <TouchableOpacity key={c.id || c.phone} onPress={() => toggleMember(c)}>
                           <XStack alignItems="center" padding={12} borderTopWidth={i === 0 ? 0 : 1} borderColor={divider}>
                             <YStack width={34} height={34} borderRadius={17} backgroundColor={isDarkMode ? c.bgDark || soft : c.bg || soft} justifyContent="center" alignItems="center" marginRight={10}>
-                              <TText fontFamily="Chirp-Heavy" fontSize={13} color={c.color || "#00A878"}>{c.initial || c.name?.charAt(0)}</TText>
+                              <TText fontFamily="Chirp-Heavy" fontSize={13} color={c.color || "#10BE7E"}>{c.initial || c.name?.charAt(0)}</TText>
                             </YStack>
                             <YStack flex={1}>
                               <TText fontFamily="Chirp-Bold" fontSize={13} color={theme.textPrimary}>{c.name}</TText>
                               <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary}>{c.phone}</TText>
                             </YStack>
-                            <YStack width={24} height={24} borderRadius={12} borderWidth={2} borderColor={on ? "#00A878" : divider} backgroundColor={on ? "#00A878" : "transparent"} justifyContent="center" alignItems="center">
+                            <YStack width={24} height={24} borderRadius={12} borderWidth={2} borderColor={on ? "#10BE7E" : divider} backgroundColor={on ? "#10BE7E" : "transparent"} justifyContent="center" alignItems="center">
                               {on && <Feather name="check" size={13} color="#FFF" />}
                             </YStack>
                           </XStack>
@@ -430,8 +430,8 @@ const CommunitiesScreen = ({ navigation }: any) => {
                   <TText fontFamily="Chirp-Heavy" fontSize={13} color="#FFF">{(viewing?.owner_name || "C").charAt(0).toUpperCase()}</TText>
                 </YStack>
                 <TText flex={1} fontFamily="Chirp-Bold" fontSize={13} color={theme.textPrimary}>{viewing?.owner_name || "Creator"}</TText>
-                <YStack backgroundColor={isDarkMode ? "rgba(0,168,120,0.15)" : "#ECFDF5"} paddingHorizontal={8} paddingVertical={3} borderRadius={8}>
-                  <TText fontFamily="Chirp-Bold" fontSize={10} color="#00A878">Creator</TText>
+                <YStack backgroundColor={isDarkMode ? "rgba(16,190,126,0.15)" : "#ECFDF5"} paddingHorizontal={8} paddingVertical={3} borderRadius={8}>
+                  <TText fontFamily="Chirp-Bold" fontSize={10} color="#10BE7E">Creator</TText>
                 </YStack>
               </XStack>
               {viewing?.members.map((m) => (

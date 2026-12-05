@@ -182,7 +182,7 @@ const FloatingChatButton = ({ navigationRef, currentRoute }: { navigationRef: an
           }}
         >
           <YStack
-            width={SIZE} height={SIZE} borderRadius={SIZE / 2} backgroundColor="#00A878"
+            width={SIZE} height={SIZE} borderRadius={SIZE / 2} backgroundColor="#10BE7E"
             justifyContent="center" alignItems="center"
             borderWidth={2} borderColor={isDarkMode ? "#0E110F" : "#FFFFFF"}
             shadowColor="#000" shadowOpacity={0.25} shadowRadius={10} shadowOffset={{ width: 0, height: 5 }} elevation={10}
@@ -214,14 +214,14 @@ const FloatingChatButton = ({ navigationRef, currentRoute }: { navigationRef: an
                   <TText fontFamily="Chirp-Heavy" fontSize={16} color="#FFF">{toast.title.charAt(0).toUpperCase()}</TText>
                 </YStack>
               ) : (
-                <YStack width={42} height={42} borderRadius={21} backgroundColor={isDarkMode ? "rgba(0,168,120,0.15)" : "#ECFDF5"} justifyContent="center" alignItems="center" marginRight={12}>
+                <YStack width={42} height={42} borderRadius={21} backgroundColor={isDarkMode ? "rgba(16,190,126,0.15)" : "#ECFDF5"} justifyContent="center" alignItems="center" marginRight={12}>
                   <TText fontSize={19}>{toast.emoji || "💬"}</TText>
                 </YStack>
               )}
               <YStack flex={1} paddingRight={6}>
                 <XStack alignItems="center" gap={6}>
-                  <Feather name="message-circle" size={11} color="#00A878" />
-                  <TText fontFamily="Chirp-Bold" fontSize={10} color="#00A878" letterSpacing={0.6}>NEW MESSAGE</TText>
+                  <Feather name="message-circle" size={11} color="#10BE7E" />
+                  <TText fontFamily="Chirp-Bold" fontSize={10} color="#10BE7E" letterSpacing={0.6}>NEW MESSAGE</TText>
                 </XStack>
                 <TText fontFamily="Chirp-Heavy" fontSize={14} color={theme.textPrimary} numberOfLines={1} marginTop={1}>{toast.title}</TText>
                 <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary} numberOfLines={2}>{toast.body}</TText>

@@ -12,9 +12,11 @@ import {
 import { useTheme } from "../../theme/ThemeContext";
 import { F, useFresh } from "../../theme/fresh";
 import { avatarColor } from "../../utils/chat";
+import { Image } from "react-native";
+import { useProfilePhoto } from "../../utils/profilePhoto";
 import { categoryMeta, initialsOf, PostCategory, tagMeta, PostTag, CommunityTier } from "../../utils/communities";
 
-export const GREEN = "#00A878";
+export const GREEN = "#10BE7E";
 
 // Feather names used by the screens → modern Phosphor icons (anything not listed falls back to Feather)
 const PHOSPHOR: Record<string, any> = {
@@ -52,11 +54,18 @@ export const useCColors = () => {
   };
 };
 
-export const Avatar = ({ name, size = 36 }: { name: string; size?: number }) => (
-  <YStack width={size} height={size} borderRadius={size / 2} backgroundColor={avatarColor(name || "?")} justifyContent="center" alignItems="center">
-    <TText fontFamily={F.b} fontSize={Math.round(size * 0.38)} color="#FFF">{initialsOf(name)}</TText>
-  </YStack>
-);
+/** The person's profile photo when they've set one, otherwise their initials on a colour. */
+export const Avatar = ({ name, size = 36, userId }: { name: string; size?: number; userId?: string | null }) => {
+  const photo = useProfilePhoto(userId);
+  if (photo) {
+    return <Image source={{ uri: photo }} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: avatarColor(name || "?") }} />;
+  }
+  return (
+    <YStack width={size} height={size} borderRadius={size / 2} backgroundColor={avatarColor(name || "?")} justifyContent="center" alignItems="center">
+      <TText fontFamily={F.b} fontSize={Math.round(size * 0.38)} color="#FFF">{initialsOf(name)}</TText>
+    </YStack>
+  );
+};
 
 export const CommunityIcon = ({ tier, size = 44 }: { tier?: CommunityTier; size?: number }) => {
   const c = useCColors();
@@ -141,8 +150,8 @@ export const ComposeFab = ({ onPress, aboveTabBar = true }: { onPress: () => voi
 /** Soft city skyline (kept for screens that still use it). */
 export const Skyline = ({ height = 70 }: { height?: number }) => {
   const { isDarkMode } = useCColors();
-  const fill = isDarkMode ? "rgba(0,168,120,0.10)" : "rgba(0,168,120,0.16)";
-  const hills = isDarkMode ? "rgba(0,168,120,0.06)" : "rgba(0,168,120,0.09)";
+  const fill = isDarkMode ? "rgba(16,190,126,0.10)" : "rgba(16,190,126,0.16)";
+  const hills = isDarkMode ? "rgba(16,190,126,0.06)" : "rgba(16,190,126,0.09)";
   const blocks = [
     [196, 40], [208, 28], [218, 46], [232, 34], [244, 52], [258, 30], [272, 44], [300, 26], [312, 38],
     [324, 50], [338, 32], [350, 42], [364, 28], [376, 36],

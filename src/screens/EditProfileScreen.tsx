@@ -14,6 +14,7 @@ import {
 import { GradientFill } from "../components/GreenGradient";
 import { MaterialCommunityIcons, Feather } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
+import { publishMyProfilePhoto } from "../utils/profilePhoto";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useTheme } from "../theme/ThemeContext";
 
@@ -50,6 +51,8 @@ const EditProfileScreen = ({ navigation, route }: any) => {
       if (fullName) {
         await AsyncStorage.setItem("global_name", fullName);
       }
+      // Let other people see the photo on my posts, comments and profile
+      publishMyProfilePhoto(profileImage || null);
     } catch (error) {
       console.error("Error caching profile data:", error);
     }
@@ -192,7 +195,7 @@ const getStyles = (theme: any, isDarkMode: boolean) =>
     
     avatarSection: { alignItems: "center", marginBottom: 32, marginTop: 10 },
     avatarContainer: { position: "relative", marginBottom: 16 },
-    avatarImage: { width: 100, height: 100, borderRadius: 50, borderWidth: 3, borderColor: "#00A878" },
+    avatarImage: { width: 100, height: 100, borderRadius: 50, borderWidth: 3, borderColor: "#10BE7E" },
     avatarPlaceholder: {
       width: 100,
       height: 100,
@@ -201,14 +204,14 @@ const getStyles = (theme: any, isDarkMode: boolean) =>
       justifyContent: "center",
       alignItems: "center",
       borderWidth: 3,
-      borderColor: "#00A878",
+      borderColor: "#10BE7E",
     },
     avatarPlaceholderText: { fontSize: 40, fontFamily: "Chirp-Heavy", color: "#FFFFFF" },
     cameraBadge: {
       position: "absolute",
       bottom: 2,
       right: 2,
-      backgroundColor: "#00A878",
+      backgroundColor: "#10BE7E",
       width: 32,
       height: 32,
       borderRadius: 16,
@@ -251,12 +254,12 @@ const getStyles = (theme: any, isDarkMode: boolean) =>
     },
     footerBtn: { 
       flexDirection: "row", 
-      backgroundColor: "#00A878", 
+      backgroundColor: "#10BE7E", 
       borderRadius: 16, 
       paddingVertical: 18, 
       alignItems: "center", 
       justifyContent: "center", 
-      shadowColor: "#00A878", 
+      shadowColor: "#10BE7E", 
       shadowOffset: { width: 0, height: 6 }, 
       shadowOpacity: 0.2, 
       shadowRadius: 10, 

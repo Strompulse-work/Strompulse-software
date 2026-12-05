@@ -38,7 +38,7 @@ const UserProfileScreen = ({ navigation, route }: any) => {
 
   const header = (
     <YStack alignItems="center" paddingHorizontal={20} paddingBottom={16}>
-      <Avatar name={name} size={84} />
+      <Avatar name={name} userId={userId} size={84} />
       <TText fontFamily="Chirp-Heavy" fontSize={21} color={c.text} marginTop={12} textAlign="center">{name}</TText>
       {since && <TText fontFamily="Chirp-Medium" fontSize={12} color={c.sub} marginTop={2}>On StromPulse since {since}</TText>}
       <XStack gap={10} marginTop={14}>

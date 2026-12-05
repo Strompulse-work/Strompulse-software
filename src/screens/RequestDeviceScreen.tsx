@@ -20,7 +20,7 @@ const RequestDeviceScreen = ({ navigation }: any) => {
   const styles = getStyles(theme, isDarkMode, isStromer);
 
   // Forced Green Action Color
-  const solidActionBg = "#00A878";
+  const solidActionBg = "#10BE7E";
   const solidActionIcon = "#FFFFFF";
 
   const usagePlaces = [
@@ -93,7 +93,7 @@ const RequestDeviceScreen = ({ navigation }: any) => {
           
           {/* Premium Pricing & Availability Hero Card */}
           <LinearGradient 
-            colors={isDarkMode ? ["#064E3B", "#022C22"] : ["#00A878", "#047857"]} 
+            colors={isDarkMode ? ["#064E3B", "#022C22"] : ["#10BE7E", "#047857"]} 
             style={styles.premiumHeroCard}
           >
             <View style={styles.premiumCardContent}>
@@ -128,8 +128,8 @@ const RequestDeviceScreen = ({ navigation }: any) => {
                   index === usagePlaces.length - 1 && { borderBottomWidth: 0 }
                 ]}
               >
-                <View style={[styles.listIconBox, { backgroundColor: isDarkMode ? "rgba(0,168,120,0.1)" : "#ECFDF5" }]}>
-                  <MaterialCommunityIcons name={node.icon as any} size={18} color="#00A878" />
+                <View style={[styles.listIconBox, { backgroundColor: isDarkMode ? "rgba(16,190,126,0.1)" : "#ECFDF5" }]}>
+                  <MaterialCommunityIcons name={node.icon as any} size={18} color="#10BE7E" />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.listRowTitle}>{node.name}</Text>
@@ -153,7 +153,7 @@ const RequestDeviceScreen = ({ navigation }: any) => {
                 ]}
               >
                 <View style={[styles.listIconBox, { backgroundColor: isDarkMode ? "#1F2622" : theme.softAlt }]}>
-                  <MaterialCommunityIcons name={item.icon as any} size={18} color="#00A878" />
+                  <MaterialCommunityIcons name={item.icon as any} size={18} color="#10BE7E" />
                 </View>
                 <View style={{ flex: 1, paddingRight: 8 }}>
                   <Text style={styles.listRowTitle}>{item.title}</Text>
@@ -234,7 +234,7 @@ const getStyles = (theme: any, isDarkMode: boolean, isStromer = false) => StyleS
     marginBottom: 24,
     marginTop: 24, // Replaced negative margin since we removed the BG Image
     overflow: "hidden",
-    shadowColor: "#00A878",
+    shadowColor: "#10BE7E",
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.25,
     shadowRadius: 16,
@@ -256,10 +256,10 @@ const getStyles = (theme: any, isDarkMode: boolean, isStromer = false) => StyleS
     padding: 16,
     borderRadius: 24,
     borderWidth: 1.5,
-    borderColor: "#00A878",
+    borderColor: "#10BE7E",
     backgroundColor: isDarkMode ? "#1F2622" : "#FFFFFF",
   },
-  accessArrow: { width: 32, height: 32, borderRadius: 16, backgroundColor: "#00A878", justifyContent: "center", alignItems: "center" },
+  accessArrow: { width: 32, height: 32, borderRadius: 16, backgroundColor: "#10BE7E", justifyContent: "center", alignItems: "center" },
 
   heroSection: { paddingHorizontal: 24, marginBottom: 20 },
   heroTitle: { fontSize: 26, fontFamily: "Sora_800ExtraBold", color: theme.textPrimary, letterSpacing: -0.5, lineHeight: 34 },

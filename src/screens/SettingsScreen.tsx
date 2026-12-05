@@ -18,6 +18,7 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useTheme } from "../theme/ThemeContext";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
+import { publishMyProfilePhoto } from "../utils/profilePhoto";
 
 const SettingsScreen = ({ navigation, route }: any) => {
   const { theme, isDarkMode } = useTheme();
@@ -58,6 +59,8 @@ const SettingsScreen = ({ navigation, route }: any) => {
     await AsyncStorage.setItem("global_name", name);
     if (avatar) {
       await AsyncStorage.setItem("global_avatar", avatar);
+      // Let other people see the photo on my posts, comments and profile
+      publishMyProfilePhoto(avatar);
     }
 
     setTimeout(() => {
@@ -115,7 +118,7 @@ const SettingsScreen = ({ navigation, route }: any) => {
               </View>
 
               <TouchableOpacity 
-                style={[styles.saveBtn, { backgroundColor: isDarkMode ? "#00A878" : "#00A878", opacity: isSaving ? 0.7 : 1 }]} 
+                style={[styles.saveBtn, { backgroundColor: isDarkMode ? "#10BE7E" : "#10BE7E", opacity: isSaving ? 0.7 : 1 }]} 
                 onPress={handleSave}
                 disabled={isSaving}
               >
@@ -143,11 +146,11 @@ const styles = StyleSheet.create({
   avatarImage: { width: 64, height: 64, borderRadius: 32 },
   avatarPlaceholder: { width: 64, height: 64, borderRadius: 32, backgroundColor: "#064E3B", justifyContent: "center", alignItems: "center" },
   avatarText: { fontSize: 24, fontFamily: "Chirp-Heavy", color: "#FFFFFF" },
-  changePhotoBtn: { marginLeft: 16, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: "rgba(0,168,120,0.1)", borderRadius: 16 },
-  changePhotoText: { color: "#00A878", fontFamily: "Chirp-Bold", fontSize: 13 },
+  changePhotoBtn: { marginLeft: 16, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: "rgba(16,190,126,0.1)", borderRadius: 16 },
+  changePhotoText: { color: "#10BE7E", fontFamily: "Chirp-Bold", fontSize: 13 },
   inputLabel: { fontSize: 12, fontFamily: "Chirp-Bold", marginBottom: 8 },
   input: { height: 50, borderRadius: 14, paddingHorizontal: 16, borderWidth: 1, fontFamily: "Chirp-Medium", fontSize: 15 },
-  saveBtn: { height: 56, borderRadius: 16, flexDirection: "row", justifyContent: "center", alignItems: "center", shadowColor: "#00A878", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 10, elevation: 4 },
+  saveBtn: { height: 56, borderRadius: 16, flexDirection: "row", justifyContent: "center", alignItems: "center", shadowColor: "#10BE7E", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 10, elevation: 4 },
   saveBtnText: { color: "#FFFFFF", fontFamily: "Chirp-Bold", fontSize: 15 }
 });
 

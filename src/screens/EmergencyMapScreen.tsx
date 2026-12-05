@@ -148,7 +148,7 @@ const EmergencyMapScreen = ({ navigation, route }: any) => {
           <TText padding={16} fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary}>None found within 8 km.</TText>
         ) : list.map((p, i) => (
           <TouchableOpacity key={p.id} activeOpacity={0.8} onPress={() => focusPlace(p)}>
-            <XStack padding={16} alignItems="center" borderBottomWidth={i === list.length - 1 ? 0 : 1} borderBottomColor={divider} backgroundColor={selectedId === p.id ? (isDarkMode ? "rgba(0,168,120,0.06)" : "#F0FDF4") : "transparent"}>
+            <XStack padding={16} alignItems="center" borderBottomWidth={i === list.length - 1 ? 0 : 1} borderBottomColor={divider} backgroundColor={selectedId === p.id ? (isDarkMode ? "rgba(16,190,126,0.06)" : "#F0FDF4") : "transparent"}>
               <YStack flex={1} paddingRight={10}>
                 <TText fontFamily="Chirp-Bold" fontSize={9} color={color} letterSpacing={0.8} marginBottom={2}>{RANK_LABELS[i].toUpperCase()}</TText>
                 <TText fontFamily="Chirp-Heavy" fontSize={14} color={theme.textPrimary} numberOfLines={1}>{p.name}</TText>
@@ -156,7 +156,7 @@ const EmergencyMapScreen = ({ navigation, route }: any) => {
                 <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textPrimary} marginTop={4}>{p.dist} km • ~{p.time} min</TText>
               </YStack>
               <TouchableOpacity onPress={() => getDirections(p)}>
-                <GXStack backgroundColor="#00A878" borderRadius={14} paddingHorizontal={12} paddingVertical={8} alignItems="center" gap={6}>
+                <GXStack backgroundColor="#10BE7E" borderRadius={14} paddingHorizontal={12} paddingVertical={8} alignItems="center" gap={6}>
                   <Feather name="navigation" size={12} color="#FFF" />
                   <TText fontFamily="Chirp-Bold" fontSize={11} color="#FFF">Directions</TText>
                 </GXStack>
@@ -185,7 +185,7 @@ const EmergencyMapScreen = ({ navigation, route }: any) => {
         <XStack marginHorizontal={24} marginBottom={12} gap={8}>
           {(["all", "hospital", "pharmacy", "police"] as const).map((f) => {
             const active = filter === f;
-            const color = f === "all" ? "#00A878" : TYPE_STYLE[f].color;
+            const color = f === "all" ? "#10BE7E" : TYPE_STYLE[f].color;
             return (
               <TouchableOpacity key={f} style={{ flex: 1 }} onPress={() => setFilter(f)}>
                 <XStack paddingVertical={8} borderRadius={14} borderWidth={1} borderColor={active ? color : (isDarkMode ? "#252C28" : theme.divider)} backgroundColor={active ? `${color}1A` : cardBg} justifyContent="center" alignItems="center" gap={4}>
@@ -199,7 +199,7 @@ const EmergencyMapScreen = ({ navigation, route }: any) => {
 
         <YStack height={240} marginHorizontal={24} borderRadius={24} overflow="hidden" borderWidth={1} borderColor={isDarkMode ? "#252C28" : theme.divider} marginBottom={20}>
           {!coords ? (
-            <YStack flex={1} justifyContent="center" alignItems="center"><ActivityIndicator color="#00A878" /></YStack>
+            <YStack flex={1} justifyContent="center" alignItems="center"><ActivityIndicator color="#10BE7E" /></YStack>
           ) : (
             <MapView
               ref={mapRef}
@@ -224,7 +224,7 @@ const EmergencyMapScreen = ({ navigation, route }: any) => {
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}>
           {loading ? (
             <YStack alignItems="center" marginTop={24}>
-              <ActivityIndicator color="#00A878" />
+              <ActivityIndicator color="#10BE7E" />
               <TText fontFamily="Chirp-Medium" fontSize={13} color={theme.textSecondary} marginTop={12}>Finding nearest facilities...</TText>
             </YStack>
           ) : error ? (

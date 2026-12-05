@@ -9,7 +9,7 @@ import { StyleSheet } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { XStack, YStack } from "tamagui";
 
-export const DEEP_GREENS = ["#00875F", "#00553B"] as const;
+export const DEEP_GREENS = ["#22CC8A", "#0B9F68"] as const;
 
 /** Fills its parent with the green gradient, rounded to the given radius (no clipping needed, so shadows stay). */
 export const GradientFill = ({ radius = 0 }: { radius?: number }) => (

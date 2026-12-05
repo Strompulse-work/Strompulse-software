@@ -42,7 +42,7 @@ const timeAgo = (d?: Date | string | null) => {
 const clock = (d?: Date | string | null) => (d ? new Date(d).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "—");
 
 const THEMES: Record<Mode, { color: string; soft: string; softDark: string; label: string }> = {
-  journey: { color: "#00A878", soft: "#ECFDF5", softDark: "rgba(0,168,120,0.12)", label: "JOURNEY" },
+  journey: { color: "#10BE7E", soft: "#ECFDF5", softDark: "rgba(16,190,126,0.12)", label: "JOURNEY" },
   sos: { color: "#DC2626", soft: "#FEECEC", softDark: "rgba(239,68,68,0.12)", label: "SOS EMERGENCY" },
   location: { color: "#3B82F6", soft: "#EFF6FF", softDark: "rgba(59,130,246,0.12)", label: "SHARED LOCATION" },
 };
@@ -284,7 +284,7 @@ const LiveTrackingScreen = ({ navigation, route }: any) => {
               onPanDrag={() => mode === "journey" && follow && setFollow(false)}
             >
               {/* Journey: travelled trail + dashed line to destination */}
-              {mode === "journey" && trail.length > 1 && <Polyline coordinates={trail} strokeColor="#00A878" strokeWidth={5} />}
+              {mode === "journey" && trail.length > 1 && <Polyline coordinates={trail} strokeColor="#10BE7E" strokeWidth={5} />}
               {mode === "journey" && hasDest && isLive && (
                 <Polyline coordinates={[{ latitude: lat!, longitude: lng! }, { latitude: row.dest_lat, longitude: row.dest_lng }]} strokeColor="#94A3B8" strokeWidth={2} lineDashPattern={[6, 6]} />
               )}

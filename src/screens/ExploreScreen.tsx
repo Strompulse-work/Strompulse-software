@@ -33,7 +33,7 @@ const MOCK_PLACES = [
 ];
 
 const CATEGORIES = [
-  { name: "All", icon: "compass-outline", color: "#00A878" },
+  { name: "All", icon: "compass-outline", color: "#10BE7E" },
   { name: "Restaurants", icon: "silverware-fork-knife", color: "#3B82F6" },
   { name: "Hotels", icon: "domain", color: "#D97706" },
   { name: "Leisure", icon: "drama-masks", color: "#8B5CF6" },
@@ -102,7 +102,7 @@ const ExploreScreen = ({ navigation }: any) => {
             </View>
           </View>
           <TouchableOpacity 
-            style={[styles.mapBtn, isMapView && { backgroundColor: "#00A878", borderColor: "#00A878" }]} 
+            style={[styles.mapBtn, isMapView && { backgroundColor: "#10BE7E", borderColor: "#10BE7E" }]} 
             onPress={() => setIsMapView(!isMapView)}
           >{(isMapView) && <GradientFill radius={8} />}
             <Text style={[styles.mapBtnText, isMapView && { color: "#FFF" }]}>
@@ -303,7 +303,7 @@ const getStyles = (theme: any, isDarkMode: boolean) => StyleSheet.create({
   
   sectionHeaderRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 },
   sectionTitle: { fontSize: 16, fontFamily: "Sora_700Bold", color: theme.textPrimary },
-  seeAll: { fontSize: 12, fontFamily: "Sora_700Bold", color: "#00A878" },
+  seeAll: { fontSize: 12, fontFamily: "Sora_700Bold", color: "#10BE7E" },
   placeCountText: { fontSize: 11, fontFamily: "Sora_600SemiBold", color: theme.textSecondary },
   
   featuredScroll: { flexDirection: "row", overflow: "visible" },
@@ -315,7 +315,7 @@ const getStyles = (theme: any, isDarkMode: boolean) => StyleSheet.create({
   featuredTitle: { fontSize: 14, fontFamily: "Sora_700Bold", marginBottom: 2, color: theme.textPrimary },
   featuredDetails: { fontSize: 11, fontFamily: "Sora_400Regular", color: theme.textSecondary, marginBottom: 4 },
   tagRow: { flexDirection: "row", alignItems: "center" },
-  openTag: { fontSize: 9, fontFamily: "Sora_700Bold", color: "#00A878", backgroundColor: "#ECFDF5", paddingHorizontal: 6, paddingVertical: 4, borderRadius: 4, marginRight: 4 },
+  openTag: { fontSize: 9, fontFamily: "Sora_700Bold", color: "#10BE7E", backgroundColor: "#ECFDF5", paddingHorizontal: 6, paddingVertical: 4, borderRadius: 4, marginRight: 4 },
   categoryTag: { fontSize: 9, fontFamily: "Sora_600SemiBold", color: "#64748B", backgroundColor: "#F1F5F9", paddingHorizontal: 6, paddingVertical: 4, borderRadius: 4 },
   
   verticalList: { marginTop: 8 },

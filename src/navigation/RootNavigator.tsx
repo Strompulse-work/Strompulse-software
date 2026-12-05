@@ -4,7 +4,7 @@ import { GradientFill } from "../components/GreenGradient";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { createStackNavigator } from "@react-navigation/stack";
 import { XStack, YStack, Text as TText } from "tamagui";
-import { ShieldCheck, Lightning, UsersThree, Bell, ChatCircleDots } from "phosphor-react-native";
+import { ShieldCheck, Lightning, Newspaper, Bell, ChatCircleDots } from "phosphor-react-native";
 import { F, useFreshFonts, GREEN } from "../theme/fresh";
 import { useTheme } from "../theme/ThemeContext";
 import * as Notifications from "expo-notifications";
@@ -14,6 +14,7 @@ import { useUnreadNotificationCount, recordCommunityPush } from "../utils/notifi
 import { useChatUnreadTotal } from "../utils/chat";
 import { ensureSupabaseSession } from "../utils/sessionGuard";
 import { syncHomePowerSubscription } from "../utils/homePower";
+import { publishSavedProfilePhotoIfNeeded } from "../utils/profilePhoto";
 import AuthService from "../services/authService";
 
 import AuthNavigator from "./AuthNavigator";
@@ -61,6 +62,7 @@ import PostDetailScreen from "../screens/PostDetailScreen";
 import StromerGuidelinesScreen from "../screens/StromerGuidelinesScreen";
 import UserProfileScreen from  "../screens/UserProfileScreen";
 import SavedPostsScreen from "../screens/SavedPostsScreen";
+import NewsDetailScreen from "../screens/NewsDetailScreen";
 
 // --- NEW PROFILE SUB-SCREENS ---
 import MyActivityScreen from "../screens/MyActivityScreen";
@@ -72,21 +74,20 @@ import HelpSupportScreen from "../screens/HelpSupportScreen";
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
 
-// "Fresh" tab item: the active tab is a big green circle (like the reference's scan button)
-const TabIcon = ({ focused, Icon, badgeCount }: { focused: boolean; Icon: any; badgeCount?: number }) => {
+// Tab item: icon with its name underneath. The active tab is a green gradient circle with a white icon.
+const TabIcon = ({ focused, Icon, label, badgeCount }: { focused: boolean; Icon: any; label: string; badgeCount?: number }) => {
   const dark = useTheme().isDarkMode;
+  const idle = dark ? "#9AA39E" : "#6F7873";
   const formattedBadge = badgeCount && badgeCount > 99 ? "99+" : `${badgeCount}`;
   return (
-    <YStack alignItems="center" justifyContent="center" width="100%" height="100%">
-      <YStack
-        width={focused ? 54 : 44} height={focused ? 54 : 44} borderRadius={27}
-        backgroundColor={focused ? GREEN : "transparent"} justifyContent="center" alignItems="center"
-        shadowColor={GREEN} shadowOpacity={focused ? 0.45 : 0} shadowRadius={10} shadowOffset={{ width: 0, height: 4 }}
-      >{(focused) && <GradientFill radius={27} />}
-        <Icon size={focused ? 25 : 23} color={focused ? "#FFFFFF" : dark ? "#9AA39E" : "#7C8580"} weight={focused ? "fill" : "regular"} />
+    <YStack alignItems="center" justifyContent="center" width={66} height="100%" paddingTop={2}>
+      <YStack width={50} height={50} borderRadius={25} justifyContent="center" alignItems="center"
+        shadowColor={GREEN} shadowOpacity={focused ? 0.4 : 0} shadowRadius={8} shadowOffset={{ width: 0, height: 3 }}>
+        {focused && <GradientFill radius={25} />}
+        <Icon size={24} color={focused ? "#FFFFFF" : idle} weight={focused ? "fill" : "regular"} />
         {badgeCount !== undefined && badgeCount > 0 && (
           <YStack
-            position="absolute" top={focused ? 4 : 2} right={focused ? 4 : 2} minWidth={17} height={17} borderRadius={9}
+            position="absolute" top={0} right={-2} minWidth={17} height={17} borderRadius={9}
             backgroundColor="#EF4444" justifyContent="center" alignItems="center" paddingHorizontal={3}
             borderWidth={2} borderColor={dark ? "#1E2220" : "#FFFFFF"}
           >
@@ -94,6 +95,8 @@ const TabIcon = ({ focused, Icon, badgeCount }: { focused: boolean; Icon: any; b
           </YStack>
         )}
       </YStack>
+      <TText marginTop={3} fontSize={9} fontFamily={focused ? F.b : F.m} color={focused ? GREEN : idle}
+        numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{label}</TText>
     </YStack>
   );
 };
@@ -119,6 +122,8 @@ const MainTabs = () => {
         registerForPushNotificationsAsync(session.user.id);
         // Push alerts for power outages / restorations at my pinned home
         syncHomePowerSubscription();
+        // A profile photo picked before photos were shared → share it now (once)
+        publishSavedProfilePhotoIfNeeded();
         return;
       }
       Alert.alert(
@@ -177,7 +182,7 @@ const MainTabs = () => {
       // Anything else about a Stromers community → its page, or the Stromers tab
       if (type.startsWith("community") || type.startsWith("post_") || type.startsWith("stromer")) {
         if (data.communityId) navigation.navigate("CommunityDetailScreen", { communityId: data.communityId, name: data.communityName });
-        else navigation.navigate("MainTabs", { screen: "Stromers" });
+        else navigation.navigate("MainTabs", { screen: "Information" });
         return;
       }
       const mode =
@@ -218,19 +223,19 @@ const MainTabs = () => {
 
   return (
     <Tab.Navigator
-      initialRouteName="Stromers"
+      initialRouteName="Safety"
       screenOptions={{
         headerShown: false,
         tabBarShowLabel: false, 
-        // Dark floating bar, like the reference
+        // Floating bar with labels (white in light themes)
         tabBarStyle: {
           position: "absolute",
           bottom: Platform.OS === "ios" ? 34 : 22,
-          left: 22,
-          right: 22,
+          left: 16,
+          right: 16,
           backgroundColor: isDarkMode ? "#1E2220" : "#FFFFFF",
           borderRadius: 36,
-          height: 72,
+          height: 84,
           borderTopWidth: 0,
           borderWidth: isDarkMode ? 1 : 0,
           borderColor: "#2E3531",
@@ -239,7 +244,7 @@ const MainTabs = () => {
           shadowOffset: { width: 0, height: 10 },
           shadowOpacity: isDarkMode ? 0.22 : 0.12,
           shadowRadius: 20,
-          paddingHorizontal: 8,
+          paddingHorizontal: 4,
           paddingBottom: 0,
           paddingTop: 0,
         },
@@ -250,31 +255,31 @@ const MainTabs = () => {
         },
       }}
     >
-      {/* Order: Stromers · Security · Electricity · Notifications · Messages */}
-      <Tab.Screen
-        name="Stromers"
-        component={CommunityHubScreen}
-        options={{ tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={UsersThree} /> }}
-      />
+      {/* Order: Security · Electricity · Information · Notifications · Messages */}
       <Tab.Screen
         name="Safety"
         component={SafetyScreen}
-        options={{ tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={ShieldCheck} /> }}
+        options={{ tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={ShieldCheck} label="Security" /> }}
       />
       <Tab.Screen
         name="Electricity"
         component={ElectricityScreen}
-        options={{ tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={Lightning} /> }}
+        options={{ tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={Lightning} label="Electricity" /> }}
+      />
+      <Tab.Screen
+        name="Information"
+        component={CommunityHubScreen}
+        options={{ tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={Newspaper} label="Information" /> }}
       />
       <Tab.Screen
         name="Notifications"
         component={NotificationsScreen}
-        options={{ tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={Bell} badgeCount={unreadCount} /> }}
+        options={{ tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={Bell} label="Notifications" badgeCount={unreadCount} /> }}
       />
       <Tab.Screen
         name="Messages"
         component={ChatListScreen}
-        options={{ tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={ChatCircleDots} badgeCount={unreadChats} /> }}
+        options={{ tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={ChatCircleDots} label="Messages" badgeCount={unreadChats} /> }}
       />
     </Tab.Navigator>
   );
@@ -307,6 +312,7 @@ const RootNavigator = ({ isSignedIn }: { isSignedIn: boolean }) => {
       <Stack.Screen name="StromerGuidelinesScreen" component={StromerGuidelinesScreen} />
       <Stack.Screen name="UserProfileScreen" component={UserProfileScreen} />
       <Stack.Screen name="SavedPostsScreen" component={SavedPostsScreen} />
+      <Stack.Screen name="NewsDetailScreen" component={NewsDetailScreen} />
       <Stack.Screen name="EditProfileScreen" component={EditProfileScreen} />
       <Stack.Screen name="AboutScreen" component={AboutScreen} />
       <Stack.Screen name="RequestDeviceScreen" component={RequestDeviceScreen} />

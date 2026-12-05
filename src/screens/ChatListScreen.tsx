@@ -9,7 +9,7 @@ import { useTheme } from "../theme/ThemeContext";
 import { F, useFresh, useFreshFonts } from "../theme/fresh";
 import { FreshHeader, Title, useFreshMenu } from "../components/fresh";
 import { MagnifyingGlass, X, PencilSimpleLine, ChatCircleDots, WifiSlash, BellSlash } from "phosphor-react-native";
-import { ChatSummary, listChats, onChatChanged, getMyUserId, chatTimeLabel, avatarColor } from "../utils/chat";
+import { ChatSummary, listChats, onChatChanged, getMyUserId, chatTimeLabel, avatarColor, DISAPPEAR_HOURS } from "../utils/chat";
 
 const ChatListScreen = ({ navigation, route }: any) => {
   const { isDarkMode } = useTheme();
@@ -72,7 +72,7 @@ const ChatListScreen = ({ navigation, route }: any) => {
   };
 
   const previewFor = (c: ChatSummary) => {
-    if (!c.last_message_preview) return Date.now() - new Date(c.last_message_at).getTime() > 24 * 3600 * 1000 ? "No messages in the last 24 hours" : c.kind === "direct" ? "Say hi 👋" : "No messages yet";
+    if (!c.last_message_preview) return Date.now() - new Date(c.last_message_at).getTime() > DISAPPEAR_HOURS * 3600 * 1000 ? `No messages in the last ${DISAPPEAR_HOURS} hours` : c.kind === "direct" ? "Say hi 👋" : "No messages yet";
     if (c.last_sender_id && c.last_sender_id === me) return `You: ${c.last_message_preview}`;
     if (c.kind !== "direct" && c.last_sender_name) return `${c.last_sender_name.split(" ")[0]}: ${c.last_message_preview}`;
     return c.last_message_preview;
@@ -95,14 +95,14 @@ const ChatListScreen = ({ navigation, route }: any) => {
                 )}
                 {c.muted && <BellSlash size={12} color={theme.textSecondary} weight="bold" />}
               </XStack>
-              <TText fontFamily={F.r} fontSize={11} color={unread ? "#00A878" : theme.textSecondary}>{chatTimeLabel(c.last_message_at)}</TText>
+              <TText fontFamily={F.r} fontSize={11} color={unread ? "#10BE7E" : theme.textSecondary}>{chatTimeLabel(c.last_message_at)}</TText>
             </XStack>
             <XStack alignItems="center" justifyContent="space-between" marginTop={3}>
               <TText flex={1} fontFamily={unread ? F.b : F.r} fontSize={12} color={unread ? theme.textPrimary : theme.textSecondary} numberOfLines={1} paddingRight={8}>
                 {previewFor(c)}
               </TText>
               {unread && (
-                <YStack minWidth={20} height={20} borderRadius={10} backgroundColor={c.muted ? theme.textSecondary : "#00A878"} justifyContent="center" alignItems="center" paddingHorizontal={5}>
+                <YStack minWidth={20} height={20} borderRadius={10} backgroundColor={c.muted ? theme.textSecondary : "#10BE7E"} justifyContent="center" alignItems="center" paddingHorizontal={5}>
                   <TText fontFamily={F.b} fontSize={10} color="#FFF">{c.unread > 99 ? "99+" : c.unread}</TText>
                 </YStack>
               )}
@@ -144,7 +144,7 @@ const ChatListScreen = ({ navigation, route }: any) => {
           >
             Messages
           </Title>
-          <TText fontFamily={F.r} fontSize={12.5} color={T.sub} marginTop={-8} marginBottom={12}>Messages disappear after 24 hours</TText>
+          <TText fontFamily={F.r} fontSize={12.5} color={T.sub} marginTop={-8} marginBottom={12}>Messages disappear after {DISAPPEAR_HOURS} hours</TText>
 
           <XStack marginBottom={12} backgroundColor={T.card} borderRadius={26} paddingHorizontal={16} height={52} alignItems="center" {...T.shadow}>
             <MagnifyingGlass size={18} color={T.sub} weight="bold" />
@@ -171,14 +171,14 @@ const ChatListScreen = ({ navigation, route }: any) => {
         )}
 
         {loading ? (
-          <YStack flex={1} justifyContent="center" alignItems="center"><ActivityIndicator color="#00A878" /></YStack>
+          <YStack flex={1} justifyContent="center" alignItems="center"><ActivityIndicator color="#10BE7E" /></YStack>
         ) : (
           <FlatList
             data={filtered}
             keyExtractor={(c) => c.id}
             renderItem={renderItem}
             contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: isTab ? 130 : 40, flexGrow: 1 }}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#00A878" />}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#10BE7E" />}
             keyboardShouldPersistTaps="handled"
             ListEmptyComponent={
               <YStack flex={1} alignItems="center" justifyContent="center" paddingHorizontal={30} paddingTop={60}>

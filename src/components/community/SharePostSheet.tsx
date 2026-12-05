@@ -6,6 +6,7 @@ import { GXStack, GYStack } from "../GreenGradient";
 import { Feather } from "@expo/vector-icons";
 import { ChatSummary, listChats, sendPostMessage, SharedPostMeta, avatarColor, chatErrorMessage } from "../../utils/chat";
 import { Post, recordShare, shareTextFor } from "../../utils/communities";
+import { NewsItem, newsShareText } from "../../utils/news";
 import { useCColors, GREEN } from "./ui";
 
 const metaFor = (p: Post): SharedPostMeta => {
@@ -22,7 +23,21 @@ const metaFor = (p: Post): SharedPostMeta => {
   };
 };
 
-const SharePostSheet = ({ post, onClose, navigation }: { post: Post | null; onClose: () => void; navigation?: any }) => {
+const metaForNews = (n: NewsItem): SharedPostMeta => ({
+  post_id: "",
+  news_id: n.id,
+  title: n.title,
+  excerpt: (n.summary || n.body || "").slice(0, 160),
+  image: n.images?.[0] || n.image_url || null,
+  is_video: false,
+  community_name: "Strompulse News · Automated update",
+  author_name: "Strompulse News",
+  category: n.category,
+});
+
+const SharePostSheet = ({ post, news, onClose, navigation }: { post: Post | null; news?: NewsItem | null; onClose: () => void; navigation?: any }) => {
+  const item = post || news || null;
+  const noun = post ? "Post" : "Update";
   const c = useCColors();
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -32,10 +47,10 @@ const SharePostSheet = ({ post, onClose, navigation }: { post: Post | null; onCl
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
-    if (!post) return;
+    if (!item) return;
     setSelected([]); setNote(""); setQ(""); setLoading(true);
     listChats().then(({ chats }) => { setChats(chats); setLoading(false); });
-  }, [post]);
+  }, [item]);
 
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -45,13 +60,13 @@ const SharePostSheet = ({ post, onClose, navigation }: { post: Post | null; onCl
   const toggle = (id: string) => setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : prev.length >= 10 ? prev : [...prev, id]));
 
   const send = async () => {
-    if (!post || !selected.length) return;
+    if (!item || !selected.length) return;
     setSending(true);
-    const meta = metaFor(post);
+    const meta = post ? metaFor(post) : metaForNews(news!);
     const results = await Promise.allSettled(selected.map((id) => sendPostMessage(id, meta, note)));
     setSending(false);
     const failed = results.filter((r) => r.status === "rejected") as PromiseRejectedResult[];
-    if (failed.length < results.length) recordShare(post);
+    if (post && failed.length < results.length) recordShare(post);
     if (failed.length) {
       Alert.alert("Some didn't send", chatErrorMessage(failed[0].reason));
       return;
@@ -59,31 +74,31 @@ const SharePostSheet = ({ post, onClose, navigation }: { post: Post | null; onCl
     const one = selected.length === 1 ? chats.find((x) => x.id === selected[0]) : null;
     onClose();
     if (one && navigation) {
-      Alert.alert("Sent", `Post sent to ${one.title}.`, [
+      Alert.alert("Sent", `${noun} sent to ${one.title}.`, [
         { text: "OK" },
         { text: "Open chat", onPress: () => navigation.navigate("ChatScreen", { conversationId: one.id, title: one.title, kind: one.kind, emoji: one.emoji }) },
       ]);
     } else {
-      Alert.alert("Sent", `Post sent to ${selected.length} chats.`);
+      Alert.alert("Sent", `${noun} sent to ${selected.length} chats.`);
     }
   };
 
   const shareOutside = async () => {
-    if (!post) return;
+    if (!item) return;
     try {
-      const res = await Share.share({ message: shareTextFor(post) });
-      if (res.action === Share.sharedAction) recordShare(post);
+      const res = await Share.share({ message: post ? shareTextFor(post) : newsShareText(news!) });
+      if (post && res.action === Share.sharedAction) recordShare(post);
     } catch {}
   };
 
   return (
-    <Modal visible={!!post} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={!!item} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <TouchableOpacity activeOpacity={1} onPress={onClose} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)" }} />
         <YStack backgroundColor={c.pageBg} borderTopLeftRadius={26} borderTopRightRadius={26} paddingTop={14} paddingBottom={Platform.OS === "ios" ? 30 : 16} height="78%">
           <YStack width={40} height={5} borderRadius={3} backgroundColor={c.divider} alignSelf="center" marginBottom={12} />
           <XStack justifyContent="space-between" alignItems="center" paddingHorizontal={20} marginBottom={10}>
-            <TText fontFamily="Chirp-Heavy" fontSize={17} color={c.text}>Share post</TText>
+            <TText fontFamily="Chirp-Heavy" fontSize={17} color={c.text}>{post ? "Share post" : "Share update"}</TText>
             <TouchableOpacity onPress={onClose}><Feather name="x" size={21} color={c.text} /></TouchableOpacity>
           </XStack>
 

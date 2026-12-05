@@ -1,7 +1,7 @@
 // src/utils/chat.ts
 // StromPulse Chat — 1-to-1, community and group chats (Supabase, realtime).
 // Database setup: chat_v1.sql + chat_v2.sql. Only members of a conversation can read or send in it.
-// Messages disappear 24 hours after they are sent. Ticks: ✓ sent · ✓✓ delivered · blue ✓✓ read.
+// Messages disappear 48 hours after they are sent. Ticks: ✓ sent · ✓✓ delivered · blue ✓✓ read.
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -47,9 +47,10 @@ export type ChatMessage = {
 
 export type ChatMember = { user_id: string; display_name: string; is_admin: boolean; is_creator?: boolean };
 
-/** A community post shared into a chat. */
+/** A community post (or a Strompulse News story, with news_id) shared into a chat. */
 export type SharedPostMeta = {
   post_id: string;
+  news_id?: string;
   title: string;
   excerpt?: string;
   image?: string | null;
@@ -62,7 +63,7 @@ export type SharedPostMeta = {
 export type Receipt = { user_id: string; last_read_at: string; last_delivered_at: string };
 export type MessageStatus = "pending" | "failed" | "sent" | "delivered" | "read";
 
-export const DISAPPEAR_HOURS = 24;
+export const DISAPPEAR_HOURS = 48;
 const disappearCutoff = () => new Date(Date.now() - DISAPPEAR_HOURS * 3600 * 1000).toISOString();
 
 export type ChatSuggestion = {
@@ -358,7 +359,7 @@ export async function sendPostMessage(conversationId: string, meta: SharedPostMe
   return data as ChatMessage;
 }
 
-/** Hides anything older than 24 hours (the database deletes it every few minutes). */
+/** Hides anything older than 48 hours (the database deletes it every few minutes — see supabase/chat_48_hours.sql). */
 export const isExpired = (m: ChatMessage) => new Date(m.created_at).getTime() < Date.now() - DISAPPEAR_HOURS * 3600 * 1000;
 
 // ---------- people you can chat with ----------
@@ -515,6 +516,6 @@ export const chatDayLabel = (iso: string) => {
   return d.toLocaleDateString("en-US", { weekday: "long", day: "numeric", month: "long" });
 };
 
-const AVATAR_COLORS = ["#00A878", "#3B82F6", "#8B5CF6", "#F59E0B", "#EF4444", "#0EA5E9", "#EC4899"];
+const AVATAR_COLORS = ["#10BE7E", "#3B82F6", "#8B5CF6", "#F59E0B", "#EF4444", "#0EA5E9", "#EC4899"];
 export const avatarColor = (seed: string) =>
   AVATAR_COLORS[Math.abs([...(seed || "?")].reduce((a, c) => a + c.charCodeAt(0), 0)) % AVATAR_COLORS.length];

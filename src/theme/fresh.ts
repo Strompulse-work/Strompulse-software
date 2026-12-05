@@ -22,7 +22,7 @@ export const useFreshFonts = () => {
   return loaded || !!error;
 };
 
-export const GREEN = "#00A878";
+export const GREEN = "#10BE7E";
 
 /** Colours for Light / Dark / Stromer. */
 export const useFresh = () => {
@@ -40,8 +40,8 @@ export const useFresh = () => {
     primary: GREEN,                                  // big pill buttons — StromPulse green in every theme
     onPrimary: "#FFFFFF",
     accent: GREEN,                                   // StromPulse green — active states, highlights
-    accentText: dark ? "#2BD39C" : "#06875F",        // green that is readable as text on light cards
-    accentSoft: dark ? "rgba(0,168,120,0.18)" : "#D6F1E5",
+    accentText: dark ? "#3BE0A8" : "#079A63",        // green that is readable as text on light cards
+    accentSoft: dark ? "rgba(16,190,126,0.18)" : "#DAF6EA",
     danger: "#EF4444",
     dangerSoft: dark ? "rgba(239,68,68,0.16)" : "#FDE7E7",
     warn: "#F59E0B",

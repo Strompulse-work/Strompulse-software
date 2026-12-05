@@ -65,7 +65,7 @@ const AboutScreen = ({ navigation }: any) => {
 
       {/* Sweeping Gradient Header */}
       <LinearGradient 
-        colors={isDarkMode ? ["#022C22", "#0E110F"] : ["#00A878", "#064E3B"]} 
+        colors={isDarkMode ? ["#022C22", "#0E110F"] : ["#10BE7E", "#064E3B"]} 
         style={styles.headerBackground}
       />
 

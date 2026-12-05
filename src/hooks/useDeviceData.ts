@@ -5,6 +5,7 @@
  */
 
 import { useEffect, useState, useCallback, useRef } from "react";
+import { AppState } from "react-native";
 import {
   Device,
   PowerEvent,
@@ -132,6 +133,39 @@ export const checkIsDeviceOnline = (
 };
 
 const sharedHeartbeatTracker: HeartbeatTracker = {};
+
+// ---------------------------------------------------------------------------------------------
+// Coming back to the app: while StromPulse was in the background the live connection paused, so
+// the last heartbeat we hold is old and every device would briefly look OFF (red) until fresh data
+// arrives. For a few seconds after returning we show "checking" (yellow) instead of "off" — unless
+// the device itself reported that power is off.
+// ---------------------------------------------------------------------------------------------
+const RESUME_GRACE_MS = 8000;
+let resumeGraceUntil = 0;
+let lastAppState = AppState.currentState;
+AppState.addEventListener("change", (next) => {
+  if (next === "active" && lastAppState !== "active") resumeGraceUntil = Date.now() + RESUME_GRACE_MS;
+  lastAppState = next;
+});
+
+const reportsPowerOn = (m: any) => {
+  const raw = String(m?.status ?? "").trim().toLowerCase();
+  return raw === "1" || raw === "true" || raw === "on";
+};
+
+/** Connection state, but "offline" only because our data is stale after returning to the app → "checking". */
+const connectionStateWithGrace = (
+  hardwareMetrics: any, deviceId: string, tracker: HeartbeatTracker, thresholdSeconds: number | undefined, hasConnectivityIssue: boolean,
+): ConnectionState => {
+  const before = tracker[deviceId];
+  const state = getDeviceConnectionState(hardwareMetrics, deviceId, tracker, thresholdSeconds, hasConnectivityIssue);
+  if (state === "offline" && Date.now() < resumeGraceUntil && reportsPowerOn(hardwareMetrics)) {
+    // Keep remembering it as online, so the first fresh heartbeat turns it green again
+    if (before) tracker[deviceId] = before;
+    return "checking";
+  }
+  return state;
+};
 
 const safeTimeMillis = (value: any): number => {
   const parsed = parseStromTimestamp(value);
@@ -356,7 +390,7 @@ export const useAllGridDevices = () => {
         const hardwareMetrics = powerMonitorNode?.[deviceId]?.realtime || null;
         const dbDevice = supabaseData.find((d: any) => d.device_id === deviceId || d.id === deviceId) || {};
 
-        const connectionState = getDeviceConnectionState(
+        const connectionState = connectionStateWithGrace(
           hardwareMetrics,
           deviceId,
           sharedHeartbeatTracker,
@@ -426,7 +460,13 @@ export const useAllGridDevices = () => {
 
     fetchAndSyncDevices();
 
+    // Back from the background: show "checking" straight away instead of a stale red
+    const appSub = AppState.addEventListener("change", (next) => {
+      if (next === "active") setTimeout(buildAndSetDevices, 0);
+    });
+
     return () => {
+      appSub.remove();
       if (firebaseListener) {
         off(rootFirebaseRef, "value", firebaseListener);
       }
@@ -465,7 +505,7 @@ export const useUserDevices = (userId: string) => {
       if (powerMonitorNode) {
         const synchronizedDevices = supabaseData.map((dbDevice: any) => {
           const hardwareMetrics = powerMonitorNode[dbDevice.device_id]?.realtime || {};
-          const connectionState = getDeviceConnectionState(hardwareMetrics, dbDevice.device_id, sharedHeartbeatTracker, undefined, hasConnectivityIssue);
+          const connectionState = connectionStateWithGrace(hardwareMetrics, dbDevice.device_id, sharedHeartbeatTracker, undefined, hasConnectivityIssue);
           const isOnline = connectionState === 'online';
 
           return {

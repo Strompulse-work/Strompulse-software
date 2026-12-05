@@ -194,15 +194,15 @@ const NewChatScreen = ({ navigation, route }: any) => {
           {/* Chat with a typed number */}
           {!groupMode && typedNumber && (
             <TouchableOpacity onPress={openNumber} disabled={busy === "number"}>
-              <XStack backgroundColor={cardBg} borderRadius={18} borderWidth={1.5} borderColor="#00A878" padding={14} alignItems="center" marginBottom={14}>
-                <YStack width={42} height={42} borderRadius={21} backgroundColor={isDarkMode ? "rgba(0,168,120,0.15)" : "#ECFDF5"} justifyContent="center" alignItems="center" marginRight={12}>
-                  <Feather name="phone" size={18} color="#00A878" />
+              <XStack backgroundColor={cardBg} borderRadius={18} borderWidth={1.5} borderColor="#10BE7E" padding={14} alignItems="center" marginBottom={14}>
+                <YStack width={42} height={42} borderRadius={21} backgroundColor={isDarkMode ? "rgba(16,190,126,0.15)" : "#ECFDF5"} justifyContent="center" alignItems="center" marginRight={12}>
+                  <Feather name="phone" size={18} color="#10BE7E" />
                 </YStack>
                 <YStack flex={1}>
                   <TText fontFamily="Chirp-Heavy" fontSize={14} color={theme.textPrimary}>Chat with {typedNumber}</TText>
                   <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary}>Works if they're on StromPulse</TText>
                 </YStack>
-                {busy === "number" ? <ActivityIndicator color="#00A878" /> : <Feather name="arrow-right" size={18} color="#00A878" />}
+                {busy === "number" ? <ActivityIndicator color="#10BE7E" /> : <Feather name="arrow-right" size={18} color="#10BE7E" />}
               </XStack>
             </TouchableOpacity>
           )}
@@ -211,7 +211,7 @@ const NewChatScreen = ({ navigation, route }: any) => {
           {!groupMode && (
             <TouchableOpacity onPress={() => setGroupMode(true)}>
               <XStack backgroundColor={cardBg} borderRadius={18} borderWidth={1} borderColor={divider} padding={14} alignItems="center" marginBottom={18}>
-                <YStack width={42} height={42} borderRadius={21} backgroundColor="#00A878" justifyContent="center" alignItems="center" marginRight={12}>
+                <YStack width={42} height={42} borderRadius={21} backgroundColor="#10BE7E" justifyContent="center" alignItems="center" marginRight={12}>
                   <Feather name="users" size={18} color="#FFF" />
                 </YStack>
                 <YStack flex={1}>
@@ -224,7 +224,7 @@ const NewChatScreen = ({ navigation, route }: any) => {
           )}
 
           {loading ? (
-            <YStack paddingVertical={40} alignItems="center"><ActivityIndicator color="#00A878" /></YStack>
+            <YStack paddingVertical={40} alignItems="center"><ActivityIndicator color="#10BE7E" /></YStack>
           ) : (
             <>
               {/* Communities */}
@@ -235,14 +235,14 @@ const NewChatScreen = ({ navigation, route }: any) => {
                     {filteredCommunities.map((g, i) => (
                       <TouchableOpacity key={g.id} onPress={() => openCommunity(g)} disabled={busy === g.id}>
                         <XStack alignItems="center" padding={12} borderTopWidth={i === 0 ? 0 : 1} borderColor={divider}>
-                          <YStack width={40} height={40} borderRadius={20} backgroundColor={isDarkMode ? "rgba(0,168,120,0.12)" : "#ECFDF5"} justifyContent="center" alignItems="center" marginRight={12}>
+                          <YStack width={40} height={40} borderRadius={20} backgroundColor={isDarkMode ? "rgba(16,190,126,0.12)" : "#ECFDF5"} justifyContent="center" alignItems="center" marginRight={12}>
                             <TText fontSize={18}>{g.emoji || "👥"}</TText>
                           </YStack>
                           <YStack flex={1}>
                             <TText fontFamily="Chirp-Bold" fontSize={14} color={theme.textPrimary}>{g.name}</TText>
                             <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary}>{g.members.length + 1} people · everyone in the community</TText>
                           </YStack>
-                          {busy === g.id ? <ActivityIndicator color="#00A878" /> : <Feather name="message-circle" size={17} color="#00A878" />}
+                          {busy === g.id ? <ActivityIndicator color="#10BE7E" /> : <Feather name="message-circle" size={17} color="#10BE7E" />}
                         </XStack>
                       </TouchableOpacity>
                     ))}
@@ -274,13 +274,13 @@ const NewChatScreen = ({ navigation, route }: any) => {
                             <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary} numberOfLines={1}>{p.sources.slice(0, 2).join(" · ")}</TText>
                           </YStack>
                           {groupMode ? (
-                            <YStack width={24} height={24} borderRadius={12} borderWidth={2} borderColor={on ? "#00A878" : divider} backgroundColor={on ? "#00A878" : "transparent"} justifyContent="center" alignItems="center">
+                            <YStack width={24} height={24} borderRadius={12} borderWidth={2} borderColor={on ? "#10BE7E" : divider} backgroundColor={on ? "#10BE7E" : "transparent"} justifyContent="center" alignItems="center">
                               {on && <Feather name="check" size={13} color="#FFF" />}
                             </YStack>
                           ) : busy === p.user_id ? (
-                            <ActivityIndicator color="#00A878" />
+                            <ActivityIndicator color="#10BE7E" />
                           ) : (
-                            <Feather name="message-circle" size={17} color="#00A878" />
+                            <Feather name="message-circle" size={17} color="#10BE7E" />
                           )}
                         </XStack>
                       </TouchableOpacity>
@@ -305,7 +305,7 @@ const NewChatScreen = ({ navigation, route }: any) => {
         {groupMode && (
           <YStack position="absolute" left={20} right={20} bottom={Platform.OS === "ios" ? 40 : 24}>
             <TouchableOpacity onPress={onNext} disabled={selected.size === 0 || creating} activeOpacity={0.85}>
-              <XStack backgroundColor={selected.size === 0 ? (isDarkMode ? "#252C28" : "#CBD5E1") : "#00A878"} borderRadius={20} paddingVertical={16} justifyContent="center" alignItems="center" gap={8}>
+              <XStack backgroundColor={selected.size === 0 ? (isDarkMode ? "#252C28" : "#CBD5E1") : "#10BE7E"} borderRadius={20} paddingVertical={16} justifyContent="center" alignItems="center" gap={8}>
                 {creating ? <ActivityIndicator color="#FFF" /> : (
                   <>
                     <TText fontFamily="Chirp-Bold" fontSize={15} color="#FFF">
@@ -342,7 +342,7 @@ const NewChatScreen = ({ navigation, route }: any) => {
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 16 }}>
                 {CHAT_EMOJIS.map((e) => (
                   <TouchableOpacity key={e} onPress={() => setGroupEmoji(e)}>
-                    <YStack width={40} height={40} borderRadius={20} justifyContent="center" alignItems="center" backgroundColor={groupEmoji === e ? "rgba(0,168,120,0.15)" : soft} borderWidth={1} borderColor={groupEmoji === e ? "#00A878" : "transparent"}>
+                    <YStack width={40} height={40} borderRadius={20} justifyContent="center" alignItems="center" backgroundColor={groupEmoji === e ? "rgba(16,190,126,0.15)" : soft} borderWidth={1} borderColor={groupEmoji === e ? "#10BE7E" : "transparent"}>
                       <TText fontSize={18}>{e}</TText>
                     </YStack>
                   </TouchableOpacity>
@@ -355,7 +355,7 @@ const NewChatScreen = ({ navigation, route }: any) => {
                   </YStack>
                 </TouchableOpacity>
                 <TouchableOpacity style={{ flex: 1 }} onPress={onCreateGroup} disabled={creating}>
-                  <GYStack borderRadius={16} backgroundColor="#00A878" paddingVertical={13} alignItems="center">
+                  <GYStack borderRadius={16} backgroundColor="#10BE7E" paddingVertical={13} alignItems="center">
                     {creating ? <ActivityIndicator color="#FFF" /> : <TText fontFamily="Chirp-Bold" fontSize={14} color="#FFF">Create group</TText>}
                   </GYStack>
                 </TouchableOpacity>

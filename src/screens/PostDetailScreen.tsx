@@ -130,7 +130,7 @@ const PostDetailScreen = ({ navigation, route }: any) => {
     return (
       <XStack paddingLeft={reply ? 46 : 0} marginTop={reply ? 10 : 0}>
         <TouchableOpacity onPress={() => actions.openProfile(cm.author_id, cm.author_name)}>
-          <Avatar name={cm.author_name} size={reply ? 28 : 34} />
+          <Avatar name={cm.author_name} userId={cm.author_id} size={reply ? 28 : 34} />
         </TouchableOpacity>
         <YStack flex={1} marginLeft={10}>
           <TouchableOpacity activeOpacity={0.8} onLongPress={() => commentMenu(cm)} delayLongPress={300}>

@@ -22,12 +22,12 @@ import { FreshHeader, Title, useFreshMenu } from "../components/fresh";
 
 // Stromers (communities) activity → notification cards
 const STROMER_STYLE: Record<string, { icon: string; color: string }> = {
-  post_new: { icon: "file-text", color: "#00A878" },
+  post_new: { icon: "file-text", color: "#10BE7E" },
   post_alert: { icon: "alert-triangle", color: "#EF4444" },
   post_comment: { icon: "message-circle", color: "#3B82F6" },
   post_reply: { icon: "corner-down-right", color: "#8B5CF6" },
   post_like: { icon: "heart", color: "#EC4899" },
-  community: { icon: "users", color: "#00A878" },
+  community: { icon: "users", color: "#10BE7E" },
 };
 
 
@@ -106,9 +106,9 @@ const parseDbAlert = (dbAlert: any, isDarkMode: boolean) => {
     uiType = "sos"; bg = isDarkMode ? "rgba(239,68,68,0.1)" : "#FEE2E2"; color = "#EF4444"; icon = "alert-circle";
     if (!senderName) senderName = title.replace(/^.*?(SOS alert from|SOS from)\s*/i, "").replace(/^🚨\s*/, "").trim();
   } else if (type.includes("journey_end")) {
-    uiType = "journey_end"; bg = isDarkMode ? "rgba(0,168,120,0.1)" : "#ECFDF5"; color = "#00A878"; icon = "check-circle";
+    uiType = "journey_end"; bg = isDarkMode ? "rgba(16,190,126,0.1)" : "#ECFDF5"; color = "#10BE7E"; icon = "check-circle";
   } else if (type.includes("journey") || message.toLowerCase().includes("journey")) {
-    uiType = "journey"; bg = isDarkMode ? "rgba(0,168,120,0.1)" : "#ECFDF5"; color = "#00A878"; icon = "navigation";
+    uiType = "journey"; bg = isDarkMode ? "rgba(16,190,126,0.1)" : "#ECFDF5"; color = "#10BE7E"; icon = "navigation";
     if (!senderName) senderName = title.replace(/ started a journey$/i, "").trim();
   } else if (type.includes("location")) {
     uiType = "location"; bg = isDarkMode ? "rgba(59,130,246,0.1)" : "#EFF6FF"; color = "#3B82F6"; icon = "map-pin";
@@ -149,7 +149,7 @@ const NotificationsScreen = ({ navigation }: any) => {
   // Older parts of this screen read these two colours
   const theme = { textPrimary: T.ink, textSecondary: T.sub };
 
-  const [activeTab, setActiveTab] = useState<"All" | "Stromers" | "Security" | "Electricity">("All");
+  const [activeTab, setActiveTab] = useState<"All" | "Information" | "Security" | "Electricity">("All");
   const [communityActivity, setCommunityActivity] = useState<CommunityActivity[]>([]);
   // Electricity alerts are only for the device covering the home address pinned on the Electricity tab
   // (undefined = still loading, null = no home pinned → no electricity notifications)
@@ -322,7 +322,7 @@ const NotificationsScreen = ({ navigation }: any) => {
             body: `Grid sensors confirm power came back online in ${meta.name}.`,
             time: getRelativeTime(restoredDate), dateGroup: getDateGroup(restoredDate),
             isUnread: now - restoredDate.getTime() < 15 * 60 * 1000,
-            userColor: "#00A878", userBg: isDarkMode ? "rgba(0,168,120,0.15)" : "#ECFDF5", icon: "zap", rawDate: restoredDate,
+            userColor: "#10BE7E", userBg: isDarkMode ? "rgba(16,190,126,0.15)" : "#ECFDF5", icon: "zap", rawDate: restoredDate,
           });
         });
       }
@@ -385,13 +385,13 @@ const NotificationsScreen = ({ navigation }: any) => {
     if (showFeatured && activeJourneyAlert && item.id === activeJourneyAlert.id) return false;
     if (activeTab === "All") return true;
     if (activeTab === "Security") return item.category === "security";
-    if (activeTab === "Stromers") return item.category === "stromers";
+    if (activeTab === "Information") return item.category === "stromers";
     return item.category === "electricity";
   });
 
   const unreadCounts = useMemo(() => ({
     All: finalNotifications.filter((n) => n.isUnread).length,
-    Stromers: finalNotifications.filter((n) => n.isUnread && n.category === "stromers").length,
+    Information: finalNotifications.filter((n) => n.isUnread && n.category === "stromers").length,
     Security: finalNotifications.filter((n) => n.isUnread && n.category === "security").length,
     Electricity: finalNotifications.filter((n) => n.isUnread && n.category === "electricity").length,
   }), [finalNotifications]);
@@ -463,8 +463,8 @@ const NotificationsScreen = ({ navigation }: any) => {
     !!myPhoneKey && !!item.localSecurityPhone && phoneKey(item.localSecurityPhone) === myPhoneKey;
 
   const LocalSecurityTag = ({ item }: any) => isLocalSecurityForItem(item) ? (
-    <XStack alignSelf="flex-start" alignItems="center" gap={5} marginTop={6} backgroundColor={isDarkMode ? "rgba(0,168,120,0.12)" : "#ECFDF5"} paddingHorizontal={8} paddingVertical={4} borderRadius={8}>
-      <Feather name="shield" size={10} color="#00A878" />
+    <XStack alignSelf="flex-start" alignItems="center" gap={5} marginTop={6} backgroundColor={isDarkMode ? "rgba(16,190,126,0.12)" : "#ECFDF5"} paddingHorizontal={8} paddingVertical={4} borderRadius={8}>
+      <Feather name="shield" size={10} color="#10BE7E" />
       <TText fontSize={10.5} fontFamily={F.b} color={T.accentText}>You're {item.senderName.split(" ")[0]}'s local security contact</TText>
     </XStack>
   ) : null;
@@ -477,7 +477,7 @@ const NotificationsScreen = ({ navigation }: any) => {
     return null;
   };
 
-  const TABS = ["All", "Stromers", "Security", "Electricity"] as const;
+  const TABS = ["All", "Information", "Security", "Electricity"] as const;
 
   const renderSegmentedControl = () => (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 18, gap: 8, paddingBottom: 16 }}>
@@ -527,7 +527,7 @@ const NotificationsScreen = ({ navigation }: any) => {
   const ActionPill = ({ label, color, onPress, icon, solid }: any) => (
     <TouchableOpacity onPress={onPress}>
       <XStack paddingHorizontal={14} height={34} borderRadius={17} borderWidth={solid ? 0 : 1} borderColor={color} backgroundColor={solid ? color : "transparent"} alignSelf="flex-start" marginTop={12} alignItems="center" gap={6}>
-        {solid && (color === T.accent || color === "#00A878") && <GradientFill radius={17} />}
+        {solid && (color === T.accent || color === "#10BE7E") && <GradientFill radius={17} />}
         {icon && <Feather name={icon} size={12} color={solid ? "#FFFFFF" : color} />}
         <TText fontFamily={F.b} fontSize={12} color={solid ? "#FFFFFF" : color}>{label}</TText>
       </XStack>
@@ -547,7 +547,7 @@ const NotificationsScreen = ({ navigation }: any) => {
     markRead(item.id);
     if (item.postId) navigation.navigate("PostDetailScreen", { postId: item.postId });
     else if (item.communityId) navigation.navigate("CommunityDetailScreen", { communityId: item.communityId, name: item.communityName });
-    else navigation.navigate("MainTabs", { screen: "Stromers" });
+    else navigation.navigate("MainTabs", { screen: "Information" });
   };
 
   const showInitialLoader = loading && supabaseAlerts.length === 0 && derivedPowerAlerts.length === 0 && stromerItems.length === 0;
@@ -672,13 +672,13 @@ const NotificationsScreen = ({ navigation }: any) => {
               {activeTab === "Electricity" && devicesLoading ? <ActivityIndicator size="small" color={T.accent} /> : (
                 <>
                   <YStack width={72} height={72} borderRadius={36} backgroundColor={T.accentSoft} justifyContent="center" alignItems="center" marginBottom={14}>
-                    <Feather name={activeTab === "Stromers" ? "users" : "bell-off"} size={28} color={T.accentText} />
+                    <Feather name={activeTab === "Information" ? "users" : "bell-off"} size={28} color={T.accentText} />
                   </YStack>
                   <TText fontFamily={F.b} fontSize={16} color={T.ink} marginBottom={4}>
-                    {activeTab === "Stromers" ? "No Stromers activity yet" : activeTab === "Electricity" && homeDeviceId === null ? "Pin your home address" : "No notifications yet"}
+                    {activeTab === "Information" ? "Nothing from your communities yet" : activeTab === "Electricity" && homeDeviceId === null ? "Pin your home address" : "No notifications yet"}
                   </TText>
                   <TText fontFamily={F.r} fontSize={13} color={T.sub} textAlign="center" lineHeight={19}>
-                    {activeTab === "Stromers"
+                    {activeTab === "Information"
                       ? "New posts in the communities you're in, and comments or replies on your posts, show up here."
                       : activeTab === "Electricity" && homeDeviceId === null
                       ? "Power outage and restoration alerts are for your home area. Add your home address on the Electricity tab to get them."

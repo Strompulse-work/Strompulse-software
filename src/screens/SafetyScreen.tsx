@@ -5,15 +5,15 @@ import {
 } from "react-native";
 import { XStack, YStack, Text as TText } from "tamagui";
 import { Feather } from "@expo/vector-icons";
-import Svg, { Circle } from "react-native-svg";
+import Svg, { Circle, Path as SvgPath } from "react-native-svg";
 import { useTheme } from "../theme/ThemeContext";
 import { F, useFreshFonts, useFresh } from "../theme/fresh";
 import { FreshHeader, Title, SeeAll, GlowCard, PillButton, StatRow, Bubble, FreshSidebar } from "../components/fresh";
-import SafetyToolsStrip from "../components/SafetyToolsStrip";
+import { GradientFill } from "../components/GreenGradient";
 import { LinearGradient } from "expo-linear-gradient";
 import {
   ArrowLeft, ArrowRight, Siren, WhatsappLogo, ChatText, Shield, ShieldCheck, FirstAidKit, Pill, CheckCircle, MapPin, UserPlus,
-  Broadcast, NavigationArrow, GearSix, ChartLineUp, Lightbulb, CaretRight, UsersThree,
+  Broadcast, NavigationArrow, GearSix, CaretRight, Path, SquaresFour,
 } from "phosphor-react-native";
 import * as Location from "expo-location";
 import * as Linking from "expo-linking";
@@ -39,7 +39,7 @@ const { width } = Dimensions.get("window");
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const JOURNEY_KEY = "strompulse_journey_active";
 const SOS_COUNTDOWN_SECONDS = 5;
-const DEEP_GREENS = ["#00875F", "#00553B"] as const;
+const DEEP_GREENS = ["#22CC8A", "#0B9F68"] as const;
 const AVATAR_COLORS = ["#3B82F6", "#8B5CF6", "#F59E0B", "#EC4899", "#14B8A6"];
 
 const GOOGLE_API_KEY = Platform.OS === "ios" ? "AIzaSyCeWigeIvMAGJ_X-qj8UqY6CoGTbzBSHfA" : "AIzaSyB76SNOlgP1dkPZXhlPPIU_650y45Cd1Mo";
@@ -564,188 +564,185 @@ const SafetyScreen = ({ navigation, route }: any) => {
           {/* Greeting */}
           <YStack marginTop={10}>
             <TText fontFamily={F.r} fontSize={15} color={T.sub}>{greeting}, {firstName}</TText>
-            <TText fontFamily={F.b} fontSize={30} color={T.ink} letterSpacing={-0.9} lineHeight={36} marginTop={2}>Stay safe out there</TText>
+            <TText fontFamily={F.b} fontSize={23} color={T.ink} letterSpacing={-0.6} lineHeight={29} marginTop={2}>Stay safe out there</TText>
             <XStack alignItems="center" gap={6} marginTop={6}>
               <MapPin size={14} color={T.accentText} weight="fill" />
               <TText fontFamily={F.m} fontSize={13} color={T.sub} numberOfLines={1}>{currentLocation}</TText>
             </XStack>
           </YStack>
 
-          {/* SOS hero card */}
-          <GlowCard style={{ marginTop: 18 }} colors={isDarkMode ? [T.card, "#211715"] : ["#FFFFFF", "#FDF1EF"]} padding={18}>
-            <XStack alignItems="flex-start" justifyContent="space-between">
+          {/* Security settings */}
+          <TouchableOpacity activeOpacity={0.88} onPress={() => navigation.navigate("SafetySettingsScreen")} style={{ marginTop: 18 }}>
+            <XStack backgroundColor={T.card} borderRadius={24} borderWidth={1.5} borderColor={T.accent} padding={14} alignItems="center" gap={12} {...T.shadow}>
+              <Bubble size={48} bg={T.accentSoft}><GearSix size={24} color={T.accentText} weight="duotone" /></Bubble>
               <YStack flex={1}>
-                <TText fontFamily={F.b} fontSize={20} color={T.ink} letterSpacing={-0.4}>Emergency SOS</TText>
-                <TText fontFamily={F.r} fontSize={13} color={T.sub} marginTop={2}>Tap once · 5 seconds to cancel</TText>
-                {smsUsed && (
-                  <XStack alignItems="center" gap={5} marginTop={8}>
-                    <ChatText size={13} color={smsQuota.remaining > 0 ? T.sub : T.danger} weight="fill" />
-                    <TText fontFamily={F.m} fontSize={12} color={smsQuota.remaining > 0 ? T.sub : T.danger}>{smsQuota.remaining}/{smsQuota.limit} SMS left this month</TText>
+                <TText fontFamily={F.b} fontSize={18} color={T.ink} letterSpacing={-0.3}>Security Settings</TText>
+                <TText fontFamily={F.r} fontSize={12.5} color={T.sub} numberOfLines={1}>Manage your safety and alert preferences</TText>
+              </YStack>
+              <CaretRight size={20} color={T.accentText} weight="bold" />
+            </XStack>
+          </TouchableOpacity>
+
+          {/* Share your journey · SOS · Tools — round buttons, name underneath */}
+          <XStack marginTop={18} alignItems="flex-start" justifyContent="space-around">
+            <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate("JourneyShareScreen", { isJourneyActive })} style={{ alignItems: "center", width: 96 }}>
+              <YStack width={78} height={78} borderRadius={39} backgroundColor={T.card} justifyContent="center" alignItems="center" {...T.shadow}>
+                <Path size={32} color={T.accentText} weight="duotone" />
+                {isJourneyActive && (
+                  <XStack position="absolute" top={-4} right={-6} alignItems="center" gap={3} backgroundColor={T.accent} paddingHorizontal={6} paddingVertical={2} borderRadius={8}>
+                    <YStack width={5} height={5} borderRadius={3} backgroundColor="#FFF" />
+                    <TText fontFamily={F.b} fontSize={9} color="#FFF">LIVE</TText>
                   </XStack>
                 )}
               </YStack>
-              {/* Who gets it */}
-              <TouchableOpacity activeOpacity={0.8} onPress={() => navigation.navigate("SafetySettingsScreen")} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} style={{ alignItems: "flex-end" }}>
-                {sosRecipientsPreview.length > 0 ? (
-                  <>
-                    <XStack>
-                      {sosRecipientsPreview.slice(0, 3).map((r, i) => (
-                        <YStack
-                          key={r.phone} width={30} height={30} borderRadius={15} marginLeft={i === 0 ? 0 : -9}
-                          backgroundColor={r.isSecurity ? T.primary : AVATAR_COLORS[i % AVATAR_COLORS.length]}
-                          borderWidth={2} borderColor={T.card} justifyContent="center" alignItems="center"
-                        >
-                          {r.isSecurity ? <ShieldCheck size={13} color={T.onPrimary} weight="fill" /> : <TText fontFamily={F.b} fontSize={12} color="#FFF">{r.name.charAt(0).toUpperCase()}</TText>}
-                        </YStack>
-                      ))}
-                      {sosRecipientsPreview.length > 3 && (
-                        <YStack width={30} height={30} borderRadius={15} marginLeft={-9} backgroundColor={T.soft} borderWidth={2} borderColor={T.card} justifyContent="center" alignItems="center">
-                          <TText fontFamily={F.b} fontSize={10} color={T.ink}>+{sosRecipientsPreview.length - 3}</TText>
-                        </YStack>
-                      )}
-                    </XStack>
-                    <TText fontFamily={F.r} fontSize={11} color={T.sub} marginTop={4} maxWidth={110} numberOfLines={1} textAlign="right">
-                      {sosRecipientsPreview.slice(0, 2).map((r) => r.short).join(", ")}{sosRecipientsPreview.length > 2 ? ` +${sosRecipientsPreview.length - 2}` : ""}
-                    </TText>
-                  </>
-                ) : (
-                  <XStack alignItems="center" gap={5} backgroundColor={T.soft} paddingHorizontal={12} height={32} borderRadius={16}>
-                    <UserPlus size={14} color={T.ink} weight="bold" />
-                    <TText fontFamily={F.m} fontSize={12} color={T.ink}>Add contacts</TText>
+              <TText fontFamily={F.b} fontSize={12.5} color={T.ink} textAlign="center" marginTop={8} lineHeight={15}>Share Your{"\n"}Journey</TText>
+            </TouchableOpacity>
+
+            <TouchableOpacity activeOpacity={0.85} onPress={onSosPress} style={{ alignItems: "center", width: 126 }}>
+              <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>
+                <LinearGradient colors={["#F0545A", "#C8171F"]} start={{ x: 0, y: 0 }} end={{ x: 0.6, y: 1 }}
+                  style={{ width: 112, height: 112, borderRadius: 56, alignItems: "center", justifyContent: "center", shadowColor: "#E5484D", shadowOpacity: 0.45, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 8 }}>
+                  <Siren size={28} color="#FFFFFF" weight="regular" />
+                  <TText fontFamily={F.b} fontSize={27} color="#FFFFFF" letterSpacing={1} marginTop={-2}>SOS</TText>
+                </LinearGradient>
+              </Animated.View>
+              <TText fontFamily={F.m} fontSize={11.5} color={T.sub} textAlign="center" marginTop={8} lineHeight={15}>Tap for{"\n"}emergency alert</TText>
+            </TouchableOpacity>
+
+            <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate("SafetyToolsScreen")} style={{ alignItems: "center", width: 96 }}>
+              <YStack width={78} height={78} borderRadius={39} backgroundColor={T.card} justifyContent="center" alignItems="center" {...T.shadow}>
+                <SquaresFour size={32} color={T.accentText} weight="duotone" />
+              </YStack>
+              <TText fontFamily={F.b} fontSize={12.5} color={T.ink} textAlign="center" marginTop={8}>Tools</TText>
+            </TouchableOpacity>
+          </XStack>
+
+          {/* Who gets my SOS · SMS left · live location */}
+          <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate("SafetySettingsScreen")} style={{ marginTop: 12 }}>
+            <XStack alignItems="center" justifyContent="center" gap={8}>
+              {sosRecipientsPreview.length > 0 ? (
+                <>
+                  <XStack>
+                    {sosRecipientsPreview.slice(0, 3).map((r, i) => (
+                      <YStack
+                        key={r.phone} width={26} height={26} borderRadius={13} marginLeft={i === 0 ? 0 : -8}
+                        backgroundColor={r.isSecurity ? T.primary : AVATAR_COLORS[i % AVATAR_COLORS.length]}
+                        borderWidth={2} borderColor={T.page} justifyContent="center" alignItems="center"
+                      >
+                        {r.isSecurity ? <ShieldCheck size={12} color={T.onPrimary} weight="fill" /> : <TText fontFamily={F.b} fontSize={11} color="#FFF">{r.name.charAt(0).toUpperCase()}</TText>}
+                      </YStack>
+                    ))}
                   </XStack>
-                )}
+                  <TText fontFamily={F.r} fontSize={12} color={T.sub} numberOfLines={1}>
+                    SOS goes to {sosRecipientsPreview.slice(0, 2).map((r) => r.short).join(", ")}{sosRecipientsPreview.length > 2 ? ` +${sosRecipientsPreview.length - 2}` : ""}
+                  </TText>
+                </>
+              ) : (
+                <XStack alignItems="center" gap={5} backgroundColor={T.soft} paddingHorizontal={12} height={30} borderRadius={15}>
+                  <UserPlus size={13} color={T.ink} weight="bold" />
+                  <TText fontFamily={F.m} fontSize={12} color={T.ink}>Add emergency contacts for SOS</TText>
+                </XStack>
+              )}
+            </XStack>
+          </TouchableOpacity>
+          {smsUsed && (
+            <XStack alignItems="center" justifyContent="center" gap={5} marginTop={6}>
+              <ChatText size={13} color={smsQuota.remaining > 0 ? T.sub : T.danger} weight="fill" />
+              <TText fontFamily={F.m} fontSize={12} color={smsQuota.remaining > 0 ? T.sub : T.danger}>{smsQuota.remaining}/{smsQuota.limit} SMS SOS left this month</TText>
+            </XStack>
+          )}
+          {sosLiveOn && (
+            <XStack marginTop={10} alignItems="center" justifyContent="space-between" backgroundColor={T.dangerSoft} borderRadius={18} height={44} paddingHorizontal={14}>
+              <XStack alignItems="center" gap={8} flex={1}>
+                <Broadcast size={16} color={T.danger} weight="fill" />
+                <TText fontFamily={F.m} fontSize={12.5} color={T.ink} numberOfLines={1}>SOS live location is on</TText>
+              </XStack>
+              <TouchableOpacity onPress={async () => { await stopSosLiveSharing(); setSosLiveOn(false); }}>
+                <TText fontFamily={F.b} fontSize={12.5} color={T.accentText}>I'm safe · Stop</TText>
+              </TouchableOpacity>
+            </XStack>
+          )}
+
+          {/* Soft wave */}
+          <Svg width={width - 36} height={44} style={{ marginTop: 14 }}>
+            <SvgPath d={`M0 30 C ${(width - 36) * 0.25} 6, ${(width - 36) * 0.5} 6, ${(width - 36) * 0.62} 22 S ${(width - 36) * 0.9} 40, ${width - 36} 18 L ${width - 36} 44 L 0 44 Z`} fill={T.accent} opacity={0.12} />
+            <SvgPath d={`M0 30 C ${(width - 36) * 0.25} 6, ${(width - 36) * 0.5} 6, ${(width - 36) * 0.62} 22 S ${(width - 36) * 0.9} 40, ${width - 36} 18`} stroke={T.accent} strokeOpacity={0.35} strokeWidth={2} fill="none" />
+          </Svg>
+
+          {/* Nearby help */}
+          <YStack marginTop={6} backgroundColor={T.card} borderRadius={26} borderWidth={1.5} borderColor={T.accent} padding={14} {...T.shadow}>
+            <XStack alignItems="center" gap={10}>
+              <YStack flex={1}>
+                <TText fontFamily={F.b} fontSize={20} color={T.ink} letterSpacing={-0.3}>Nearby Help</TText>
+                <TText fontFamily={F.r} fontSize={12.5} color={T.sub}>Tap to see the 3 closest nearby help wherever you are</TText>
+              </YStack>
+              <TouchableOpacity onPress={() => openEmergencyMap()} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <YStack width={40} height={40} borderRadius={20} justifyContent="center" alignItems="center">
+                  <GradientFill radius={20} />
+                  <CaretRight size={18} color="#FFFFFF" weight="bold" />
+                </YStack>
               </TouchableOpacity>
             </XStack>
 
-            <YStack alignItems="center" justifyContent="center" height={176} marginTop={6}>
-              <View style={{ position: "absolute", width: 164, height: 164, borderRadius: 82, backgroundColor: isDarkMode ? "rgba(239,68,68,0.08)" : "rgba(239,68,68,0.07)" }} />
-              <View style={{ position: "absolute", width: 136, height: 136, borderRadius: 68, backgroundColor: isDarkMode ? "rgba(239,68,68,0.16)" : "rgba(239,68,68,0.13)" }} />
-              <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>
-                <TouchableOpacity activeOpacity={0.85} onPress={onSosPress} style={{ width: 108, height: 108, borderRadius: 54, backgroundColor: "#E5484D", justifyContent: "center", alignItems: "center", shadowColor: "#E5484D", shadowOpacity: 0.4, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 8 }}>
-                  <Siren size={26} color="#FFFFFF" weight="fill" />
-                  <TText fontFamily={F.b} fontSize={24} color="#FFFFFF" letterSpacing={1.5} marginTop={-2}>SOS</TText>
-                </TouchableOpacity>
-              </Animated.View>
-            </YStack>
-            <TText fontFamily={F.m} fontSize={13} color={T.sub} textAlign="center">Tap to send emergency notification</TText>
-
-            {sosLiveOn && (
-              <XStack marginTop={14} alignItems="center" justifyContent="space-between" backgroundColor={T.dangerSoft} borderRadius={18} height={44} paddingHorizontal={14}>
-                <XStack alignItems="center" gap={8} flex={1}>
-                  <Broadcast size={16} color={T.danger} weight="fill" />
-                  <TText fontFamily={F.m} fontSize={12.5} color={T.ink} numberOfLines={1}>SOS live location is on</TText>
-                </XStack>
-                <TouchableOpacity onPress={async () => { await stopSosLiveSharing(); setSosLiveOn(false); }}>
-                  <TText fontFamily={F.b} fontSize={12.5} color={T.accentText}>I'm safe · Stop</TText>
-                </TouchableOpacity>
-              </XStack>
-            )}
-          </GlowCard>
-
-          {/* Share my journey — wide card */}
-          <TouchableOpacity activeOpacity={0.9} onPress={() => navigation.navigate("JourneyShareScreen", { isJourneyActive })} style={{ marginTop: 14 }}>
-            <LinearGradient colors={DEEP_GREENS as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 28, padding: 16, flexDirection: "row", alignItems: "center", gap: 14, overflow: "hidden" }}>
-              <YStack position="absolute" right={-30} top={-50} width={150} height={150} borderRadius={75} backgroundColor="rgba(255,255,255,0.08)" />
-              <Bubble size={52} bg="rgba(255,255,255,0.18)"><NavigationArrow size={24} color="#FFF" weight="fill" /></Bubble>
-              <YStack flex={1}>
-                <XStack alignItems="center" gap={8}>
-                  <TText fontFamily={F.b} fontSize={17} color="#FFFFFF" letterSpacing={-0.3}>Share my journey</TText>
-                  {isJourneyActive && (
-                    <XStack alignItems="center" gap={4} backgroundColor="rgba(255,255,255,0.22)" paddingHorizontal={8} paddingVertical={2} borderRadius={8}>
-                      <YStack width={5} height={5} borderRadius={3} backgroundColor="#FFF" />
-                      <TText fontFamily={F.b} fontSize={10} color="#FFF">LIVE</TText>
-                    </XStack>
-                  )}
-                </XStack>
-                <TText fontFamily={F.r} fontSize={12.5} color="rgba(255,255,255,0.7)" marginTop={2}>Live trip tracking until you check in</TText>
-              </YStack>
-              <Bubble size={36} bg="rgba(255,255,255,0.16)"><ArrowRight size={16} color="#FFF" weight="bold" /></Bubble>
-            </LinearGradient>
-          </TouchableOpacity>
-
-          {/* Quick actions & Safety tools */}
-          <Title>Quick actions & Safety tools</Title>
-          <XStack gap={10}>
-            {[
-              { label: "Preferences", sub: "SOS & contacts", Icon: GearSix, onPress: () => navigation.navigate("SafetySettingsScreen") },
-              // Safety groups (Family, Work…) that can share journeys and receive SOS together
-              { label: "Groups", sub: "Family, work…", Icon: UsersThree, onPress: () => navigation.navigate("CommunitiesScreen") },
-              { label: "Analytics", sub: "Safety history", Icon: ChartLineUp, onPress: () => navigation.navigate("SafetyAnalyticsScreen") },
-            ].map((a) => (
-              <TouchableOpacity key={a.label} onPress={a.onPress} style={{ flex: 1 }} activeOpacity={0.85}>
-                <YStack backgroundColor={T.card} borderRadius={24} paddingVertical={14} paddingHorizontal={8} alignItems="center" gap={8} {...T.shadow}>
-                  <Bubble size={44} bg={T.accentSoft}><a.Icon size={22} color={T.accentText} weight="duotone" /></Bubble>
-                  <YStack alignItems="center">
-                    <TText fontFamily={F.b} fontSize={14} color={T.ink} numberOfLines={1}>{a.label}</TText>
-                    <TText fontFamily={F.r} fontSize={11.5} color={T.sub} numberOfLines={1}>{a.sub}</TText>
-                  </YStack>
-                </YStack>
-              </TouchableOpacity>
-            ))}
-          </XStack>
-
-          {/* Every safety feature — tools, emergency calls and tips — in one horizontal line */}
-          <SafetyToolsStrip navigation={navigation} />
-
-          {/* Nearby help */}
-          <Title right={<SeeAll label="Open map" onPress={() => openEmergencyMap()} />}>Nearby help</Title>
-          <TouchableOpacity activeOpacity={0.9} onPress={() => openEmergencyMap()}>
-            <YStack height={150} borderRadius={28} overflow="hidden" backgroundColor={T.card} {...T.shadow}>
-              {currentCoords ? (
-                <MapView
-                  style={{ ...StyleSheet.absoluteFillObject }}
-                  provider={PROVIDER_GOOGLE}
-                  initialRegion={{ latitude: currentCoords.lat, longitude: currentCoords.lng, latitudeDelta: 0.04, longitudeDelta: 0.04 }}
-                  scrollEnabled={false} zoomEnabled={false} pitchEnabled={false} rotateEnabled={false} pointerEvents="none"
-                >
-                  <Marker coordinate={{ latitude: currentCoords.lat, longitude: currentCoords.lng }}>
-                    <YStack width={22} height={22} borderRadius={11} backgroundColor="rgba(0,168,120,0.3)" justifyContent="center" alignItems="center">
-                      <YStack width={11} height={11} borderRadius={6} backgroundColor={T.accent} borderWidth={2} borderColor="#FFF" />
-                    </YStack>
-                  </Marker>
-                  {NEARBY_CATEGORIES.map((cat) => cat.list[0] ? (
-                    <Marker key={cat.key} coordinate={{ latitude: cat.list[0].lat, longitude: cat.list[0].lng }}>
-                      <YStack width={22} height={22} borderRadius={11} backgroundColor={cat.color} justifyContent="center" alignItems="center" borderWidth={2} borderColor="#FFF">
-                        <cat.Icon size={11} color="#FFF" weight="fill" />
+            <TouchableOpacity activeOpacity={0.9} onPress={() => openEmergencyMap()} style={{ marginTop: 12 }}>
+              <YStack height={120} borderRadius={18} overflow="hidden" backgroundColor={T.soft}>
+                {currentCoords ? (
+                  <MapView
+                    style={{ ...StyleSheet.absoluteFillObject }}
+                    provider={PROVIDER_GOOGLE}
+                    initialRegion={{ latitude: currentCoords.lat, longitude: currentCoords.lng, latitudeDelta: 0.03, longitudeDelta: 0.03 }}
+                    scrollEnabled={false} zoomEnabled={false} pitchEnabled={false} rotateEnabled={false} pointerEvents="none"
+                  >
+                    <Marker coordinate={{ latitude: currentCoords.lat, longitude: currentCoords.lng }}>
+                      <YStack width={22} height={22} borderRadius={11} backgroundColor="rgba(16,190,126,0.3)" justifyContent="center" alignItems="center">
+                        <YStack width={11} height={11} borderRadius={6} backgroundColor={T.accent} borderWidth={2} borderColor="#FFF" />
                       </YStack>
                     </Marker>
-                  ) : null)}
-                </MapView>
-              ) : (
-                <YStack flex={1} justifyContent="center" alignItems="center">
-                  <TText fontFamily={F.r} fontSize={13} color={T.sub}>Loading map…</TText>
-                </YStack>
-              )}
-            </YStack>
-          </TouchableOpacity>
-          <YStack gap={10} marginTop={12}>
-            {NEARBY_CATEGORIES.map((cat) => {
-              const p = cat.list[0];
-              return (
-                <TouchableOpacity key={cat.key} activeOpacity={0.9} onPress={() => openEmergencyMap(cat.key)}>
-                  <XStack backgroundColor={T.card} borderRadius={24} padding={12} alignItems="center" gap={12} {...T.shadow}>
-                    <YStack width={50} height={50} borderRadius={25} backgroundColor={`${cat.color}1C`} justifyContent="center" alignItems="center">
-                      <cat.Icon size={24} color={cat.color} weight="fill" />
+                    {NEARBY_CATEGORIES.map((cat) => cat.list[0] ? (
+                      <Marker key={cat.key} coordinate={{ latitude: cat.list[0].lat, longitude: cat.list[0].lng }}>
+                        <YStack width={22} height={22} borderRadius={11} backgroundColor={cat.color} justifyContent="center" alignItems="center" borderWidth={2} borderColor="#FFF">
+                          <cat.Icon size={11} color="#FFF" weight="fill" />
+                        </YStack>
+                      </Marker>
+                    ) : null)}
+                  </MapView>
+                ) : (
+                  <YStack flex={1} justifyContent="center" alignItems="center">
+                    <TText fontFamily={F.r} fontSize={13} color={T.sub}>Loading map…</TText>
+                  </YStack>
+                )}
+              </YStack>
+            </TouchableOpacity>
+
+            <XStack gap={8} marginTop={12}>
+              {NEARBY_CATEGORIES.map((cat) => {
+                const p = cat.list[0];
+                return (
+                  <TouchableOpacity key={cat.key} style={{ flex: 1 }} activeOpacity={0.9} onPress={() => openEmergencyMap(cat.key)}>
+                    <YStack flex={1} backgroundColor={`${cat.color}10`} borderRadius={18} padding={10} justifyContent="space-between" minHeight={132}>
+                      <YStack>
+                        <XStack alignItems="center" gap={5}>
+                          <cat.Icon size={14} color={cat.color} weight="bold" />
+                          <TText fontFamily={F.b} fontSize={10.5} color={cat.color} letterSpacing={0.4}>{cat.label.toUpperCase()}</TText>
+                        </XStack>
+                        <TText fontFamily={F.b} fontSize={12.5} color={T.ink} numberOfLines={2} marginTop={6} lineHeight={16}>
+                          {nearbyLoading ? "Searching…" : p ? p.name : "None within 8 km"}
+                        </TText>
+                        {!!p && !nearbyLoading && <TText fontFamily={F.r} fontSize={11} color={T.sub} marginTop={2}>{p.dist} km · ~{p.time} min</TText>}
+                      </YStack>
+                      {!!p && !nearbyLoading && (
+                        <TouchableOpacity onPress={() => openDirections(p)} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} style={{ marginTop: 8 }}>
+                          <LinearGradient colors={DEEP_GREENS as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 16, height: 32, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 }}>
+                            <NavigationArrow size={12} color="#FFFFFF" weight="fill" />
+                            <TText fontFamily={F.b} fontSize={12.5} color="#FFFFFF">Go</TText>
+                          </LinearGradient>
+                        </TouchableOpacity>
+                      )}
                     </YStack>
-                    <YStack flex={1}>
-                      <TText fontFamily={F.r} fontSize={12} color={T.sub}>Closest {cat.label.toLowerCase()}</TText>
-                      <TText fontFamily={F.b} fontSize={15} color={T.ink} numberOfLines={1}>
-                        {nearbyLoading ? "Searching…" : p ? p.name : "None within 8 km"}
-                      </TText>
-                      {!!p && !nearbyLoading && <TText fontFamily={F.m} fontSize={12} color={T.accentText}>{p.dist} km · ~{p.time} min</TText>}
-                    </YStack>
-                    {!!p && !nearbyLoading && (
-                      <TouchableOpacity onPress={() => openDirections(p)} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
-                        <LinearGradient colors={DEEP_GREENS as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 18, height: 38, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", gap: 6 }}>
-                          <NavigationArrow size={14} color="#FFFFFF" weight="fill" />
-                          <TText fontFamily={F.b} fontSize={13} color="#FFFFFF">Go</TText>
-                        </LinearGradient>
-                      </TouchableOpacity>
-                    )}
-                  </XStack>
-                </TouchableOpacity>
-              );
-            })}
+                  </TouchableOpacity>
+                );
+              })}
+            </XStack>
           </YStack>
         </ScrollView>
       </SafeAreaView>

@@ -19,7 +19,7 @@ const SafetyTipsScreen = ({ navigation }: any) => {
       title: "HOW SOS IS DELIVERED",
       tips: [
         { title: "Tap SOS once — 5 seconds to cancel", desc: "Tap the SOS button and a 5-second countdown starts. Tap Cancel if it was a mistake; otherwise your alert is sent automatically.", icon: "alert-triangle", color: "#EF4444" },
-        { title: "Online SOS — in-app & WhatsApp", desc: "With internet, your emergency contacts (and any community set to receive SOS) get an instant StromPulse alert with your live location, and WhatsApp opens with your message ready.", icon: "wifi", color: "#00A878" },
+        { title: "Online SOS — in-app & WhatsApp", desc: "With internet, your emergency contacts (and any community set to receive SOS) get an instant StromPulse alert with your live location, and WhatsApp opens with your message ready.", icon: "wifi", color: "#10BE7E" },
         { title: "Offline SOS — SMS", desc: "With no internet, SOS is sent by SMS. You need mobile network signal, but not data.", icon: "wifi-off", color: "#3B82F6" },
         { title: `SMS limit: ${SMS_SOS_MONTHLY_LIMIT} per month`, desc: `You can send up to ${SMS_SOS_MONTHLY_LIMIT} SMS SOS alerts each month. It resets on the 1st. You have ${quota.remaining} of ${quota.limit} left this month.`, icon: "message-square", color: "#F59E0B" },
       ],
@@ -28,7 +28,7 @@ const SafetyTipsScreen = ({ navigation }: any) => {
       title: "WHICH FEATURE TO USE",
       tips: [
         { title: "SOS — you need help now", desc: "A one-time emergency alert with your location goes to your emergency contacts.", icon: "alert-octagon", color: "#EF4444" },
-        { title: "Share My Journey — you're travelling", desc: "Contacts or a whole community follow your trip live until you check in. Purpose and destination are optional.", icon: "navigation", color: "#00A878" },
+        { title: "Share My Journey — you're travelling", desc: "Contacts or a whole community follow your trip live until you check in. Purpose and destination are optional.", icon: "navigation", color: "#10BE7E" },
         { title: "Safety groups — your circles", desc: "Create groups like Family or Work and share a journey or SOS with everyone in the group at once. Members can see who else is in the group.", icon: "users", color: "#8B5CF6" },
         { title: "Automatic Location Sharing — daily check-ins", desc: "Sends your location to your contacts 1, 2 or 3 times a day. Set it in Security Preferences.", icon: "map-pin", color: "#3B82F6" },
       ],
@@ -39,9 +39,9 @@ const SafetyTipsScreen = ({ navigation }: any) => {
         { title: "In immediate danger, don't hesitate", desc: "If you feel unsafe right now, tap SOS immediately — you can always explain later.", icon: "zap", color: "#EF4444" },
         { title: "Fire emergency", desc: "Get yourself and others out first. Alert people nearby, then use SOS once you're safely away from the building.", icon: "alert-circle", color: "#F59E0B" },
         { title: "Travelling at night", desc: "Start Share My Journey before you set off so your contacts can follow your route in real time.", icon: "moon", color: "#F59E0B" },
-        { title: "Set a local security contact", desc: "Your estate security or vigilante is usually the fastest help nearby. Add them in Security Preferences and turn on \"Automatically add to SOS\".", icon: "shield", color: "#00A878" },
+        { title: "Set a local security contact", desc: "Your estate security or vigilante is usually the fastest help nearby. Add them in Security Preferences and turn on \"Automatically add to SOS\".", icon: "shield", color: "#10BE7E" },
         { title: "Keep contacts current", desc: "Review your Emergency Contacts and Communities every few months — numbers and relationships change.", icon: "users", color: "#3B82F6" },
-        { title: "Know what's nearby", desc: "Check the closest hospitals, pharmacies and police stations on routes you travel often.", icon: "map", color: "#00A878" },
+        { title: "Know what's nearby", desc: "Check the closest hospitals, pharmacies and police stations on routes you travel often.", icon: "map", color: "#10BE7E" },
       ],
     },
   ];
@@ -81,12 +81,12 @@ const SafetyTipsScreen = ({ navigation }: any) => {
           ))}
 
           <TouchableOpacity activeOpacity={0.9} onPress={() => navigation.navigate("SafetySettingsScreen")}>
-            <XStack backgroundColor={cardBg} borderRadius={24} padding={20} alignItems="center" borderWidth={1} borderColor="#00A878">
+            <XStack backgroundColor={cardBg} borderRadius={24} padding={20} alignItems="center" borderWidth={1} borderColor="#10BE7E">
               <YStack flex={1}>
                 <TText fontFamily="Chirp-Heavy" fontSize={15} color={theme.textPrimary} marginBottom={2}>Open Security Preferences</TText>
                 <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary}>Review contacts, delivery methods and numbers</TText>
               </YStack>
-              <YStack width={32} height={32} borderRadius={16} backgroundColor="#00A878" justifyContent="center" alignItems="center">
+              <YStack width={32} height={32} borderRadius={16} backgroundColor="#10BE7E" justifyContent="center" alignItems="center">
                 <Feather name="arrow-right" size={14} color="#FFF" />
               </YStack>
             </XStack>

@@ -110,7 +110,7 @@ const PrivateDashboardScreen = ({ navigation }: any) => {
 
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
               
-              <YStack backgroundColor={isDarkMode ? "#171C19" : "#FFFFFF"} borderRadius={28} padding={32} alignItems="center" width="100%" marginBottom={24} borderWidth={1} borderColor={isDarkMode ? "#047857" : "#A7F3D0"} shadowColor="#00A878" shadowOffset={{ width: 0, height: 8 }} shadowOpacity={0.08} shadowRadius={20} elevation={6}>
+              <YStack backgroundColor={isDarkMode ? "#171C19" : "#FFFFFF"} borderRadius={28} padding={32} alignItems="center" width="100%" marginBottom={24} borderWidth={1} borderColor={isDarkMode ? "#047857" : "#A7F3D0"} shadowColor="#10BE7E" shadowOffset={{ width: 0, height: 8 }} shadowOpacity={0.08} shadowRadius={20} elevation={6}>
                 
                 <YStack width={56} height={56} borderRadius={18} backgroundColor={isDarkMode ? "rgba(245,158,11,0.15)" : "#FEF3C7"} justifyContent="center" alignItems="center" marginBottom={20}>
                   <MaterialCommunityIcons name="lock-outline" size={28} color="#D97706" />
@@ -134,7 +134,7 @@ const PrivateDashboardScreen = ({ navigation }: any) => {
                 <TextInput ref={pinInputRef} value={pin} onChangeText={handlePinChange} keyboardType="numeric" maxLength={PIN_LENGTH} secureTextEntry style={{ position: "absolute", width: 1, height: 1, opacity: 0 }} autoFocus={false} />
 
                 <TouchableOpacity onPress={handleUnlock} activeOpacity={0.8} disabled={pin.length !== PIN_LENGTH} style={{ width: "100%" }}>
-                  <YStack backgroundColor={pin.length === PIN_LENGTH ? "#00A878" : (isDarkMode ? "#064E3B" : "#10B981")} opacity={pin.length === PIN_LENGTH ? 1 : 0.6} borderRadius={16} paddingVertical={16} alignItems="center" justifyContent="center" marginBottom={20}>{(pin.length === PIN_LENGTH) && <GradientFill radius={16} />}
+                  <YStack backgroundColor={pin.length === PIN_LENGTH ? "#10BE7E" : (isDarkMode ? "#064E3B" : "#10B981")} opacity={pin.length === PIN_LENGTH ? 1 : 0.6} borderRadius={16} paddingVertical={16} alignItems="center" justifyContent="center" marginBottom={20}>{(pin.length === PIN_LENGTH) && <GradientFill radius={16} />}
                     <TText color="#FFFFFF" fontSize={15} fontFamily="Chirp-Bold">Unlock My Dashboard</TText>
                   </YStack>
                 </TouchableOpacity>
@@ -159,15 +159,15 @@ const PrivateDashboardScreen = ({ navigation }: any) => {
 
               <TouchableOpacity activeOpacity={0.8} onPress={() => { toggleSidebar(false); navigation.navigate("Profile"); }} style={{ flexDirection: "row", alignItems: "center", marginBottom: 28, paddingBottom: 20, borderBottomWidth: 1, borderBottomColor: isDarkMode ? "#1F2E27" : theme.soft }}>
                 {displayAvatar ? (
-                  <Image source={{ uri: displayAvatar }} style={{ width: 56, height: 56, borderRadius: 28, borderWidth: 2, borderColor: "#00A878", marginRight: 14 }} />
+                  <Image source={{ uri: displayAvatar }} style={{ width: 56, height: 56, borderRadius: 28, borderWidth: 2, borderColor: "#10BE7E", marginRight: 14 }} />
                 ) : (
-                  <YStack width={56} height={56} borderRadius={28} backgroundColor="#064E3B" justifyContent="center" alignItems="center" borderWidth={2} borderColor="#00A878" marginRight={14}>
+                  <YStack width={56} height={56} borderRadius={28} backgroundColor="#064E3B" justifyContent="center" alignItems="center" borderWidth={2} borderColor="#10BE7E" marginRight={14}>
                     <TText fontFamily="Chirp-Heavy" fontSize={22} color="#FFFFFF">{fullName.charAt(0).toUpperCase()}</TText>
                   </YStack>
                 )}
                 <YStack flex={1}>
                   <TText fontFamily="Chirp-Heavy" fontSize={16} color={theme.textPrimary} numberOfLines={1}>{fullName}</TText>
-                  <TText fontFamily="Chirp-Medium" fontSize={12} color="#00A878" marginTop={2}>View Profile →</TText>
+                  <TText fontFamily="Chirp-Medium" fontSize={12} color="#10BE7E" marginTop={2}>View Profile →</TText>
                 </YStack>
               </TouchableOpacity>
 

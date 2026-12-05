@@ -61,8 +61,8 @@ const parseUserActivity = (item: any, isDarkMode: boolean) => {
     subtitle = "You sent out an SOS alert to your emergency network.";
   } else if (type.includes('journey') || rawMessage.includes('journey')) {
     icon = "map-marker-path";
-    color = "#00A878";
-    bg = isDarkMode ? "rgba(0,168,120,0.1)" : "#ECFDF5";
+    color = "#10BE7E";
+    bg = isDarkMode ? "rgba(16,190,126,0.1)" : "#ECFDF5";
     title = "Journey Shared";
     subtitle = "You shared your live journey tracking route.";
   } else if (type.includes('report') || rawTitle.includes('report') || rawTitle.includes('power')) {
@@ -196,7 +196,7 @@ const MyActivityScreen = ({ navigation }: any) => {
 
       {loading ? (
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-          <ActivityIndicator size="large" color="#00A878" />
+          <ActivityIndicator size="large" color="#10BE7E" />
         </View>
       ) : !userId ? (
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: 40 }}>

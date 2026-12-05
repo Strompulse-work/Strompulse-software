@@ -4,7 +4,7 @@ import MapView, { Marker, Circle, PROVIDER_GOOGLE } from "react-native-maps";
 import { useTheme } from "../theme/ThemeContext";
 
 const STATUS_COLORS = {
-  online: { solid: "#00A878", coverage: "rgba(0,168,120, 0.25)" },
+  online: { solid: "#10BE7E", coverage: "rgba(16,190,126, 0.25)" },
   checking: { solid: "#F59E0B", coverage: "rgba(245, 158, 11, 0.25)" },
   offline: { solid: "#EF4444", coverage: "rgba(239, 68, 68, 0.25)" },
 };
@@ -112,7 +112,7 @@ const CustomMapView = ({
         <View style={[
           styles.legendContainer, 
           { 
-            backgroundColor: isDarkMode ? "rgba(18, 26, 22, 0.95)" : "rgba(255, 255, 255, 0.95)",
+            backgroundColor: isDarkMode ? "rgba(18, 26, 22, 0.85)" : "rgba(255, 255, 255, 0.85)",
             borderColor: isDarkMode ? "#252C28" : "#F1F5F9"
           }
         ]}>
@@ -169,33 +169,34 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3, 
   },
+  // Small key in the very top-left corner, out of the way of the map
   legendContainer: {
     position: "absolute",
-    top: 80, 
-    left: 16,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 16,
+    top: 8,
+    left: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    borderRadius: 10,
     borderWidth: 1,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    elevation: 5,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    elevation: 2,
   },
   legendRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 8,
+    marginBottom: 3,
   },
   legendDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginRight: 8,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginRight: 5,
   },
   legendText: {
-    fontSize: 11,
+    fontSize: 9,
     fontFamily: "Chirp-Medium",
   }
 });

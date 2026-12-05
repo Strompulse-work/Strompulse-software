@@ -28,19 +28,21 @@ export const Bubble = ({ children, size = 44, bg }: { children: React.ReactNode;
 /** Logo bubble · "Strompulse" (Sora) · menu bubble. Shown at the top of every tab. */
 export const FreshHeader = ({ onMenu, right }: { onMenu?: () => void; right?: React.ReactNode }) => {
   const T = useFresh();
+  // Plain logo · "Strompulse" · hamburger, with a thin line underneath (no circles)
   return (
-    <XStack paddingHorizontal={20} paddingTop={Platform.OS === "android" ? 16 : 6} paddingBottom={10} alignItems="center" justifyContent="space-between">
-      <YStack width={46} height={46} borderRadius={23} backgroundColor={T.card} justifyContent="center" alignItems="center" {...T.shadow}>
-        <Image source={require("../../assets/images/strompulselogo.png")} style={{ width: 28, height: 28, resizeMode: "contain" }} />
+    <XStack paddingHorizontal={20} paddingTop={Platform.OS === "android" ? 14 : 6} paddingBottom={12} alignItems="center" justifyContent="space-between"
+      borderBottomWidth={1} borderBottomColor={T.line} marginBottom={6}>
+      <YStack width={48} alignItems="flex-start">
+        <Image source={require("../../assets/images/strompulselogo.png")} style={{ width: 44, height: 44, resizeMode: "contain" }} />
       </YStack>
       <TText style={{ fontFamily: "SoraTitle-Bold", fontSize: 27 }} color={T.ink} letterSpacing={-0.3}>Strompulse</TText>
-      {right || (
-        <TouchableOpacity onPress={onMenu} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-          <YStack width={46} height={46} borderRadius={23} backgroundColor={T.card} justifyContent="center" alignItems="center" {...T.shadow}>
-            <List size={22} color={T.ink} weight="bold" />
-          </YStack>
-        </TouchableOpacity>
-      )}
+      <YStack width={48} alignItems="flex-end">
+        {right || (
+          <TouchableOpacity onPress={onMenu} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+            <List size={27} color={T.ink} weight="bold" />
+          </TouchableOpacity>
+        )}
+      </YStack>
     </XStack>
   );
 };

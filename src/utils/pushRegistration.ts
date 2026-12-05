@@ -34,7 +34,7 @@ export async function registerForPushNotificationsAsync(explicitUserId?: string)
       name: "General",
       importance: Notifications.AndroidImportance.MAX,
       vibrationPattern: [0, 250, 250, 250],
-      lightColor: "#00A878",
+      lightColor: "#10BE7E",
     }).catch(() => {});
     Notifications.setNotificationChannelAsync("sos", {
       name: "SOS & safety alerts",

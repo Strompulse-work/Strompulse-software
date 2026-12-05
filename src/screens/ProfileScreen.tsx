@@ -149,7 +149,7 @@ const ProfileScreen = ({ navigation, route }: any) => {
   if (loading) {
     return (
       <View style={[styles.container, styles.center]}>
-        <ActivityIndicator size="large" color="#00A878" />
+        <ActivityIndicator size="large" color="#10BE7E" />
       </View>
     );
   }
@@ -302,7 +302,7 @@ const getStyles = (theme: any, isDarkMode: boolean) => StyleSheet.create({
 
   profileSection: { alignItems: "center", marginBottom: 32, marginTop: 10 },
   avatarContainer: { position: "relative", marginBottom: 16 },
-  avatarImage: { width: 100, height: 100, borderRadius: 50, borderWidth: 3, borderColor: "#00A878" },
+  avatarImage: { width: 100, height: 100, borderRadius: 50, borderWidth: 3, borderColor: "#10BE7E" },
   avatarPlaceholder: {
     width: 100,
     height: 100,
@@ -311,14 +311,14 @@ const getStyles = (theme: any, isDarkMode: boolean) => StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 3,
-    borderColor: "#00A878",
+    borderColor: "#10BE7E",
   },
   avatarText: { fontSize: 40, fontFamily: "Chirp-Heavy", color: "#FFFFFF" },
   cameraBadge: {
     position: "absolute",
     bottom: 2,
     right: 2,
-    backgroundColor: "#00A878",
+    backgroundColor: "#10BE7E",
     width: 28,
     height: 28,
     borderRadius: 14,

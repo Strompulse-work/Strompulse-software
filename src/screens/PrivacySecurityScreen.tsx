@@ -94,7 +94,7 @@ const PrivacySecurityScreen = ({ navigation }: any) => {
       <Switch 
         value={value} 
         onValueChange={onValueChange} 
-        trackColor={{ false: isDarkMode ? "#252C28" : theme.divider, true: isDanger ? "#EF4444" : "#00A878" }}
+        trackColor={{ false: isDarkMode ? "#252C28" : theme.divider, true: isDanger ? "#EF4444" : "#10BE7E" }}
         thumbColor="#FFFFFF"
       />
     </View>

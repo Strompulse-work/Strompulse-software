@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from "react";
 import { TouchableOpacity, Image, Alert, Dimensions } from "react-native";
 import { XStack, YStack, Text as TText } from "tamagui";
-import { Play, VideoCamera, UsersThree, DotsThree, Heart, ChatCircle, PaperPlaneTilt, EnvelopeSimple, BookmarkSimple } from "phosphor-react-native";
+import { Play, VideoCamera, UsersThree, DotsThree, Heart, ChatCircle, PaperPlaneTilt, EnvelopeSimple, BookmarkSimple, Lightning, SealCheck, ArrowSquareOut } from "phosphor-react-native";
+import { NewsItem, toggleNewsLike, toggleNewsSave } from "../../utils/news";
 import {
   Post, PostMedia, toggleLike, toggleSave, deletePost, editPost, blockUser, emitPostChanged,
   communityErrorMessage, timeAgo, compactCount, TIER_LABEL, onPostChanged,
@@ -23,6 +24,7 @@ export type PostActions = ReturnType<typeof usePostActions>;
 
 export function usePostActions(navigation: any) {
   const [sharePost, setSharePost] = useState<Post | null>(null);
+  const [shareNewsItem, setShareNewsItem] = useState<NewsItem | null>(null);
   const [reportTarget, setReportTarget] = useState<ReportTarget>(null);
   const [sheet, setSheet] = useState<SheetConfig>(null);
   const [viewer, setViewer] = useState<{ media: PostMedia[]; index: number } | null>(null);
@@ -123,7 +125,7 @@ export function usePostActions(navigation: any) {
 
   const sheets = (
     <>
-      <SharePostSheet post={sharePost} onClose={() => setSharePost(null)} navigation={navigation} />
+      <SharePostSheet post={sharePost} news={shareNewsItem} onClose={() => { setSharePost(null); setShareNewsItem(null); }} navigation={navigation} />
       <ReportSheet target={reportTarget} onClose={() => setReportTarget(null)} />
       <ActionSheet config={sheet} onClose={() => setSheet(null)} />
       <MediaViewer visible={!!viewer} media={viewer?.media || []} startIndex={viewer?.index || 0} onClose={() => setViewer(null)} />
@@ -133,6 +135,9 @@ export function usePostActions(navigation: any) {
   return {
     like, save, openMenu, openProfile, messageUser, confirmBlock,
     share: (p: Post) => setSharePost(p),
+    shareNews: (n: NewsItem) => setShareNewsItem(n),
+    likeNews: (n: NewsItem) => toggleNewsLike(n).catch(() => Alert.alert("Couldn't like", "Check your internet connection and try again.")),
+    saveNews: (n: NewsItem) => toggleNewsSave(n).catch(() => Alert.alert("Couldn't save", "Check your internet connection and try again.")),
     report: (t: ReportTarget) => setReportTarget(t),
     showSheet: (s: SheetConfig) => setSheet(s),
     viewMedia: (media: PostMedia[], index: number) => setViewer({ media, index }),
@@ -154,7 +159,7 @@ export function usePostSync(setPosts: React.Dispatch<React.SetStateAction<Post[]
 // ---------------------------------------------------------------------------------------------
 // Photos / video grid
 // ---------------------------------------------------------------------------------------------
-export const MediaGrid = ({ media, onOpen, width }: { media: PostMedia[]; onOpen: (i: number) => void; width: number }) => {
+export const MediaGrid = ({ media, onOpen, width, compact }: { media: PostMedia[]; onOpen: (i: number) => void; width: number; compact?: boolean }) => {
   const c = useCColors();
   if (!media.length) return null;
   const gap = 4;
@@ -179,6 +184,18 @@ export const MediaGrid = ({ media, onOpen, width }: { media: PostMedia[]; onOpen
       </YStack>
     </TouchableOpacity>
   );
+
+  // In feeds photos start small; tapping opens them full screen
+  if (compact) {
+    if (media.length === 1) return tile(media[0], 0, width, Math.round(width * 0.42));
+    const size = Math.floor((width - gap * 3) / 4);
+    const shown = media.slice(0, 4);
+    return (
+      <XStack gap={gap}>
+        {shown.map((m, i) => tile(m, i, size, size))}
+      </XStack>
+    );
+  }
 
   if (media.length === 1) {
     const m = media[0];
@@ -228,7 +245,7 @@ const PostCard = ({ post: p, actions, navigation, full, showCommunity = true, ho
       {/* Author row */}
       <XStack alignItems="center" marginBottom={10}>
         <TouchableOpacity onPress={() => actions.openProfile(p.author_id, p.author_name)} activeOpacity={0.8}>
-          <Avatar name={p.author_name} size={38} />
+          <Avatar name={p.author_name} userId={p.author_id} size={38} />
         </TouchableOpacity>
         <YStack flex={1} marginLeft={10}>
           <XStack alignItems="center" gap={6}>
@@ -273,7 +290,7 @@ const PostCard = ({ post: p, actions, navigation, full, showCommunity = true, ho
 
       {p.media.length > 0 && (
         <YStack marginBottom={10}>
-          <MediaGrid media={p.media} width={mediaWidth} onOpen={(i) => actions.viewMedia(p.media, i)} />
+          <MediaGrid media={p.media} width={mediaWidth} compact={!full} onOpen={(i) => actions.viewMedia(p.media, i)} />
         </YStack>
       )}
 
@@ -301,6 +318,63 @@ const PostCard = ({ post: p, actions, navigation, full, showCommunity = true, ho
         )}
         <TouchableOpacity onPress={() => actions.save(p)} style={{ paddingVertical: 4, paddingLeft: 8 }}>
           <BookmarkSimple size={20} color={p.saved_by_me ? c.accentText : c.text} weight={p.saved_by_me ? "fill" : "regular"} />
+        </TouchableOpacity>
+      </XStack>
+    </YStack>
+  );
+};
+
+// ---------------------------------------------------------------------------------------------
+// STROMPULSE NEWS — automated update card
+// ---------------------------------------------------------------------------------------------
+export const NewsCard = ({ item, actions, navigation, horizontalPadding = 16 }: { item: NewsItem; actions: PostActions; navigation: any; horizontalPadding?: number }) => {
+  const c = useCColors();
+  const width = Dimensions.get("window").width - horizontalPadding * 2 - 28;
+  const open = () => navigation.navigate("NewsDetailScreen", { newsId: item.id, news: item });
+  const photos = (item.images?.length ? item.images : item.image_url ? [item.image_url] : []).map((url) => ({ type: "image" as const, url }));
+  return (
+    <YStack backgroundColor={c.cardBg} borderRadius={26} padding={16} marginBottom={14} {...c.shadow}>
+      <XStack alignItems="center" marginBottom={10}>
+        <YStack width={38} height={38} borderRadius={19} backgroundColor={c.greenSoft} justifyContent="center" alignItems="center">
+          <Lightning size={20} color={c.accentText} weight="fill" />
+        </YStack>
+        <YStack flex={1} marginLeft={10}>
+          <XStack alignItems="center" gap={4}>
+            <TText fontFamily={F.b} fontSize={14} color={c.text}>Strompulse News</TText>
+            <SealCheck size={15} color={c.accentText} weight="fill" />
+          </XStack>
+          <TText fontFamily={F.m} fontSize={10.5} color={c.sub} letterSpacing={0.6} numberOfLines={1}>AUTOMATED UPDATE · {timeAgo(item.published_at)}{item.source_name ? ` · ${item.source_name}` : ""}</TText>
+        </YStack>
+        <CategoryPill category={item.category} small />
+      </XStack>
+
+      <TouchableOpacity activeOpacity={0.85} onPress={open}>
+        <TText fontFamily={F.b} fontSize={16.5} color={c.text} lineHeight={22} letterSpacing={-0.3} marginBottom={item.summary ? 4 : 10}>{item.title}</TText>
+        {!!item.summary && <TText fontFamily={F.r} fontSize={14} color={c.sub} lineHeight={20} numberOfLines={3} marginBottom={10}>{item.summary}</TText>}
+      </TouchableOpacity>
+
+      {photos.length > 0 && (
+        <YStack marginBottom={10}>
+          <MediaGrid media={photos} width={width} compact onOpen={(i) => actions.viewMedia(photos, i)} />
+        </YStack>
+      )}
+
+      <XStack alignItems="center" paddingTop={8} borderTopWidth={1} borderColor={c.divider} gap={4}>
+        <TouchableOpacity onPress={() => actions.likeNews(item)} style={{ flexDirection: "row", alignItems: "center", paddingVertical: 4, paddingRight: 14 }}>
+          <Heart size={20} color={item.liked_by_me ? "#EF4444" : c.text} weight={item.liked_by_me ? "fill" : "regular"} />
+          <TText fontFamily={F.m} fontSize={13} color={item.liked_by_me ? "#EF4444" : c.sub} marginLeft={6}>{compactCount(item.like_count)}</TText>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => actions.shareNews(item)} style={{ flexDirection: "row", alignItems: "center", paddingVertical: 4, paddingRight: 14 }}>
+          <PaperPlaneTilt size={19} color={c.text} />
+          <TText fontFamily={F.m} fontSize={13} color={c.sub} marginLeft={6}>Share</TText>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={open} style={{ flexDirection: "row", alignItems: "center", paddingVertical: 4, paddingRight: 8 }}>
+          <ArrowSquareOut size={18} color={c.accentText} />
+          <TText fontFamily={F.b} fontSize={13} color={c.accentText} marginLeft={5}>Read full</TText>
+        </TouchableOpacity>
+        <YStack flex={1} />
+        <TouchableOpacity onPress={() => actions.saveNews(item)} style={{ paddingVertical: 4, paddingLeft: 8 }}>
+          <BookmarkSimple size={20} color={item.saved_by_me ? c.accentText : c.text} weight={item.saved_by_me ? "fill" : "regular"} />
         </TouchableOpacity>
       </XStack>
     </YStack>

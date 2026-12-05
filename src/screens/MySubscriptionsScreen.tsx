@@ -20,11 +20,11 @@ const MySubscriptionsScreen = ({ navigation }: any) => {
         
         {/* Active Plan */}
         <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>CURRENT PLAN</Text>
-        <View style={[styles.card, { backgroundColor: isDarkMode ? "#171C19" : "#FFFFFF", borderColor: "#00A878" }]}>
+        <View style={[styles.card, { backgroundColor: isDarkMode ? "#171C19" : "#FFFFFF", borderColor: "#10BE7E" }]}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
             <View style={{ flexDirection: "row", alignItems: "center" }}>
               {/* Changed from "flash-circle" to "lightning-bolt-circle" */}
-              <MaterialCommunityIcons name="lightning-bolt-circle" size={24} color="#00A878" style={{ marginRight: 8 }} />
+              <MaterialCommunityIcons name="lightning-bolt-circle" size={24} color="#10BE7E" style={{ marginRight: 8 }} />
               <Text style={[styles.planTitle, { color: theme.textPrimary }]}>Strompulse Basic</Text>
             </View>
             <View style={styles.activeBadge}>
@@ -46,8 +46,8 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 11, fontFamily: "Chirp-Bold", letterSpacing: 1.5, marginBottom: 12, marginLeft: 4 },
   card: { padding: 20, borderRadius: 24, borderWidth: 1.5, marginBottom: 24 },
   planTitle: { fontSize: 16, fontFamily: "Chirp-Heavy" },
-  activeBadge: { backgroundColor: "rgba(0,168,120,0.15)", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
-  activeBadgeText: { color: "#00A878", fontSize: 10, fontFamily: "Chirp-Bold" },
+  activeBadge: { backgroundColor: "rgba(16,190,126,0.15)", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
+  activeBadgeText: { color: "#10BE7E", fontSize: 10, fontFamily: "Chirp-Bold" },
   planDesc: { fontSize: 13, fontFamily: "Chirp-Medium", lineHeight: 20 },
   upgradeBtn: { marginTop: 16, paddingVertical: 12, borderRadius: 14, alignItems: "center" },
   upgradeBtnText: { fontSize: 13, fontFamily: "Chirp-Bold" }

@@ -1,6 +1,7 @@
-// src/screens/CommunityHubScreen.tsx — the "Stromers" tab
+// src/screens/CommunityHubScreen.tsx — the "Information" tab (formerly Stromers)
 // Discuss, ask, share and connect about Electricity, Security and Safety.
-// Posts: For you (every post) · Following (communities I joined) · My community (where I live now).
+// Posts: For you (every post + STROMPULSE NEWS automated updates) · Following (communities I joined) ·
+// My community (where I live now — also where you find and join communities).
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   StatusBar, SafeAreaView, FlatList, TouchableOpacity, ActivityIndicator, RefreshControl, Alert,
@@ -17,7 +18,8 @@ import { useCColors, CommunityIcon, ComposeFab, EmptyState } from "../components
 import { F, useFreshFonts, GREEN } from "../theme/fresh";
 import { FreshHeader, Title, SeeAll, Segmented, useFreshMenu } from "../components/fresh";
 import { MagnifyingGlass, Globe, Check, Plus, MapPin, House, BookmarkSimple, PencilSimple } from "phosphor-react-native";
-import PostCard, { usePostActions, usePostSync } from "../components/community/PostCard";
+import PostCard, { usePostActions, usePostSync, NewsCard } from "../components/community/PostCard";
+import { loadNews, NewsItem, onNewsChanged, patchNewsList } from "../utils/news";
 
 const PAGE = 15;
 type Tab = "foryou" | "following" | "mine";
@@ -49,11 +51,14 @@ const CommunityHubScreen = ({ navigation }: any) => {
   const [hasMore, setHasMore] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [feedError, setFeedError] = useState<string | null>(null);
+  const [news, setNews] = useState<NewsItem[]>([]);
   const reqId = useRef(0);
   // "For you" mixes two server feeds, so it keeps a page offset for each
   const forYouOffsets = useRef({ joined: 0, other: 0 });
 
   usePostSync(setPosts);
+  // likes / saves on news made anywhere (e.g. the story page) show here too
+  useEffect(() => onNewsChanged((id, patch) => setNews((prev) => patchNewsList(prev, id, patch))), []);
 
   // ---------- communities ----------
   const loadMine = useCallback(async (near?: Coords | null) => {
@@ -92,7 +97,10 @@ const CommunityHubScreen = ({ navigation }: any) => {
       let rows: Post[] = [];
       let more = false;
       if (t === "foryou") {
-        if (reset) forYouOffsets.current = { joined: 0, other: 0 };
+        if (reset) {
+          forYouOffsets.current = { joined: 0, other: 0 };
+          loadNews({ limit: 30 }).then((n) => { if (id === reqId.current) setNews(n); });
+        }
         const off = forYouOffsets.current;
         const [a, b] = await Promise.all([
           loadFeed({ mode: "joined", category: cat, sort: "new", offset: off.joined, limit: PAGE, near }).catch(() => [] as Post[]),
@@ -309,19 +317,21 @@ const CommunityHubScreen = ({ navigation }: any) => {
     );
   };
 
-  const header = (
-    <YStack paddingHorizontal={18}>
+  // "My community" tab: where I live, then finding and joining communities
+  const communitiesBlock = (
+    <YStack>
+      <HomeCard />
       {/* Find */}
-      <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate("CommunitySearchScreen")} style={{ marginTop: 6 }}>
+      <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate("CommunitySearchScreen")} style={{ marginTop: 14 }}>
         <XStack backgroundColor={c.cardBg} borderWidth={1.5} borderColor={GREEN} borderRadius={26} height={52} paddingHorizontal={16} alignItems="center" gap={10} {...c.shadow}>
           <MagnifyingGlass size={19} color={c.accentText} weight="bold" />
-          <TText flex={1} fontFamily={F.r} fontSize={14.5} color={c.sub}>Find a Stromer community</TText>
+          <TText flex={1} fontFamily={F.r} fontSize={14.5} color={c.sub}>Find a community</TText>
           <Globe size={18} color={c.sub} weight="duotone" />
         </XStack>
       </TouchableOpacity>
 
       {/* My + nearby communities */}
-      <Title top={20} size={19} right={<SeeAll onPress={() => navigation.navigate("CommunitySearchScreen", { startOn: mine.length ? "mine" : "nearby" })} />}>
+      <Title top={18} size={18} right={<SeeAll onPress={() => navigation.navigate("CommunitySearchScreen", { startOn: mine.length ? "mine" : "nearby" })} />}>
         {mine.length ? "Your communities" : "Near you"}
       </Title>
       {nearbyLoading && !rowCommunities.length ? (
@@ -344,22 +354,22 @@ const CommunityHubScreen = ({ navigation }: any) => {
           ListEmptyComponent={<TText fontFamily={F.r} fontSize={13} color={c.sub}>No communities found around you yet — search for yours.</TText>}
         />
       )}
+      {!!home && <Title top={10} size={18}>{`Posts in ${home.name}`}</Title>}
+    </YStack>
+  );
 
-      {/* Feed */}
-      <Title
-        top={14}
-        size={19}
-        right={
-          <TouchableOpacity onPress={() => navigation.navigate("SavedPostsScreen")} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <XStack alignItems="center" gap={4}>
-              <BookmarkSimple size={14} color={c.accentText} weight="fill" />
-              <TText fontFamily={F.m} fontSize={13} color={c.accentText}>Saved</TText>
-            </XStack>
-          </TouchableOpacity>
-        }
-      >
-        Posts
-      </Title>
+  // Posts sit right at the top; communities live under "My community"
+  const header = (
+    <YStack paddingHorizontal={18}>
+      <XStack alignItems="center" justifyContent="space-between" marginTop={8} marginBottom={12}>
+        <TText fontFamily={F.b} fontSize={24} color={c.text} letterSpacing={-0.5}>Posts</TText>
+        <TouchableOpacity onPress={() => navigation.navigate("SavedPostsScreen")} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+          <XStack alignItems="center" gap={4}>
+            <BookmarkSimple size={14} color={c.accentText} weight="fill" />
+            <TText fontFamily={F.m} fontSize={13} color={c.accentText}>Saved</TText>
+          </XStack>
+        </TouchableOpacity>
+      </XStack>
       <Segmented
         value={tab}
         onChange={(k) => switchTab(k)}
@@ -369,10 +379,19 @@ const CommunityHubScreen = ({ navigation }: any) => {
           { key: "mine" as Tab, label: "My community" },
         ]}
       />
-      {tab === "mine" && <HomeCard />}
+      {tab === "mine" && communitiesBlock}
       <YStack height={14} />
     </YStack>
   );
+
+  // For you = posts + automated news, newest first
+  type FeedItem = { kind: "post"; post: Post; at: number } | { kind: "news"; news: NewsItem; at: number };
+  const feedItems: FeedItem[] = tab === "foryou"
+    ? [
+        ...posts.map((p) => ({ kind: "post" as const, post: p, at: new Date(p.created_at).getTime() })),
+        ...news.map((n) => ({ kind: "news" as const, news: n, at: new Date(n.published_at).getTime() })),
+      ].sort((x, y) => y.at - x.at)
+    : posts.map((p) => ({ kind: "post" as const, post: p, at: new Date(p.created_at).getTime() }));
 
   const empty = feedLoading ? (
     <ActivityIndicator color={GREEN} style={{ marginTop: 30 }} />
@@ -391,7 +410,7 @@ const CommunityHubScreen = ({ navigation }: any) => {
       <YStack height={20} />
     )
   ) : (
-    <EmptyState icon="globe" title="Nothing here yet" body="Posts from Stromer communities everywhere will show here." />
+    <EmptyState icon="globe" title="Nothing here yet" body="Posts from communities everywhere and Strompulse News updates will show here." />
   );
 
   if (!fontsReady) {
@@ -404,12 +423,14 @@ const CommunityHubScreen = ({ navigation }: any) => {
       <SafeAreaView style={{ flex: 1 }}>
         <FreshHeader onMenu={menu.open} />
         <FlatList
-          data={posts}
-          keyExtractor={(p) => p.id}
+          data={feedItems}
+          keyExtractor={(it) => (it.kind === "news" ? `n-${it.news.id}` : it.post.id)}
           ListHeaderComponent={header}
           renderItem={({ item }) => (
             <YStack paddingHorizontal={18}>
-              <PostCard post={item} actions={actions} navigation={navigation} horizontalPadding={18} />
+              {item.kind === "news"
+                ? <NewsCard item={item.news} actions={actions} navigation={navigation} horizontalPadding={18} />
+                : <PostCard post={item.post} actions={actions} navigation={navigation} horizontalPadding={18} />}
             </YStack>
           )}
           ListEmptyComponent={empty}
