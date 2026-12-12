@@ -9,6 +9,7 @@ import { useTheme } from "../theme/ThemeContext";
 import { F, useFresh, useFreshFonts } from "../theme/fresh";
 import { FreshHeader, Title, useFreshMenu } from "../components/fresh";
 import { MagnifyingGlass, X, PencilSimpleLine, ChatCircleDots, WifiSlash, BellSlash } from "phosphor-react-native";
+import { Avatar } from "../components/community/ui";
 import { ChatSummary, listChats, onChatChanged, getMyUserId, chatTimeLabel, avatarColor, DISAPPEAR_HOURS } from "../utils/chat";
 
 const ChatListScreen = ({ navigation, route }: any) => {
@@ -64,11 +65,7 @@ const ChatListScreen = ({ navigation, route }: any) => {
         </YStack>
       );
     }
-    return (
-      <YStack width={50} height={50} borderRadius={25} backgroundColor={avatarColor(c.title)} justifyContent="center" alignItems="center">
-        <TText fontFamily={F.b} fontSize={19} color="#FFF">{(c.title || "?").charAt(0).toUpperCase()}</TText>
-      </YStack>
-    );
+    return <Avatar name={c.title || "?"} userId={c.other_user_id} size={50} />;
   };
 
   const previewFor = (c: ChatSummary) => {

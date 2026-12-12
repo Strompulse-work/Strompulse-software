@@ -15,8 +15,9 @@ import { useTheme } from "../theme/ThemeContext";
 import AuthService from "../services/authService";
 import {
   ChatMessage, getMyUserId, clearChatIdentity, syncMyChatProfile, subscribeToAllMessages, notifyChatChanged,
-  getActiveConversation, listChats, useChatUnreadTotal, avatarColor, markChatsDelivered,
+  getActiveConversation, listChats, useChatUnreadTotal, avatarColor, markChatsDelivered, messagePreview,
 } from "../utils/chat";
+import { BadgedAvatar } from "./community/ui";
 
 const SHOW_FLOATING_BUBBLE = false;
 const SIZE = 56;
@@ -25,7 +26,7 @@ const POS_KEY = "strompulse_chat_bubble_pos";
 // Screens where the bubble would be in the way
 const HIDDEN_ON = new Set(["ChatListScreen", "Messages", "ChatScreen", "NewChatScreen"]);
 
-type Toast = { conversationId: string; title: string; body: string; emoji: string | null; kind: string };
+type Toast = { conversationId: string; title: string; body: string; emoji: string | null; kind: string; senderId: string; senderName: string };
 
 const FloatingChatButton = ({ navigationRef, currentRoute }: { navigationRef: any; currentRoute?: string }) => {
   const { theme, isDarkMode } = useTheme();
@@ -129,14 +130,16 @@ const FloatingChatButton = ({ navigationRef, currentRoute }: { navigationRef: an
     const { chats } = await listChats();
     const chat = chats.find((c) => c.id === m.conversation_id);
     if (!chat || chat.muted) return;
-    const preview = m.kind === "location" ? "📍 Shared a location" : m.kind === "post" ? `📰 Shared a post: ${m.body || ""}` : (m.body || "");
-    const sender = chat.last_sender_name || "New message";
+    const preview = messagePreview(m);
+    const sender = chat.kind === "direct" ? chat.title : (chat.last_sender_name || "New message");
     showToast({
       conversationId: chat.id,
       kind: chat.kind,
       emoji: chat.emoji,
       title: chat.kind === "direct" ? chat.title : `${chat.emoji ? chat.emoji + " " : ""}${chat.title}`,
       body: chat.kind === "direct" ? preview : `${sender.split(" ")[0]}: ${preview}`,
+      senderId: m.sender_id,
+      senderName: sender,
     });
   };
 
@@ -209,15 +212,10 @@ const FloatingChatButton = ({ navigationRef, currentRoute }: { navigationRef: an
               borderWidth={1} borderColor={isDarkMode ? "#252C28" : theme.divider}
               shadowColor="#000" shadowOpacity={0.18} shadowRadius={16} shadowOffset={{ width: 0, height: 8 }} elevation={12}
             >
-              {toast.kind === "direct" ? (
-                <YStack width={42} height={42} borderRadius={21} backgroundColor={avatarColor(toast.title)} justifyContent="center" alignItems="center" marginRight={12}>
-                  <TText fontFamily="Chirp-Heavy" fontSize={16} color="#FFF">{toast.title.charAt(0).toUpperCase()}</TText>
-                </YStack>
-              ) : (
-                <YStack width={42} height={42} borderRadius={21} backgroundColor={isDarkMode ? "rgba(16,190,126,0.15)" : "#ECFDF5"} justifyContent="center" alignItems="center" marginRight={12}>
-                  <TText fontSize={19}>{toast.emoji || "💬"}</TText>
-                </YStack>
-              )}
+              {/* The sender's photo with a small Strompulse logo, like WhatsApp */}
+              <YStack marginRight={12}>
+                <BadgedAvatar name={toast.senderName} userId={toast.senderId} size={44} />
+              </YStack>
               <YStack flex={1} paddingRight={6}>
                 <XStack alignItems="center" gap={6}>
                   <Feather name="message-circle" size={11} color="#10BE7E" />

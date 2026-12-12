@@ -67,6 +67,21 @@ export const Avatar = ({ name, size = 36, userId }: { name: string; size?: numbe
   );
 };
 
+/** Profile photo (or initials) with a small Strompulse logo stuck to its bottom-right corner. */
+export const BadgedAvatar = ({ name, userId, size = 42 }: { name: string; userId?: string | null; size?: number }) => {
+  const badge = Math.round(size * 0.42);
+  return (
+    <YStack width={size} height={size}>
+      <Avatar name={name} userId={userId} size={size} />
+      <YStack position="absolute" right={-3} bottom={-3} width={badge} height={badge} borderRadius={badge / 2}
+        backgroundColor="#FFFFFF" justifyContent="center" alignItems="center" borderWidth={1.5} borderColor="#FFFFFF"
+        shadowColor="#000" shadowOpacity={0.15} shadowRadius={2} shadowOffset={{ width: 0, height: 1 }} elevation={2}>
+        <Image source={require("../../../assets/images/strompulselogo.png")} style={{ width: badge - 5, height: badge - 5, resizeMode: "contain" }} />
+      </YStack>
+    </YStack>
+  );
+};
+
 export const CommunityIcon = ({ tier, size = 44 }: { tier?: CommunityTier; size?: number }) => {
   const c = useCColors();
   const C = tier === "place" ? Storefront : tier === "street" ? Signpost : UsersThree;

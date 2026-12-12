@@ -1,17 +1,24 @@
 // src/screens/ChatScreen.tsx — one conversation (route: "ChatScreen")
 // Params: { conversationId, title?, kind?, emoji? }
 // Ticks (✓ sent · ✓✓ delivered · blue ✓✓ read), "typing…", shared posts, group admin tools,
+// swipe a message right to reply, photos & videos, voice notes, profile photos,
 // and messages that disappear after 48 hours.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   StatusBar, SafeAreaView, Platform, FlatList, TouchableOpacity, TextInput, ActivityIndicator,
-  KeyboardAvoidingView, Alert, Linking, Modal, ScrollView, Switch, Animated, Image,
+  KeyboardAvoidingView, Alert, Linking, Modal, ScrollView, Switch, Animated, Image, Keyboard, Dimensions,
 } from "react-native";
 import { GradientFill } from "../components/GreenGradient";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { XStack, YStack, Text as TText } from "tamagui";
 import { Feather, Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
+import * as ImagePicker from "expo-image-picker";
+import { Swipeable } from "react-native-gesture-handler";
+import { ExpoAudio, useVoiceRecorder } from "../utils/audio";
+import { VoiceBubble, MediaBubble, ReplyQuote } from "../components/chat/ChatBits";
+import MediaViewer from "../components/community/MediaViewer";
+import { Avatar } from "../components/community/ui";
 import { useFocusEffect } from "@react-navigation/native";
 import { useTheme } from "../theme/ThemeContext";
 import {
@@ -20,6 +27,7 @@ import {
   setChatMuted, leaveChat, chatErrorMessage, chatDayLabel, avatarColor, notifyChatChanged,
   Receipt, getReceipts, subscribeToReceipts, messageStatus, joinTypingChannel, TypingPerson, isExpired,
   setChatAdmin, removeChatMember, renameGroupChat, openDirectChat, DISAPPEAR_HOURS,
+  ChatMeta, MessageMedia, uploadChatMedia, messagePreview, formatSeconds,
 } from "../utils/chat";
 import { blockUser, communityErrorMessage } from "../utils/communities";
 
@@ -94,6 +102,20 @@ const ChatScreen = ({ navigation, route }: any) => {
   const [typingPeople, setTypingPeople] = useState<TypingPerson[]>([]);
   const [editingName, setEditingName] = useState<string | null>(null);
   const typingRef = useRef<ReturnType<typeof joinTypingChannel> | null>(null);
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const [viewer, setViewer] = useState<MessageMedia | null>(null);
+  const [recording, setRecording] = useState(false);
+  // "+" panel (shown where the keyboard was) and photos/videos waiting to be confirmed
+  const [attachOpen, setAttachOpen] = useState(false);
+  type Picked = { uri: string; type: "image" | "video"; width?: number; height?: number; duration?: number | null; mimeType?: string | null };
+  const [picked, setPicked] = useState<Picked[]>([]);
+  const [pickedIndex, setPickedIndex] = useState(0);
+  const [pickedCaption, setPickedCaption] = useState("");
+  // voice notes (switched off on app builds that don't include audio yet)
+  const { recorder, durationMillis: recordMs } = useVoiceRecorder();
+  const inputRef = useRef<TextInput>(null);
+  // how to resend a message that failed (photos / voice notes need their upload again)
+  const resend = useRef(new Map<string, () => Promise<ChatMessage>>());
 
   const membersRef = useRef<ChatMember[]>([]);
   membersRef.current = members;
@@ -225,8 +247,10 @@ const ChatScreen = ({ navigation, route }: any) => {
   // ---------- sending ----------
   const sendWithOptimism = async (temp: ChatMessage, send: () => Promise<ChatMessage>) => {
     setMessages((prev) => [temp, ...prev]);
+    resend.current.set(temp.id, send);
     try {
       const saved = await send();
+      resend.current.delete(temp.id);
       setMessages((prev) => {
         const already = prev.some((x) => x.id === saved.id);
         return already ? prev.filter((x) => x.id !== temp.id) : prev.map((x) => (x.id === temp.id ? saved : x));
@@ -237,26 +261,163 @@ const ChatScreen = ({ navigation, route }: any) => {
     }
   };
 
+  // The message being replied to, as stored on the reply
+  const replyMeta = (): ChatMeta | null =>
+    replyTo
+      ? { reply: { id: replyTo.id, sender_id: replyTo.sender_id, sender_name: nameOf(replyTo.sender_id), preview: messagePreview(replyTo).slice(0, 160) } }
+      : null;
+
   const onSend = () => {
     const body = text.trim();
     if (!body || !me) return;
     setText("");
     typingRef.current?.stopped();
+    const meta = replyMeta();
+    setReplyTo(null);
     const temp: ChatMessage = {
       id: `tmp-${Date.now()}`, conversation_id: conversationId, sender_id: me, kind: "text",
-      body, lat: null, lng: null, created_at: new Date().toISOString(), pending: true,
+      body, meta, lat: null, lng: null, created_at: new Date().toISOString(), pending: true,
     };
-    sendWithOptimism(temp, () => sendTextMessage(conversationId, body));
+    sendWithOptimism(temp, () => sendTextMessage(conversationId, body, meta));
+  };
+
+  // ---------- photos, videos & voice notes ----------
+  const sendMedia = (type: MessageMedia["type"], uri: string, extra: { width?: number; height?: number; duration?: number | null; mimeType?: string | null } = {}, caption?: string) => {
+    if (!me) return;
+    const label = (caption || "").trim() || (type === "image" ? "📷 Photo" : type === "video" ? "🎥 Video" : "🎤 Voice message");
+    const local: MessageMedia = { type, url: uri, width: extra.width, height: extra.height, duration: extra.duration ? (extra.duration > 1000 ? extra.duration / 1000 : extra.duration) : undefined };
+    const meta: ChatMeta = { ...(replyMeta() || {}), media: local };
+    setReplyTo(null);
+    const temp: ChatMessage = {
+      id: `tmp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, conversation_id: conversationId, sender_id: me, kind: "text",
+      body: label, meta, lat: null, lng: null, created_at: new Date().toISOString(), pending: true,
+    };
+    sendWithOptimism(temp, async () => {
+      const media = await uploadChatMedia(conversationId, { uri, type, mimeType: extra.mimeType, width: extra.width, height: extra.height, duration: extra.duration });
+      return sendTextMessage(conversationId, label, { ...meta, media });
+    });
+  };
+
+  const toPicked = (a: ImagePicker.ImagePickerAsset): Picked | null => {
+    if (a.fileSize && a.fileSize > 50 * 1024 * 1024) return null;
+    const isVideo = a.type === "video" || (a.mimeType || "").startsWith("video");
+    return { uri: a.uri, type: isVideo ? "video" : "image", width: a.width, height: a.height, duration: a.duration, mimeType: a.mimeType };
+  };
+
+  // Add to the photos waiting to be confirmed, then show the preview
+  const addPicked = (assets: ImagePicker.ImagePickerAsset[]) => {
+    const list = assets.map(toPicked);
+    if (list.some((x) => !x)) Alert.alert("Some files skipped", "Photos and videos must be under 50 MB.");
+    const ok = list.filter(Boolean) as Picked[];
+    if (!ok.length) return;
+    setAttachOpen(false);
+    setPicked((prev) => {
+      const next = [...prev, ...ok].slice(0, 10);
+      setPickedIndex(prev.length ? Math.min(prev.length, next.length - 1) : 0);
+      return next;
+    });
+  };
+
+  const onPickMedia = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) { Alert.alert("Photos needed", "Allow Strompulse to use your photos to send pictures and videos."); return; }
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: (ImagePicker as any).MediaType ? (["images", "videos"] as any) : ImagePicker.MediaTypeOptions.All,
+      allowsMultipleSelection: true,
+      selectionLimit: Math.max(1, 10 - picked.length),
+      orderedSelection: true,
+      quality: 0.8,
+      videoMaxDuration: 180,
+    });
+    if (res.canceled || !res.assets?.length) return;
+    addPicked(res.assets);
+  };
+
+  const onTakePhoto = async () => {
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) { Alert.alert("Camera needed", "Allow Strompulse to use the camera to send photos."); return; }
+    const res = await ImagePicker.launchCameraAsync({ quality: 0.8 });
+    if (res.canceled || !res.assets?.length) return;
+    addPicked(res.assets);
+  };
+
+  const onRecordVideo = async () => {
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) { Alert.alert("Camera needed", "Allow Strompulse to use the camera to record videos."); return; }
+    const res = await ImagePicker.launchCameraAsync({
+      mediaTypes: (ImagePicker as any).MediaType ? (["videos"] as any) : ImagePicker.MediaTypeOptions.Videos,
+      videoMaxDuration: 180,
+      quality: 0.8,
+    });
+    if (res.canceled || !res.assets?.length) return;
+    addPicked(res.assets);
+  };
+
+  const sendPicked = () => {
+    const list = picked;
+    const caption = pickedCaption.trim();
+    setPicked([]);
+    setPickedCaption("");
+    setPickedIndex(0);
+    // one message per photo / video, caption on the first, in the order they were picked
+    list.forEach((m, i) => setTimeout(() => sendMedia(m.type, m.uri, m, i === 0 ? caption : undefined), i * 40));
+  };
+
+  const removePicked = (i: number) => {
+    setPicked((prev) => {
+      const next = prev.filter((_, j) => j !== i);
+      setPickedIndex((cur) => Math.max(0, Math.min(cur > i ? cur - 1 : cur, next.length - 1)));
+      return next;
+    });
+  };
+
+  const toggleAttach = () => {
+    if (attachOpen) { setAttachOpen(false); setTimeout(() => inputRef.current?.focus(), 50); return; }
+    Keyboard.dismiss();
+    setAttachOpen(true);
+  };
+
+  const startRecording = async () => {
+    if (!recorder || !ExpoAudio) {
+      Alert.alert("Update Strompulse", "Voice notes need the latest version of the app.");
+      return;
+    }
+    try {
+      const perm = await ExpoAudio.requestRecordingPermissionsAsync();
+      if (!perm.granted) { Alert.alert("Microphone needed", "Allow Strompulse to use the microphone to record voice notes."); return; }
+      await ExpoAudio.setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      setRecording(true);
+      typingRef.current?.typing();
+    } catch {
+      Alert.alert("Couldn't record", "Something went wrong starting the recording. Try again.");
+    }
+  };
+
+  const stopRecording = async (send: boolean) => {
+    if (!recorder) { setRecording(false); return; }
+    const ms = recordMs;
+    try { await recorder.stop(); } catch {}
+    setRecording(false);
+    typingRef.current?.stopped();
+    ExpoAudio?.setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
+    const uri = recorder.uri;
+    if (!send || !uri) return;
+    if (ms < 800) { Alert.alert("Too short", "Hold on a little longer to record a voice note."); return; }
+    sendMedia("voice", uri, { duration: ms / 1000, mimeType: "audio/mp4" });
   };
 
   const retry = (m: ChatMessage) => {
     setMessages((prev) => prev.filter((x) => x.id !== m.id));
     const temp = { ...m, id: `tmp-${Date.now()}`, pending: true, failed: false, created_at: new Date().toISOString() };
-    sendWithOptimism(temp, () =>
+    const stored = resend.current.get(m.id);
+    resend.current.delete(m.id);
+    sendWithOptimism(temp, stored || (() =>
       m.kind === "location" && m.lat != null && m.lng != null
         ? sendLocationMessage(conversationId, m.lat, m.lng, m.body || undefined)
-        : sendTextMessage(conversationId, m.body || "")
-    );
+        : sendTextMessage(conversationId, m.body || "", m.meta || null)
+    ));
   };
 
   const onShareLocation = async () => {
@@ -423,14 +584,25 @@ const ChatScreen = ({ navigation, route }: any) => {
     return (
       <YStack>
         {dayChip}
+        <Swipeable
+          friction={2}
+          leftThreshold={48}
+          overshootLeft={false}
+          enabled={!item.pending && !item.failed}
+          renderLeftActions={() => (
+            <YStack width={52} justifyContent="center" alignItems="center">
+              <YStack width={32} height={32} borderRadius={16} backgroundColor={isDarkMode ? "#1F2622" : theme.soft} justifyContent="center" alignItems="center">
+                <Feather name="corner-up-left" size={16} color={theme.textSecondary} />
+              </YStack>
+            </YStack>
+          )}
+          onSwipeableWillOpen={() => { setReplyTo(item); setTimeout(() => inputRef.current?.focus(), 150); }}
+          onSwipeableOpen={(_dir, sw) => sw.close()}
+        >
         <XStack justifyContent={mine ? "flex-end" : "flex-start"} marginTop={showName ? 8 : 3} paddingHorizontal={12}>
           {!mine && kind !== "direct" && (
             <YStack width={28} marginRight={6} justifyContent="flex-end">
-              {showName && (
-                <YStack width={28} height={28} borderRadius={14} backgroundColor={avatarColor(senderName)} justifyContent="center" alignItems="center">
-                  <TText fontFamily="Chirp-Heavy" fontSize={11} color="#FFF">{senderName.charAt(0).toUpperCase()}</TText>
-                </YStack>
-              )}
+              {showName && <Avatar name={senderName} userId={item.sender_id} size={28} />}
             </YStack>
           )}
           <TouchableOpacity
@@ -455,7 +627,19 @@ const ChatScreen = ({ navigation, route }: any) => {
               opacity={item.pending ? 0.75 : 1}
             >
               {showName && <TText fontFamily="Chirp-Bold" fontSize={11} color={avatarColor(senderName)} marginBottom={2}>{senderName}</TText>}
-              {item.kind === "post" && item.meta ? (
+              {!!item.meta?.reply && <ReplyQuote reply={item.meta.reply} mine={mine} meId={me} textColor={textColor} />}
+              {item.meta?.media ? (
+                item.meta.media.type === "voice" ? (
+                  <VoiceBubble media={item.meta.media} mine={mine} textColor={textColor} subColor={metaColor} />
+                ) : (
+                  <YStack>
+                    <MediaBubble media={item.meta.media} uploading={item.pending} onOpen={() => setViewer(item.meta!.media!)} />
+                    {!!item.body && !/^(📷 Photo|🎥 Video)$/.test(item.body) && (
+                      <TText fontFamily="Chirp-Regular" fontSize={14.5} color={textColor} lineHeight={20} marginTop={4}>{item.body}</TText>
+                    )}
+                  </YStack>
+                )
+              ) : item.kind === "post" && item.meta ? (
                 <YStack minWidth={220}>
                   <YStack borderRadius={12} overflow="hidden" backgroundColor={mine ? "rgba(255,255,255,0.18)" : (isDarkMode ? "#171C19" : theme.soft)} marginBottom={2}>
                     {item.meta.image ? (
@@ -509,14 +693,13 @@ const ChatScreen = ({ navigation, route }: any) => {
             )}
           </TouchableOpacity>
         </XStack>
+        </Swipeable>
       </YStack>
     );
   };
 
   const headerAvatar = kind === "direct" ? (
-    <YStack width={40} height={40} borderRadius={20} backgroundColor={avatarColor(title)} justifyContent="center" alignItems="center">
-      <TText fontFamily="Chirp-Heavy" fontSize={16} color="#FFF">{title.charAt(0).toUpperCase()}</TText>
-    </YStack>
+    <Avatar name={title} userId={summary?.other_user_id} size={40} />
   ) : (
     <YStack width={40} height={40} borderRadius={20} backgroundColor={isDarkMode ? "rgba(16,190,126,0.12)" : "#ECFDF5"} justifyContent="center" alignItems="center">
       <TText fontSize={19}>{emoji || (kind === "community" ? "👥" : "💬")}</TText>
@@ -566,11 +749,7 @@ const ChatScreen = ({ navigation, route }: any) => {
                 // inverted list → the header sits at the bottom, just above the composer
                 typingPeople.length ? (
                   <XStack paddingHorizontal={12} marginTop={6} alignItems="flex-end" gap={6}>
-                    {kind !== "direct" && (
-                      <YStack width={28} height={28} borderRadius={14} backgroundColor={avatarColor(typingPeople[0].name)} justifyContent="center" alignItems="center">
-                        <TText fontFamily="Chirp-Heavy" fontSize={11} color="#FFF">{typingPeople[0].name.charAt(0).toUpperCase()}</TText>
-                      </YStack>
-                    )}
+                    {kind !== "direct" && <Avatar name={typingPeople[0].name} userId={typingPeople[0].user_id} size={28} />}
                     <YStack backgroundColor={theirBubble} borderRadius={18} borderBottomLeftRadius={6} borderWidth={1} borderColor={divider} paddingHorizontal={14} paddingVertical={11}>
                       <TypingDots color={theme.textSecondary} />
                     </YStack>
@@ -601,37 +780,184 @@ const ChatScreen = ({ navigation, route }: any) => {
             />
           )}
 
+          {/* Replying to… */}
+          {!!replyTo && (
+            <XStack alignItems="center" paddingHorizontal={12} paddingTop={8} backgroundColor={cardBg} borderTopWidth={1} borderTopColor={divider} gap={10}>
+              <XStack flex={1} borderRadius={10} overflow="hidden" backgroundColor={isDarkMode ? "#1F2622" : theme.soft}>
+                <YStack width={4} backgroundColor={replyTo.sender_id === me ? "#10BE7E" : avatarColor(nameOf(replyTo.sender_id))} />
+                <YStack paddingHorizontal={10} paddingVertical={7} flex={1}>
+                  <TText fontFamily="Chirp-Bold" fontSize={12} color={replyTo.sender_id === me ? "#10BE7E" : avatarColor(nameOf(replyTo.sender_id))} numberOfLines={1}>
+                    {replyTo.sender_id === me ? "Replying to yourself" : `Replying to ${nameOf(replyTo.sender_id)}`}
+                  </TText>
+                  <TText fontFamily="Chirp-Regular" fontSize={12.5} color={theme.textSecondary} numberOfLines={1}>{messagePreview(replyTo)}</TText>
+                </YStack>
+              </XStack>
+              <TouchableOpacity onPress={() => setReplyTo(null)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                <Feather name="x" size={18} color={theme.textSecondary} />
+              </TouchableOpacity>
+            </XStack>
+          )}
+
           {/* Composer */}
-          <XStack alignItems="flex-end" paddingHorizontal={10} paddingTop={8} paddingBottom={Platform.OS === "ios" ? 8 : 12} backgroundColor={cardBg} borderTopWidth={1} borderTopColor={divider} gap={8}>
-            <TouchableOpacity onPress={onShareLocation} disabled={sharingLocation} style={{ paddingBottom: 4 }}>
-              <YStack width={40} height={40} borderRadius={20} backgroundColor={isDarkMode ? "rgba(16,190,126,0.12)" : "#ECFDF5"} justifyContent="center" alignItems="center">
-                {sharingLocation ? <ActivityIndicator size="small" color="#10BE7E" /> : <Feather name="map-pin" size={18} color="#10BE7E" />}
-              </YStack>
-            </TouchableOpacity>
-            <YStack flex={1} backgroundColor={isDarkMode ? "#1F2622" : theme.soft} borderRadius={22} paddingHorizontal={14} paddingVertical={Platform.OS === "ios" ? 10 : 4} minHeight={44} justifyContent="center">
-              <TextInput
-                style={{ fontFamily: "Chirp-Regular", fontSize: 15, color: theme.textPrimary, maxHeight: 110 }}
-                placeholder="Message"
-                placeholderTextColor={theme.textSecondary}
-                value={text}
-                onChangeText={(v) => {
-                  setText(v);
-                  if (v.trim()) typingRef.current?.typing();
-                  else typingRef.current?.stopped();
-                }}
-                onBlur={() => typingRef.current?.stopped()}
-                multiline
-                maxLength={2000}
-              />
-            </YStack>
-            <TouchableOpacity onPress={onSend} disabled={!canSend} style={{ paddingBottom: 2 }}>
-              <YStack width={44} height={44} borderRadius={22} backgroundColor={canSend ? "#10BE7E" : (isDarkMode ? "#252C28" : "#CBD5E1")} justifyContent="center" alignItems="center">{(canSend) && <GradientFill radius={22} />}
-                <Feather name="send" size={18} color="#FFF" />
-              </YStack>
-            </TouchableOpacity>
+          <XStack alignItems="flex-end" paddingHorizontal={10} paddingTop={8} paddingBottom={Platform.OS === "ios" ? 8 : 12} backgroundColor={cardBg} borderTopWidth={replyTo ? 0 : 1} borderTopColor={divider} gap={8}>
+            {recording ? (
+              <>
+                <TouchableOpacity onPress={() => stopRecording(false)} style={{ paddingBottom: 4 }}>
+                  <YStack width={40} height={40} borderRadius={20} backgroundColor={isDarkMode ? "rgba(239,68,68,0.15)" : "#FEE2E2"} justifyContent="center" alignItems="center">
+                    <Feather name="trash-2" size={18} color="#EF4444" />
+                  </YStack>
+                </TouchableOpacity>
+                <XStack flex={1} minHeight={44} alignItems="center" gap={8} paddingHorizontal={14} borderRadius={22} backgroundColor={isDarkMode ? "#1F2622" : theme.soft}>
+                  <YStack width={10} height={10} borderRadius={5} backgroundColor="#EF4444" />
+                  <TText fontFamily="Chirp-Bold" fontSize={15} color={theme.textPrimary}>{formatSeconds(recordMs / 1000)}</TText>
+                  <TText fontFamily="Chirp-Medium" fontSize={12.5} color={theme.textSecondary}>Recording…</TText>
+                </XStack>
+                <TouchableOpacity onPress={() => stopRecording(true)} style={{ paddingBottom: 2 }}>
+                  <YStack width={44} height={44} borderRadius={22} justifyContent="center" alignItems="center">
+                    <GradientFill radius={22} />
+                    <Feather name="send" size={18} color="#FFF" />
+                  </YStack>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <>
+                <TouchableOpacity onPress={toggleAttach} disabled={sharingLocation} style={{ paddingBottom: 4 }}>
+                  <YStack width={40} height={40} borderRadius={20} backgroundColor={attachOpen ? "#10BE7E" : (isDarkMode ? "rgba(16,190,126,0.12)" : "#ECFDF5")} justifyContent="center" alignItems="center">
+                    {sharingLocation ? <ActivityIndicator size="small" color="#10BE7E" /> : <Feather name={attachOpen ? "x" : "plus"} size={20} color={attachOpen ? "#FFF" : "#10BE7E"} />}
+                  </YStack>
+                </TouchableOpacity>
+                <YStack flex={1} backgroundColor={isDarkMode ? "#1F2622" : theme.soft} borderRadius={22} paddingHorizontal={14} paddingVertical={Platform.OS === "ios" ? 10 : 4} minHeight={44} justifyContent="center">
+                  <TextInput
+                    ref={inputRef}
+                    style={{ fontFamily: "Chirp-Regular", fontSize: 15, color: theme.textPrimary, maxHeight: 110 }}
+                    placeholder="Message"
+                    placeholderTextColor={theme.textSecondary}
+                    value={text}
+                    onChangeText={(v) => {
+                      setText(v);
+                      if (v.trim()) typingRef.current?.typing();
+                      else typingRef.current?.stopped();
+                    }}
+                    onBlur={() => typingRef.current?.stopped()}
+                    onFocus={() => setAttachOpen(false)}
+                    multiline
+                    maxLength={2000}
+                  />
+                </YStack>
+                {/* Voice note — always beside send */}
+                <TouchableOpacity onPress={startRecording} style={{ paddingBottom: 2 }}>
+                  <YStack width={44} height={44} borderRadius={22} justifyContent="center" alignItems="center" backgroundColor={isDarkMode ? "rgba(16,190,126,0.14)" : "#ECFDF5"}>
+                    <Feather name="mic" size={20} color="#10BE7E" />
+                  </YStack>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={onSend} disabled={!canSend} style={{ paddingBottom: 2 }}>
+                  <YStack width={44} height={44} borderRadius={22} justifyContent="center" alignItems="center" backgroundColor={canSend ? undefined : (isDarkMode ? "#252C28" : "#CBD5E1")}>
+                    {canSend && <GradientFill radius={22} />}
+                    <Feather name="send" size={18} color="#FFF" />
+                  </YStack>
+                </TouchableOpacity>
+              </>
+            )}
           </XStack>
+
+          {attachOpen && !recording && (
+            <XStack flexWrap="wrap" backgroundColor={cardBg} paddingHorizontal={10} paddingTop={18} paddingBottom={Platform.OS === "ios" ? 26 : 18} rowGap={18}>
+              {[
+                { label: "Photos", icon: "image", color: "#3B82F6", onPress: onPickMedia },
+                { label: "Camera", icon: "camera", color: "#64748B", onPress: onTakePhoto },
+                { label: "Video", icon: "video", color: "#8B5CF6", onPress: onRecordVideo },
+                { label: "Location", icon: "map-pin", color: "#10BE7E", onPress: () => { setAttachOpen(false); onShareLocation(); } },
+              ].map((o) => (
+                <TouchableOpacity key={o.label} onPress={o.onPress} style={{ width: "25%", alignItems: "center" }} activeOpacity={0.8}>
+                  <YStack width={60} height={60} borderRadius={30} backgroundColor={isDarkMode ? "#1F2622" : theme.soft} justifyContent="center" alignItems="center">
+                    <Feather name={o.icon as any} size={24} color={o.color} />
+                  </YStack>
+                  <TText fontFamily="Chirp-Medium" fontSize={12.5} color={theme.textPrimary} marginTop={7}>{o.label}</TText>
+                </TouchableOpacity>
+              ))}
+            </XStack>
+          )}
         </KeyboardAvoidingView>
       </SafeAreaView>
+
+      {/* Picked photos / videos: look, add a caption, remove, then send */}
+      <Modal visible={picked.length > 0} animationType="slide" onRequestClose={() => setPicked([])}>
+        <KeyboardAvoidingView style={{ flex: 1, backgroundColor: "#000" }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+          <SafeAreaView style={{ flex: 1 }}>
+            <XStack alignItems="center" justifyContent="space-between" paddingHorizontal={16} paddingTop={Platform.OS === "android" ? 18 : 6} paddingBottom={10}>
+              <TouchableOpacity onPress={() => { setPicked([]); setPickedCaption(""); }} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                <Feather name="x" size={26} color="#FFF" />
+              </TouchableOpacity>
+              <TText fontFamily="Chirp-Bold" fontSize={15} color="#FFF">{picked.length} selected</TText>
+              <TouchableOpacity onPress={() => picked[pickedIndex] && removePicked(pickedIndex)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                <Feather name="trash-2" size={22} color="#FFF" />
+              </TouchableOpacity>
+            </XStack>
+
+            <YStack flex={1} justifyContent="center" alignItems="center">
+              {picked[pickedIndex] && (picked[pickedIndex].type === "image" ? (
+                <Image source={{ uri: picked[pickedIndex].uri }} style={{ width: Dimensions.get("window").width, height: "100%" }} resizeMode="contain" />
+              ) : (
+                <YStack alignItems="center" gap={10}>
+                  <YStack width={84} height={84} borderRadius={42} backgroundColor="rgba(255,255,255,0.15)" justifyContent="center" alignItems="center">
+                    <Feather name="video" size={36} color="#FFF" />
+                  </YStack>
+                  <TText fontFamily="Chirp-Bold" fontSize={14} color="#FFF">Video{picked[pickedIndex].duration ? ` · ${formatSeconds((picked[pickedIndex].duration as number) > 1000 ? (picked[pickedIndex].duration as number) / 1000 : (picked[pickedIndex].duration as number))}` : ""}</TText>
+                </YStack>
+              ))}
+            </YStack>
+
+            {/* thumbnails + add more */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 12, gap: 8, paddingVertical: 10 }}>
+              {picked.map((m, i) => (
+                <TouchableOpacity key={m.uri + i} onPress={() => setPickedIndex(i)} activeOpacity={0.85}>
+                  <YStack width={58} height={58} borderRadius={10} overflow="hidden" borderWidth={2} borderColor={i === pickedIndex ? "#10BE7E" : "transparent"} backgroundColor="#222" justifyContent="center" alignItems="center">
+                    {m.type === "image" ? <Image source={{ uri: m.uri }} style={{ width: 58, height: 58 }} /> : <Feather name="video" size={20} color="#FFF" />}
+                  </YStack>
+                </TouchableOpacity>
+              ))}
+              {picked.length < 10 && (
+                <TouchableOpacity onPress={onPickMedia} activeOpacity={0.85}>
+                  <YStack width={58} height={58} borderRadius={10} borderWidth={1.5} borderColor="rgba(255,255,255,0.5)" borderStyle="dashed" justifyContent="center" alignItems="center">
+                    <Feather name="plus" size={22} color="#FFF" />
+                  </YStack>
+                </TouchableOpacity>
+              )}
+            </ScrollView>
+
+            {/* caption + send */}
+            <XStack alignItems="flex-end" gap={10} paddingHorizontal={12} paddingTop={6} paddingBottom={Platform.OS === "ios" ? 10 : 16}>
+              <YStack flex={1} backgroundColor="#1F2622" borderRadius={22} paddingHorizontal={14} paddingVertical={Platform.OS === "ios" ? 10 : 4} minHeight={44} justifyContent="center">
+                <TextInput
+                  value={pickedCaption}
+                  onChangeText={setPickedCaption}
+                  placeholder="Add a caption…"
+                  placeholderTextColor="#94A3B8"
+                  style={{ fontFamily: "Chirp-Regular", fontSize: 15, color: "#FFF", maxHeight: 90 }}
+                  multiline
+                  maxLength={1000}
+                />
+              </YStack>
+              <TouchableOpacity onPress={sendPicked}>
+                <YStack width={50} height={50} borderRadius={25} justifyContent="center" alignItems="center">
+                  <GradientFill radius={25} />
+                  <Feather name="send" size={20} color="#FFF" />
+                </YStack>
+              </TouchableOpacity>
+            </XStack>
+            {!!replyTo && (
+              <TText fontFamily="Chirp-Medium" fontSize={11.5} color="#94A3B8" textAlign="center" paddingBottom={8}>Replying to {replyTo.sender_id === me ? "yourself" : nameOf(replyTo.sender_id)}</TText>
+            )}
+          </SafeAreaView>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      <MediaViewer
+        visible={!!viewer}
+        media={viewer && viewer.type !== "voice" ? [{ type: viewer.type, url: viewer.url }] : []}
+        startIndex={0}
+        onClose={() => setViewer(null)}
+      />
 
       {/* Chat info */}
       <Modal visible={infoOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setInfoOpen(false)}>
@@ -736,9 +1062,7 @@ const ChatScreen = ({ navigation, route }: any) => {
                   {members.map((m, i) => (
                     <TouchableOpacity key={m.user_id} activeOpacity={0.7} disabled={m.user_id === me} onPress={() => onMemberPress(m)}>
                     <XStack alignItems="center" padding={12} borderTopWidth={i === 0 ? 0 : 1} borderColor={divider}>
-                      <YStack width={34} height={34} borderRadius={17} backgroundColor={avatarColor(m.display_name)} justifyContent="center" alignItems="center" marginRight={10}>
-                        <TText fontFamily="Chirp-Heavy" fontSize={13} color="#FFF">{m.display_name.charAt(0).toUpperCase()}</TText>
-                      </YStack>
+                      <YStack marginRight={10}><Avatar name={m.display_name} userId={m.user_id} size={34} /></YStack>
                       <TText flex={1} fontFamily="Chirp-Bold" fontSize={13} color={theme.textPrimary}>{m.user_id === me ? `${m.display_name} (You)` : m.display_name}</TText>
                       {m.is_admin && (
                         <YStack backgroundColor={isDarkMode ? "rgba(16,190,126,0.15)" : "#ECFDF5"} paddingHorizontal={8} paddingVertical={3} borderRadius={8}>

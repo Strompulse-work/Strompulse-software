@@ -14,6 +14,7 @@ import {
   openCommunityChat, createGroupChat, addChatMembers, chatErrorMessage, avatarColor, CHAT_EMOJIS, notifyChatChanged,
 } from "../utils/chat";
 import { SafetyGroup } from "../utils/safetyGroups";
+import { Avatar } from "../components/community/ui";
 
 const digits = (s: string) => s.replace(/\D/g, "");
 
@@ -266,9 +267,7 @@ const NewChatScreen = ({ navigation, route }: any) => {
                     return (
                       <TouchableOpacity key={p.user_id} onPress={() => openPerson(p)} disabled={busy === p.user_id}>
                         <XStack alignItems="center" padding={12} borderTopWidth={i === 0 ? 0 : 1} borderColor={divider}>
-                          <YStack width={40} height={40} borderRadius={20} backgroundColor={avatarColor(p.name)} justifyContent="center" alignItems="center" marginRight={12}>
-                            <TText fontFamily="Chirp-Heavy" fontSize={15} color="#FFF">{p.name.charAt(0).toUpperCase()}</TText>
-                          </YStack>
+                          <YStack marginRight={12}><Avatar name={p.name} userId={p.user_id} size={40} /></YStack>
                           <YStack flex={1} paddingRight={8}>
                             <TText fontFamily="Chirp-Bold" fontSize={14} color={theme.textPrimary} numberOfLines={1}>{p.name}</TText>
                             <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary} numberOfLines={1}>{p.sources.slice(0, 2).join(" · ")}</TText>

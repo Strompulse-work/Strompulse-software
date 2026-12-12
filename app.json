@@ -62,7 +62,13 @@
       "expo-web-browser",
       "expo-image-picker",
       "expo-local-authentication",
-      "expo-video"
+      "expo-video",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow Strompulse to use your microphone to record voice notes in chats."
+        }
+      ]
     ],
     "extra": {
       "eas": {

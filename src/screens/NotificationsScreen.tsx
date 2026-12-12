@@ -16,6 +16,7 @@ import {
 } from "../utils/notificationCenter";
 import { onCommunitiesChanged } from "../utils/communities";
 import { avatarColor } from "../utils/chat";
+import { Avatar } from "../components/community/ui";
 import { getHomeDeviceId } from "../utils/homePower";
 import { F, useFresh, useFreshFonts } from "../theme/fresh";
 import { FreshHeader, Title, useFreshMenu } from "../components/fresh";
@@ -363,6 +364,7 @@ const NotificationsScreen = ({ navigation }: any) => {
       communityId: a.communityId,
       communityName: a.communityName,
       actorName: a.actorName,
+      actorId: a.actorId || null,
       senderName: a.actorName || "Stromer",
       recipientNames: [],
     };
@@ -506,9 +508,7 @@ const NotificationsScreen = ({ navigation }: any) => {
       const letter = (item.category === "stromers" ? item.actorName : item.senderName || "?").charAt(0).toUpperCase();
       return (
         <YStack position="relative" marginRight={12}>
-          <YStack width={46} height={46} borderRadius={23} backgroundColor={item.category === "stromers" ? avatarColor(item.actorName || "?") : T.soft} justifyContent="center" alignItems="center">
-            <TText fontSize={18} fontFamily={F.b} color={item.category === "stromers" ? "#FFFFFF" : T.sub}>{letter}</TText>
-          </YStack>
+          <Avatar name={(item.category === "stromers" ? item.actorName : item.senderName) || letter} userId={item.category === "stromers" ? item.actorId : item.senderId} size={46} />
           <YStack position="absolute" bottom={-2} right={-2} width={20} height={20} borderRadius={10} backgroundColor={item.category === "stromers" ? item.userColor : T.card} justifyContent="center" alignItems="center" borderWidth={2} borderColor={T.card}>
             <Feather name={item.category === "stromers" ? item.icon : "navigation"} size={9} color={item.category === "stromers" ? "#FFFFFF" : T.accent} />
           </YStack>

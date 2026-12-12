@@ -36,7 +36,8 @@ export type ChatMessage = {
   sender_id: string;
   kind: "text" | "location" | "system" | "post";
   body: string | null;
-  meta?: SharedPostMeta | null;
+  // post / news card · or, on text messages: a photo / video / voice note and/or the message it replies to
+  meta?: ChatMeta | null;
   lat: number | null;
   lng: number | null;
   created_at: string;
@@ -59,6 +60,14 @@ export type SharedPostMeta = {
   author_name?: string;
   category?: string;
 };
+
+/** A photo, video or voice note sent in a chat (stored in the "chat-media" bucket). */
+export type MessageMedia = { type: "image" | "video" | "voice"; url: string; width?: number; height?: number; duration?: number };
+
+/** The message a reply quotes (swipe a message right to reply). */
+export type ReplyRef = { id: string; sender_id: string; sender_name: string; preview: string };
+
+export type ChatMeta = Partial<SharedPostMeta> & { media?: MessageMedia; reply?: ReplyRef };
 
 export type Receipt = { user_id: string; last_read_at: string; last_delivered_at: string };
 export type MessageStatus = "pending" | "failed" | "sent" | "delivered" | "read";
@@ -325,11 +334,29 @@ export async function loadMessages(conversationId: string, before?: string, limi
   return (data || []) as ChatMessage[];
 }
 
-export async function sendTextMessage(conversationId: string, body: string): Promise<ChatMessage> {
+/** Short text for a message: used in reply quotes ("📷 Photo", "🎤 Voice message 0:12"…). */
+export function messagePreview(m: Pick<ChatMessage, "kind" | "body" | "meta">): string {
+  const media = m.meta?.media;
+  const caption = (m.body || "").trim();
+  const isLabel = /^(📷|🎥|🎤)/.test(caption);
+  if (media?.type === "image") return caption && !isLabel ? `📷 ${caption}` : "📷 Photo";
+  if (media?.type === "video") return caption && !isLabel ? `🎥 ${caption}` : "🎥 Video";
+  if (media?.type === "voice") return `🎤 Voice message${media.duration ? ` ${formatSeconds(media.duration)}` : ""}`;
+  if (m.kind === "location") return `📍 ${caption || "Location"}`;
+  if (m.kind === "post") return `🔗 ${m.meta?.title || caption || "Post"}`;
+  return caption;
+}
+
+export const formatSeconds = (sec: number) => {
+  const t = Math.max(0, Math.round(sec));
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+};
+
+export async function sendTextMessage(conversationId: string, body: string, meta?: ChatMeta | null): Promise<ChatMessage> {
   const text = body.trim().slice(0, 2000);
   const { data, error } = await supabase
     .from("chat_messages")
-    .insert({ conversation_id: conversationId, kind: "text", body: text })
+    .insert({ conversation_id: conversationId, kind: "text", body: text, ...(meta ? { meta } : {}) })
     .select()
     .single();
   if (error) throw error;
@@ -519,3 +546,39 @@ export const chatDayLabel = (iso: string) => {
 const AVATAR_COLORS = ["#10BE7E", "#3B82F6", "#8B5CF6", "#F59E0B", "#EF4444", "#0EA5E9", "#EC4899"];
 export const avatarColor = (seed: string) =>
   AVATAR_COLORS[Math.abs([...(seed || "?")].reduce((a, c) => a + c.charCodeAt(0), 0)) % AVATAR_COLORS.length];
+
+
+// ---------- photos, videos & voice notes ----------
+const CHAT_MEDIA_BUCKET = "chat-media";
+
+/** Uploads a photo / video / voice note for a chat and returns what to put in the message. */
+export async function uploadChatMedia(
+  conversationId: string,
+  a: { uri: string; type: "image" | "video" | "voice"; mimeType?: string | null; width?: number; height?: number; duration?: number | null },
+): Promise<MessageMedia> {
+  await ensureSupabaseSession();
+  const me = await getMyUserId();
+  if (!me) throw new Error("not_authenticated");
+  const fromUri = a.uri.split("?")[0].split(".").pop()?.toLowerCase() || "";
+  const ext = fromUri && fromUri.length <= 4 ? (fromUri === "jpeg" ? "jpg" : fromUri)
+    : a.type === "voice" ? "m4a" : a.type === "video" ? "mp4" : "jpg";
+  const mime = a.mimeType || (a.type === "voice" ? "audio/mp4" : a.type === "video" ? (ext === "mov" ? "video/quicktime" : "video/mp4") : ext === "png" ? "image/png" : "image/jpeg");
+  const path = `${conversationId}/${me}/${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${ext}`;
+  const bucket = supabase.storage.from(CHAT_MEDIA_BUCKET);
+  const form = new FormData();
+  form.append("file", { uri: a.uri, name: `upload.${ext}`, type: mime } as any);
+  let { error } = await bucket.upload(path, form as any, { contentType: mime, upsert: false });
+  if (error) {
+    const buf = await (await fetch(a.uri)).arrayBuffer();
+    ({ error } = await bucket.upload(path, buf, { contentType: mime, upsert: true }));
+  }
+  if (error) throw error;
+  const dur = a.duration ? (a.duration > 1000 ? a.duration / 1000 : a.duration) : undefined;
+  return {
+    type: a.type,
+    url: bucket.getPublicUrl(path).data.publicUrl,
+    width: a.width || undefined,
+    height: a.height || undefined,
+    duration: dur ? Math.round(dur * 10) / 10 : undefined,
+  };
+}

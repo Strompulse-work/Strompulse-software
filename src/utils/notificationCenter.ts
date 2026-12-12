@@ -163,6 +163,7 @@ export type CommunityActivity = {
   communityId?: string | null;
   communityName?: string | null;
   actorName?: string | null;
+  actorId?: string | null;
   source: "push" | "feed";
 };
 
@@ -211,6 +212,7 @@ export async function recordCommunityPush(n: Notifications.Notification | null |
       communityId: data.communityId || null,
       communityName: data.communityName || null,
       actorName: data.senderName || data.authorName || null,
+      actorId: data.senderId || null,
       source: "push",
     });
     await AsyncStorage.setItem(key, JSON.stringify(list.slice(0, 150)));
@@ -244,6 +246,7 @@ async function activityFromServer(): Promise<CommunityActivity[]> {
       communityId: p.community_id,
       communityName: p.community_name,
       actorName: p.author_name,
+      actorId: p.author_id,
       source: "feed",
     });
   });
@@ -270,6 +273,7 @@ async function activityFromServer(): Promise<CommunityActivity[]> {
         communityId: p.community_id,
         communityName: p.community_name,
         actorName: cm.author_name,
+        actorId: cm.author_id,
         source: "feed",
       });
     });

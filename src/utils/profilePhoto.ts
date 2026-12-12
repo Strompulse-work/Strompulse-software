@@ -77,6 +77,7 @@ export async function publishSavedProfilePhotoIfNeeded() {
 // Other people's photos (batched + cached)
 // ---------------------------------------------------------------------------------------------
 const TTL_MS = 10 * 60 * 1000;
+const NO_PHOTO_TTL_MS = 2 * 60 * 1000;
 const cache = new Map<string, { url: string | null; at: number }>();
 const waiting = new Map<string, ((url: string | null) => void)[]>();
 let timer: ReturnType<typeof setTimeout> | null = null;
@@ -101,7 +102,8 @@ const flush = async () => {
 /** Photo address for a user (null = no photo). Many calls in the same moment become one request. */
 export function getProfilePhoto(userId: string): Promise<string | null> {
   const hit = cache.get(userId);
-  if (hit && Date.now() - hit.at < TTL_MS) return Promise.resolve(hit.url);
+  // "no photo" is re-checked sooner, so a photo someone just set shows up quickly
+  if (hit && Date.now() - hit.at < (hit.url ? TTL_MS : NO_PHOTO_TTL_MS)) return Promise.resolve(hit.url);
   return new Promise((resolve) => {
     waiting.set(userId, [...(waiting.get(userId) || []), resolve]);
     if (!timer) timer = setTimeout(flush, 60);
