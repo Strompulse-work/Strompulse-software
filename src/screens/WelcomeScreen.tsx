@@ -16,6 +16,7 @@ import {
   Platform,
 } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { Feather } from "@expo/vector-icons";
 import { AuthStackParamList } from "../navigation/AuthNavigator";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "Welcome">;
@@ -26,6 +27,14 @@ const THEME = {
   textPrimary: "#1A1A1A", // Dark charcoal for readability on white
   background: "#FFFFFF",
 };
+
+// What Strompulse does, in a few words
+const FEATURES: { icon: any; label: string }[] = [
+  { icon: "zap", label: "Live electricity" },
+  { icon: "shield", label: "Safety & SOS" },
+  { icon: "globe", label: "News & posts" },
+  { icon: "message-circle", label: "Chats" },
+];
 
 const WelcomeScreen: React.FC<Props> = ({ navigation }) => {
   const handleGetStarted = () => {
@@ -55,8 +64,16 @@ const WelcomeScreen: React.FC<Props> = ({ navigation }) => {
 
         {/* BOTTOM SECTION: Left-aligned text & button */}
         <View style={styles.bottomSection}>
-          <Text style={styles.subTextLight}>Monitor your</Text>
-          <Text style={styles.subTextBold}>Real-Time Grid</Text>
+          <Text style={styles.subTextLight}>Everything in</Text>
+          <Text style={styles.subTextBold}>Your City, Live</Text>
+          <View style={styles.features}>
+            {FEATURES.map((f) => (
+              <View key={f.label} style={styles.featurePill}>
+                <Feather name={f.icon} size={14} color={THEME.success} />
+                <Text style={styles.featureText}>{f.label}</Text>
+              </View>
+            ))}
+          </View>
 
           <TouchableOpacity
             style={styles.primaryButton}
@@ -79,6 +96,9 @@ const WelcomeScreen: React.FC<Props> = ({ navigation }) => {
 };
 
 const styles = StyleSheet.create({
+  features: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 28 },
+  featurePill: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "#EAF8F1", borderRadius: 16, paddingHorizontal: 12, height: 32 },
+  featureText: { fontFamily: "Sora_600SemiBold", fontSize: 13, color: THEME.textPrimary },
   container: {
     flex: 1,
     backgroundColor: THEME.background,
@@ -112,7 +132,7 @@ const styles = StyleSheet.create({
     fontSize: 38,
     color: THEME.textPrimary,
     fontFamily: "Sora_800ExtraBold", // Heavy bold to match the mockup
-    marginBottom: 32,
+    marginBottom: 16,
     letterSpacing: -0.5,
   },
   primaryButton: {

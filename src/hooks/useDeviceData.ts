@@ -137,10 +137,10 @@ const sharedHeartbeatTracker: HeartbeatTracker = {};
 // ---------------------------------------------------------------------------------------------
 // Coming back to the app: while StromPulse was in the background the live connection paused, so
 // the last heartbeat we hold is old and every device would briefly look OFF (red) until fresh data
-// arrives. For a few seconds after returning we show "checking" (yellow) instead of "off" — unless
-// the device itself reported that power is off.
+// arrives. For 1 second after returning EVERY area shows "checking" (yellow) — on and off alike —
+// then the fresh status (green or red) appears.
 // ---------------------------------------------------------------------------------------------
-const RESUME_GRACE_MS = 8000;
+export const RESUME_GRACE_MS = 1000;
 let resumeGraceUntil = 0;
 let lastAppState = AppState.currentState;
 AppState.addEventListener("change", (next) => {
@@ -159,7 +159,7 @@ const connectionStateWithGrace = (
 ): ConnectionState => {
   const before = tracker[deviceId];
   const state = getDeviceConnectionState(hardwareMetrics, deviceId, tracker, thresholdSeconds, hasConnectivityIssue);
-  if (state === "offline" && Date.now() < resumeGraceUntil && reportsPowerOn(hardwareMetrics)) {
+  if (Date.now() < resumeGraceUntil) {
     // Keep remembering it as online, so the first fresh heartbeat turns it green again
     if (before) tracker[deviceId] = before;
     return "checking";
@@ -343,6 +343,41 @@ export const useAsync = <T>(
   return state;
 };
 
+// ---------------------------------------------------------------------------------------------
+// New sensors without an app update: any device that appears in Firebase (PowerMonitor/<id>) or in
+// the Supabase "devices" table with a location is added to DEVICE_LOCATIONS while the app runs.
+// Location/name come from PowerMonitor/<id>/info {name, lat, lng, type, city, roads} if present,
+// otherwise from the device's realtime latitude/longitude or its row in the devices table.
+// ---------------------------------------------------------------------------------------------
+const num = (...vals: any[]) => {
+  for (const v of vals) {
+    const n = typeof v === "string" ? parseFloat(v) : v;
+    if (typeof n === "number" && Number.isFinite(n) && n !== 0) return n;
+  }
+  return null;
+};
+const guessCity = (lat: number, lng: number) =>
+  lat >= 6.35 && lat <= 6.75 && lng >= 3.1 && lng <= 3.65 ? "Lagos" : lat >= 8.8 && lat <= 9.3 && lng >= 7.1 && lng <= 7.6 ? "Abuja" : "Ibadan";
+const registerNewDevices = (node: Record<string, any> | null, rows: any[]) => {
+  const ids = new Set<string>([...(node ? Object.keys(node) : []), ...rows.map((r: any) => r?.device_id || r?.id).filter(Boolean)]);
+  ids.forEach((id) => {
+    if ((DEVICE_LOCATIONS as any)[id]) return;
+    const info = node?.[id]?.info || {};
+    const rt = node?.[id]?.realtime || {};
+    const row = rows.find((r: any) => r?.device_id === id || r?.id === id) || {};
+    const lat = num(info.lat, info.latitude, rt.latitude, row.latitude, row.lat);
+    const lng = num(info.lng, info.longitude, rt.longitude, row.longitude, row.lng);
+    if (lat === null || lng === null) return; // no location yet → can't be placed on the map
+    const roads = Array.isArray(info.roads) ? info.roads : typeof info.roads === "string" ? info.roads.split(",").map((r: string) => r.trim()) : [];
+    (DEVICE_LOCATIONS as any)[id] = {
+      name: info.name || row.name || row.location_name || row.area || id,
+      type: info.type || row.type || "area",
+      lat, lng, roads,
+      city: info.city || row.city || guessCity(lat, lng),
+    };
+  });
+};
+
 const extractPowerMonitorNode = (liveHardwareTree: any): Record<string, any> | null => {
   if (!liveHardwareTree) return null;
 
@@ -384,6 +419,8 @@ export const useAllGridDevices = () => {
       // Base nodes list (every device in DEVICE_LOCATIONS, e.g. STROM001–STROM012, CARLTONGATE)
       const baseDeviceIds = Object.keys(DEVICE_LOCATIONS);
       const incomingIds = powerMonitorNode ? Object.keys(powerMonitorNode) : [];
+      // A new sensor added in Firebase / the devices table shows up on everyone's map automatically
+      registerNewDevices(powerMonitorNode, supabaseData);
       const allDistinctIds = Array.from(new Set([...baseDeviceIds, ...incomingIds]));
 
       const synchronizedDevices = allDistinctIds.map((deviceId) => {
@@ -462,7 +499,11 @@ export const useAllGridDevices = () => {
 
     // Back from the background: show "checking" straight away instead of a stale red
     const appSub = AppState.addEventListener("change", (next) => {
-      if (next === "active") setTimeout(buildAndSetDevices, 0);
+      if (next === "active") {
+        setTimeout(buildAndSetDevices, 0);
+        // …and the real colours straight after the 1-second check
+        setTimeout(buildAndSetDevices, RESUME_GRACE_MS + 30);
+      }
     });
 
     return () => {

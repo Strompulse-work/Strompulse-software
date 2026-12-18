@@ -10,6 +10,7 @@ import * as Location from "expo-location";
 import * as Clipboard from "expo-clipboard";
 import {
   DEFAULT_SECURITY_SETTINGS, SecuritySettings, loadSecuritySettings, getSmsSosQuota, SmsQuota, SMS_SOS_MONTHLY_LIMIT, googleMapsLink,
+  saveSecuritySettings, AutoShareFrequency, AUTO_SHARE_HOURS, formatHour,
 } from "../utils/securityConfig";
 
 const SafetyToolsScreen = ({ navigation }: any) => {
@@ -74,7 +75,7 @@ const SafetyToolsScreen = ({ navigation }: any) => {
 
   const callLocalSecurity = () => {
     if (!settings.localSecurityPhone) {
-      Alert.alert("No Local Security Contact", "Add your local security contact (estate security, vigilante, guard) in Security Preferences to call them in one tap.", [
+      Alert.alert("No local security or trusted contact", "Add your local security or most trusted contact (estate security, vigilante, guard, family) in Security Preferences to call them in one tap.", [
         { text: "Cancel", style: "cancel" },
         { text: "Set Up", onPress: () => navigation.navigate("SafetySettingsScreen") },
       ]);
@@ -139,37 +140,14 @@ const SafetyToolsScreen = ({ navigation }: any) => {
     }
   };
 
-  const tipSections = [
-    {
-      title: "HOW SOS IS DELIVERED",
-      tips: [
-        { title: "Tap SOS once — 5 seconds to cancel", desc: "Tap the SOS button and a 5-second countdown starts. Tap Cancel if it was a mistake; otherwise your alert is sent automatically.", icon: "alert-triangle", color: "#EF4444" },
-        { title: "Online SOS — in-app & WhatsApp", desc: "With internet, your emergency contacts (and any community set to receive SOS) get an instant StromPulse alert with your live location, and WhatsApp opens with your message ready.", icon: "wifi", color: "#10BE7E" },
-        { title: "Offline SOS — SMS", desc: "With no internet, SOS is sent by SMS. You need mobile network signal, but not data.", icon: "wifi-off", color: "#3B82F6" },
-        { title: `SMS limit: ${SMS_SOS_MONTHLY_LIMIT} per month`, desc: `You can send up to ${SMS_SOS_MONTHLY_LIMIT} SMS SOS alerts each month. It resets on the 1st. You have ${quota.remaining} of ${quota.limit} left this month.`, icon: "message-square", color: "#F59E0B" },
-      ],
-    },
-    {
-      title: "WHICH FEATURE TO USE",
-      tips: [
-        { title: "SOS — you need help now", desc: "A one-time emergency alert with your location goes to your emergency contacts.", icon: "alert-octagon", color: "#EF4444" },
-        { title: "Share My Journey — you're travelling", desc: "Contacts or a whole community follow your trip live until you check in. Purpose and destination are optional.", icon: "navigation", color: "#10BE7E" },
-        { title: "Communities — your circles", desc: "Create groups like Family or Work and share a journey or SOS with everyone in the group at once. Members can see who else is in the group.", icon: "users", color: "#8B5CF6" },
-        { title: "Automatic Location Sharing — daily check-ins", desc: "Sends your location to your contacts 1, 2 or 3 times a day. Set it in Security Preferences.", icon: "map-pin", color: "#3B82F6" },
-      ],
-    },
-    {
-      title: "GENERAL SAFETY",
-      tips: [
-        { title: "In immediate danger, don't hesitate", desc: "If you feel unsafe right now, tap SOS immediately — you can always explain later.", icon: "zap", color: "#EF4444" },
-        { title: "Fire emergency", desc: "Get yourself and others out first. Alert people nearby, then use SOS once you're safely away from the building.", icon: "alert-circle", color: "#F59E0B" },
-        { title: "Travelling at night", desc: "Start Share My Journey before you set off so your contacts can follow your route in real time.", icon: "moon", color: "#F59E0B" },
-        { title: "Set a local security contact", desc: "Your estate security or vigilante is usually the fastest help nearby. Add them in Security Preferences and turn on \"Automatically add to SOS\".", icon: "shield", color: "#10BE7E" },
-        { title: "Keep contacts current", desc: "Review your Emergency Contacts and Communities every few months — numbers and relationships change.", icon: "users", color: "#3B82F6" },
-        { title: "Know what's nearby", desc: "Check the closest hospitals, pharmacies and police stations on routes you travel often.", icon: "map", color: "#10BE7E" },
-      ],
-    },
+  // Automatic location sharing (moved here from Security Preferences)
+  const shareOptions: { value: AutoShareFrequency; label: string }[] = [
+    { value: 0, label: "Off" }, { value: 1, label: "Once" }, { value: 2, label: "Twice" }, { value: 3, label: "3 times" },
   ];
+  const setAutoShare = async (value: AutoShareFrequency) => {
+    setSettings((prev) => ({ ...prev, autoShareFrequency: value }));
+    await saveSecuritySettings({ autoShareFrequency: value });
+  };
 
   const formatTimer = (seconds: number) => `${Math.floor(seconds / 60).toString().padStart(2, "0")}:${(seconds % 60).toString().padStart(2, "0")}`;
 
@@ -247,17 +225,11 @@ const SafetyToolsScreen = ({ navigation }: any) => {
           </TouchableOpacity>
           <YStack marginLeft={16}>
             <TText fontFamily="Chirp-Heavy" fontSize={18} color={theme.textPrimary}>Safety Tools</TText>
-            <TText fontFamily="Chirp-Medium" fontSize={10} color={theme.textSecondary} marginTop={2} letterSpacing={1}>GROUPS, TOOLS, EMERGENCY CALLS & TIPS</TText>
+            <TText fontFamily="Chirp-Medium" fontSize={10} color={theme.textSecondary} marginTop={2} letterSpacing={1}>QUICK TOOLS, GROUPS & EMERGENCY CALLS</TText>
           </YStack>
         </XStack>
 
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}>
-          <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textSecondary} letterSpacing={1.5} marginBottom={12} marginLeft={4}>GROUPS & HISTORY</TText>
-          <YStack backgroundColor={cardBg} borderRadius={24} borderWidth={1} borderColor={divider} overflow="hidden" marginBottom={28}>
-            <ToolRow icon="users" iconColor="#8B5CF6" title="Safety groups" subtitle="Family, work… share journeys and SOS with a whole group" onPress={() => navigation.navigate("CommunitiesScreen")} trailing={<Feather name="chevron-right" size={18} color={theme.textSecondary} />} />
-            <ToolRow isLast icon="bar-chart-2" iconColor="#10BE7E" title="Safety analytics" subtitle="Your SOS, journeys and location shares over time" onPress={() => navigation.navigate("SafetyAnalyticsScreen")} trailing={<Feather name="chevron-right" size={18} color={theme.textSecondary} />} />
-          </YStack>
-
           <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textSecondary} letterSpacing={1.5} marginBottom={12} marginLeft={4}>QUICK TOOLS</TText>
           <YStack backgroundColor={cardBg} borderRadius={24} borderWidth={1} borderColor={divider} overflow="hidden">
             <ToolRow
@@ -283,12 +255,41 @@ const SafetyToolsScreen = ({ navigation }: any) => {
               }
             />
             <ToolRow
-              isLast icon="sun" iconColor="#10BE7E"
+              icon="sun" iconColor="#10BE7E"
               title="Flashlight" titleColor={isFlashlightOn ? "#10BE7E" : undefined}
               subtitle={isFlashlightOn ? (cameraReady ? "Torch is ON — stays on until you switch it off" : "Turning on...") : "Turn on your device flashlight"}
               onPress={toggleFlashlight}
               trailing={<Switch value={isFlashlightOn} onValueChange={toggleFlashlight} trackColor={{ false: isDarkMode ? "#252C28" : theme.divider, true: "#10BE7E" }} thumbColor="#FFFFFF" />}
             />
+            {/* Automatic location sharing */}
+            <YStack padding={20}>
+              <XStack alignItems="center">
+                <YStack width={44} height={44} borderRadius={22} backgroundColor="#8B5CF61A" justifyContent="center" alignItems="center" marginRight={16}>
+                  <Feather name="map-pin" size={20} color="#8B5CF6" />
+                </YStack>
+                <YStack flex={1}>
+                  <TText fontFamily="Chirp-Heavy" fontSize={15} color={theme.textPrimary} marginBottom={2}>Automatic location sharing</TText>
+                  <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary}>Send your location to your emergency contacts each day</TText>
+                </YStack>
+              </XStack>
+              <XStack marginTop={14} gap={8}>
+                {shareOptions.map((opt) => {
+                  const selected = settings.autoShareFrequency === opt.value;
+                  return (
+                    <TouchableOpacity key={opt.value} style={{ flex: 1 }} onPress={() => setAutoShare(opt.value)}>
+                      <YStack backgroundColor={selected ? "rgba(16,190,126,0.1)" : "transparent"} borderWidth={1} borderColor={selected ? "#10BE7E" : divider} paddingVertical={10} borderRadius={12} alignItems="center">
+                        <TText fontFamily="Chirp-Bold" fontSize={12} color={selected ? "#10BE7E" : theme.textSecondary}>{opt.label}</TText>
+                      </YStack>
+                    </TouchableOpacity>
+                  );
+                })}
+              </XStack>
+              {settings.autoShareFrequency > 0 && (
+                <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary} marginTop={10}>
+                  Shares at {AUTO_SHARE_HOURS[settings.autoShareFrequency].map(formatHour).join(", ")} when you open Strompulse with internet access.
+                </TText>
+              )}
+            </YStack>
           </YStack>
 
           {/* The camera must be a real, visible view for the torch to stay on (iOS and Android
@@ -320,11 +321,17 @@ const SafetyToolsScreen = ({ navigation }: any) => {
           )}
 
           <YStack height={28} />
+          <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textSecondary} letterSpacing={1.5} marginBottom={12} marginLeft={4}>GROUPS & HISTORY</TText>
+          <YStack backgroundColor={cardBg} borderRadius={24} borderWidth={1} borderColor={divider} overflow="hidden" marginBottom={28}>
+            <ToolRow icon="users" iconColor="#8B5CF6" title="Safety groups" subtitle="Family, work… share journeys and SOS with a whole group" onPress={() => navigation.navigate("CommunitiesScreen")} trailing={<Feather name="chevron-right" size={18} color={theme.textSecondary} />} />
+            <ToolRow isLast icon="bar-chart-2" iconColor="#10BE7E" title="Safety analytics" subtitle="Your SOS, journeys and location shares over time" onPress={() => navigation.navigate("SafetyAnalyticsScreen")} trailing={<Feather name="chevron-right" size={18} color={theme.textSecondary} />} />
+          </YStack>
+
           <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textSecondary} letterSpacing={1.5} marginBottom={12} marginLeft={4}>EMERGENCY CALLS</TText>
           <YStack backgroundColor={cardBg} borderRadius={24} borderWidth={1} borderColor={divider} overflow="hidden" marginBottom={32}>
             <ToolRow
               icon="shield" iconColor="#10BE7E"
-              title={settings.localSecurityName ? `Call ${settings.localSecurityName}` : "Call Local Security"}
+              title={settings.localSecurityName ? `Call ${settings.localSecurityName}` : "Call local security or trusted contact"}
               subtitle={settings.localSecurityPhone
                 ? `${settings.localSecurityPhone}${settings.addLocalSecurityToSos ? " · also alerted on SOS" : ""}`
                 : "Not set — tap to add in Security Preferences"}
@@ -336,24 +343,10 @@ const SafetyToolsScreen = ({ navigation }: any) => {
           </YStack>
 
 
-          {tipSections.map((section) => (
-            <YStack key={section.title} marginBottom={28}>
-              <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textSecondary} letterSpacing={1.5} marginBottom={12} marginLeft={4}>{section.title}</TText>
-              <YStack backgroundColor={cardBg} borderRadius={24} borderWidth={1} borderColor={divider} overflow="hidden">
-                {section.tips.map((tip, idx) => (
-                  <XStack key={tip.title} padding={18} alignItems="flex-start" borderBottomWidth={idx === section.tips.length - 1 ? 0 : 1} borderColor={divider}>
-                    <YStack width={40} height={40} borderRadius={20} backgroundColor={`${tip.color}1A`} justifyContent="center" alignItems="center" marginRight={14}>
-                      <Feather name={tip.icon as any} size={18} color={tip.color} />
-                    </YStack>
-                    <YStack flex={1}>
-                      <TText fontFamily="Chirp-Heavy" fontSize={14} color={theme.textPrimary} marginBottom={4}>{tip.title}</TText>
-                      <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary} lineHeight={18}>{tip.desc}</TText>
-                    </YStack>
-                  </XStack>
-                ))}
-              </YStack>
-            </YStack>
-          ))}
+          {/* Safety tips live on their own screen to keep this page short */}
+          <YStack backgroundColor={cardBg} borderRadius={24} borderWidth={1} borderColor={divider} overflow="hidden" marginBottom={12}>
+            <ToolRow isLast icon="book-open" iconColor="#F59E0B" title="Safety tips" subtitle="How SOS works, which feature to use, and general safety" onPress={() => navigation.navigate("SafetyTipsScreen")} trailing={<Feather name="chevron-right" size={18} color={theme.textSecondary} />} />
+          </YStack>
         </ScrollView>
       </SafeAreaView>
     </YStack>

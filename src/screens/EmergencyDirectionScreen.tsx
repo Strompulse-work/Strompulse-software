@@ -5,6 +5,7 @@ import { Feather } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import { useTheme } from "../theme/ThemeContext";
 import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from "react-native-maps";
+import UserPulseMarker from "../components/UserPulseMarker";
 import { getDrivingRoute } from "../utils/routing";
 
 const ROUTE_REFRESH_MS = 45 * 1000;
@@ -124,6 +125,8 @@ const EmergencyDirectionScreen = ({ navigation, route }: any) => {
                 </Marker>
               )}
               {routeCoords.length > 0 && <Polyline coordinates={routeCoords} strokeColor="#10BE7E" strokeWidth={5} lineCap="round" lineJoin="round" />}
+              {/* My position: green radar pulse for the first 5 seconds */}
+              {userPos && <UserPulseMarker coordinate={{ latitude: userPos.lat, longitude: userPos.lng }} />}
             </MapView>
           )}
 

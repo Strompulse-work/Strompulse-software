@@ -25,6 +25,7 @@ export const DEVICE_LOCATIONS: Record<string, { name: string; type: string; lat:
 
 export const CITIES = [
   { name: "Ibadan", available: true },
+  { name: "Lagos", available: false },
   { name: "Abuja", available: false },
   { name: "Port Harcourt", available: false },
   { name: "Abeokuta", available: false },

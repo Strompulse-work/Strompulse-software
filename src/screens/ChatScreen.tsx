@@ -212,9 +212,19 @@ const ChatScreen = ({ navigation, route }: any) => {
     };
   }, [conversationId, me]);
 
-  // Messages disappear 48 hours after they are sent
+  // Messages disappear 1 hour after they're seen (double blue tick), or 48 hours after sending if never read.
+  // seenAt remembers when a message became read while this chat is open (the database keeps the real time).
+  const seenAt = useRef(new Map<string, number>()).current;
   useEffect(() => {
-    const t = setInterval(() => setMessages((prev) => (prev.some(isExpired) ? prev.filter((m) => !isExpired(m)) : prev)), 60000);
+    const now = Date.now();
+    for (const m of messages) {
+      if (seenAt.has(m.id) || m.pending || m.failed) continue;
+      if (m.sender_id === me ? messageStatus(m, receipts) === "read" : true) seenAt.set(m.id, now);
+    }
+  }, [messages, receipts, me]);
+  useEffect(() => {
+    const expired = (m: ChatMessage) => isExpired(m, seenAt.get(m.id));
+    const t = setInterval(() => setMessages((prev) => (prev.some(expired) ? prev.filter((m) => !expired(m)) : prev)), 30000);
     return () => clearInterval(t);
   }, []);
 
@@ -762,7 +772,7 @@ const ChatScreen = ({ navigation, route }: any) => {
                   {!hasMore && messages.length > 0 && (
                     <XStack alignSelf="center" alignItems="center" gap={6} backgroundColor={isDarkMode ? "#1F2622" : "#FEF9C3"} paddingHorizontal={12} paddingVertical={6} borderRadius={10} marginTop={8} marginBottom={4} marginHorizontal={30}>
                       <Feather name="clock" size={11} color={isDarkMode ? "#FACC15" : "#854D0E"} />
-                      <TText fontFamily="Chirp-Medium" fontSize={11} color={isDarkMode ? "#FACC15" : "#854D0E"} textAlign="center">Messages disappear {DISAPPEAR_HOURS} hours after they're sent.</TText>
+                      <TText fontFamily="Chirp-Medium" fontSize={11} color={isDarkMode ? "#FACC15" : "#854D0E"} textAlign="center">Messages disappear 1 hour after they're read.</TText>
                     </XStack>
                   )}
                 </YStack>
@@ -774,7 +784,7 @@ const ChatScreen = ({ navigation, route }: any) => {
                     <Feather name="message-circle" size={26} color="#10BE7E" />
                   </YStack>
                   <TText fontFamily="Chirp-Heavy" fontSize={15} color={theme.textPrimary} marginBottom={4}>No messages yet</TText>
-                  <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary} textAlign="center">Say hi 👋 or share your location.{"\n"}Messages disappear after {DISAPPEAR_HOURS} hours.</TText>
+                  <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary} textAlign="center">Say hi 👋 or share your location.{"\n"}Messages disappear 1 hour after they're read.</TText>
                 </YStack>
               }
             />

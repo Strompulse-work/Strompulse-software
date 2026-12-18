@@ -10,6 +10,7 @@ import { F, useFresh, useFreshFonts } from "../theme/fresh";
 import { FreshHeader, Title, useFreshMenu } from "../components/fresh";
 import { MagnifyingGlass, X, PencilSimpleLine, ChatCircleDots, WifiSlash, BellSlash } from "phosphor-react-native";
 import { Avatar } from "../components/community/ui";
+import { tabBarOnScroll } from "../utils/tabBarScroll";
 import { ChatSummary, listChats, onChatChanged, getMyUserId, chatTimeLabel, avatarColor, DISAPPEAR_HOURS } from "../utils/chat";
 
 const ChatListScreen = ({ navigation, route }: any) => {
@@ -139,9 +140,9 @@ const ChatListScreen = ({ navigation, route }: any) => {
               </TouchableOpacity>
             }
           >
-            Messages
+            Chats
           </Title>
-          <TText fontFamily={F.r} fontSize={12.5} color={T.sub} marginTop={-8} marginBottom={12}>Messages disappear after {DISAPPEAR_HOURS} hours</TText>
+          <TText fontFamily={F.r} fontSize={12.5} color={T.sub} marginTop={-8} marginBottom={12}>Messages disappear 1 hour after they're read</TText>
 
           <XStack marginBottom={12} backgroundColor={T.card} borderRadius={26} paddingHorizontal={16} height={52} alignItems="center" {...T.shadow}>
             <MagnifyingGlass size={18} color={T.sub} weight="bold" />
@@ -176,6 +177,8 @@ const ChatListScreen = ({ navigation, route }: any) => {
             renderItem={renderItem}
             contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: isTab ? 130 : 40, flexGrow: 1 }}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#10BE7E" />}
+            onScroll={isTab ? tabBarOnScroll : undefined}
+            scrollEventThrottle={16}
             keyboardShouldPersistTaps="handled"
             ListEmptyComponent={
               <YStack flex={1} alignItems="center" justifyContent="center" paddingHorizontal={30} paddingTop={60}>

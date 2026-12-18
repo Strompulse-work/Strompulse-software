@@ -70,7 +70,7 @@ const parseUserActivity = (item: any, isDarkMode: boolean) => {
     color = "#F59E0B";
     bg = isDarkMode ? "rgba(245,158,11,0.1)" : "#FEF3C7";
     title = "Power Report Submitted";
-    subtitle = "You submitted a real-time power report for a grid region.";
+    subtitle = "You submitted a real-time power report for your area.";
   } else if (type.includes('vote') || rawMessage.includes('voted')) {
     icon = "check-decagram-outline";
     color = "#8B5CF6";

@@ -19,7 +19,7 @@ import { CONTACTS_KEY, normalizePhone } from "../utils/securityConfig";
 // ---- Where StromPulse users' phone numbers live in Supabase. Change these two lines if your table/column differ. ----
 const STROMPULSE_USERS_TABLE = "profiles";
 const STROMPULSE_PHONE_COLUMN = "phone";
-const MAX_EMERGENCY = 3;
+const MAX_EMERGENCY = 5;
 
 const COLORS = ["#10BE7E", "#3B82F6", "#8B5CF6", "#F59E0B", "#EF4444"];
 const BGS_LIGHT = ["#ECFDF5", "#DBEAFE", "#F3E8FF", "#FEF3C7", "#FEE2E2"];

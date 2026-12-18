@@ -1,5 +1,8 @@
-import React, { useRef, useEffect } from "react";
-import { StyleSheet, View, Text } from "react-native";
+import React, { useRef, useEffect, useState } from "react";
+import { StyleSheet, View, Text, TouchableOpacity } from "react-native";
+import * as Location from "expo-location";
+import { Crosshair } from "phosphor-react-native";
+import UserPulseMarker from "./UserPulseMarker";
 import MapView, { Marker, Circle, PROVIDER_GOOGLE } from "react-native-maps";
 import { useTheme } from "../theme/ThemeContext";
 
@@ -29,7 +32,12 @@ const CustomMapView = ({
   minZoomLevel,
   mapBoundaries,
   zoomEnabled = true,     // Added prop
-  scrollEnabled = true    // Added prop
+  scrollEnabled = true,   // Added prop
+  onDoublePress,
+  showLocateButton = false,
+  pulseKey,
+  locateBottom = 10,
+  legendTop = 8,
 }: { 
   markers?: any[]; 
   style?: any; 
@@ -41,9 +49,56 @@ const CustomMapView = ({
   mapBoundaries?: { northEast: { latitude: number; longitude: number }, southWest: { latitude: number; longitude: number } };
   zoomEnabled?: boolean;  // Added type
   scrollEnabled?: boolean; // Added type
+  onDoublePress?: () => void; // e.g. open the map full screen
+  showLocateButton?: boolean; // "back to where I am" button, like Google Maps
+  pulseKey?: any; // change it to replay the 5-second pulse around my position
+  locateBottom?: number;
+  legendTop?: number;
 }) => {
   const { isDarkMode } = useTheme();
   const mapRef = useRef<MapView>(null);
+
+  // My position (only if location permission was already given) — for the pulse and the locate button
+  const [me, setMe] = useState<{ latitude: number; longitude: number } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const perm = await Location.getForegroundPermissionsAsync();
+        if (!perm.granted) return;
+        const last = await Location.getLastKnownPositionAsync();
+        if (alive && last) setMe({ latitude: last.coords.latitude, longitude: last.coords.longitude });
+        const cur = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        if (alive && cur) setMe({ latitude: cur.coords.latitude, longitude: cur.coords.longitude });
+      } catch {}
+    })();
+    return () => { alive = false; };
+  }, [pulseKey]);
+
+  const insideBounds = (p: { latitude: number; longitude: number }) =>
+    !mapBoundaries ||
+    (p.latitude >= mapBoundaries.southWest.latitude && p.latitude <= mapBoundaries.northEast.latitude &&
+     p.longitude >= mapBoundaries.southWest.longitude && p.longitude <= mapBoundaries.northEast.longitude);
+
+  // Back to where I am (or to the city view when I'm outside this city)
+  const locate = async () => {
+    let p = me;
+    try {
+      let perm = await Location.getForegroundPermissionsAsync();
+      if (!perm.granted) perm = await Location.requestForegroundPermissionsAsync();
+      if (perm.granted) {
+        const cur = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        p = { latitude: cur.coords.latitude, longitude: cur.coords.longitude };
+        setMe(p);
+      }
+    } catch {}
+    // When zooming is off, only move the map to you — keep the same zoom
+    if (p && insideBounds(p)) {
+      if (zoomEnabled) mapRef.current?.animateToRegion({ ...p, latitudeDelta: 0.06, longitudeDelta: 0.06 }, 600);
+      else mapRef.current?.animateCamera({ center: { latitude: p.latitude, longitude: p.longitude } }, { duration: 600 });
+    }
+    else if (region) mapRef.current?.animateToRegion(region, 600);
+  };
 
   // Animate map dynamically when city changes
   useEffect(() => {
@@ -78,7 +133,9 @@ const CustomMapView = ({
         showsMyLocationButton={false}
         pitchEnabled={false}
         toolbarEnabled={false}
+        onDoublePress={onDoublePress}
       >
+        {me && <UserPulseMarker coordinate={me} playKey={pulseKey} />}
         {markers.map((marker, index) => {
           const statusColors = getMarkerStatusColors(marker);
 
@@ -108,10 +165,17 @@ const CustomMapView = ({
         })}
       </MapView>
 
+      {showLocateButton && (
+        <TouchableOpacity onPress={locate} activeOpacity={0.85} style={[styles.locateBtn, { bottom: locateBottom, backgroundColor: isDarkMode ? "rgba(18,26,22,0.92)" : "#FFFFFF" }]}>
+          <Crosshair size={20} color="#10BE7E" weight="bold" />
+        </TouchableOpacity>
+      )}
+
       {showLegend && (
         <View style={[
           styles.legendContainer, 
-          { 
+          { top: legendTop,
+            
             backgroundColor: isDarkMode ? "rgba(18, 26, 22, 0.85)" : "rgba(255, 255, 255, 0.85)",
             borderColor: isDarkMode ? "#252C28" : "#F1F5F9"
           }
@@ -168,6 +232,20 @@ const styles = StyleSheet.create({
     textShadowColor: "rgba(0, 0, 0, 0.7)", 
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3, 
+  },
+  locateBtn: {
+    position: "absolute",
+    right: 10,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 4,
   },
   // Small key in the very top-left corner, out of the way of the map
   legendContainer: {

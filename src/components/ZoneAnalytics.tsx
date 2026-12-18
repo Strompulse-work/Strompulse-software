@@ -63,12 +63,15 @@ const ZoneAnalytics = ({ areaId, areaName, showRegister = true }: Props) => {
   const liveDevice = devices.find((d) => d.id === areaId || d.id?.toUpperCase() === areaId?.toUpperCase());
 
   useEffect(() => {
-    if (areaId) AsyncStorage.getItem(`strompulse_vote_${areaId}`).then((val) => { if (val) setUserVote(val); });
+    // One vote per area per day: the saved vote only counts for today
+    if (areaId) AsyncStorage.getItem(voteKey()).then((val) => { setUserVote(val || null); });
   }, [areaId]);
+
+  const voteKey = () => { const d = new Date(); return `strompulse_vote_${areaId}_${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 
   const handleVote = async (vote: "yes" | "no") => {
     setUserVote(vote);
-    await AsyncStorage.setItem(`strompulse_vote_${areaId}`, vote);
+    await AsyncStorage.setItem(voteKey(), vote);
     try {
       const session = await AuthService.getCurrentSession();
       const userId = session?.user?.id || "anonymous";
@@ -153,7 +156,7 @@ const ZoneAnalytics = ({ areaId, areaName, showRegister = true }: Props) => {
 
           <XStack paddingTop={14} borderTopWidth={1} borderTopColor={divider} alignItems="center" justifyContent="space-between">
             {userVote ? (
-              <TText fontSize={12} fontFamily="Chirp-Bold" color="#10BE7E">Thanks — you voted {userVote.toUpperCase()} ✓</TText>
+              <TText fontSize={12} fontFamily="Chirp-Bold" color="#10BE7E">Thanks — you voted {userVote.toUpperCase()} today ✓ · vote again tomorrow</TText>
             ) : (
               <>
                 <TText fontSize={12} fontFamily="Chirp-Medium" color={theme.textSecondary}>Is this status accurate?</TText>

@@ -15,7 +15,8 @@ import {
   READ_KEY, DISMISSED_KEY,
 } from "../utils/notificationCenter";
 import { onCommunitiesChanged } from "../utils/communities";
-import { avatarColor } from "../utils/chat";
+import { avatarColor, messageUser } from "../utils/chat";
+import { tabBarOnScroll } from "../utils/tabBarScroll";
 import { Avatar } from "../components/community/ui";
 import { getHomeDeviceId } from "../utils/homePower";
 import { F, useFresh, useFreshFonts } from "../theme/fresh";
@@ -320,7 +321,7 @@ const NotificationsScreen = ({ navigation }: any) => {
             id: `power-restored-${device.id}-${key}`, deviceId: device.id, areaName: meta.name,
             type: "restored", category: "electricity",
             title: `Power restored • ${meta.name}`,
-            body: `Grid sensors confirm power came back online in ${meta.name}.`,
+            body: `Power is back on in ${meta.name}.`,
             time: getRelativeTime(restoredDate), dateGroup: getDateGroup(restoredDate),
             isUnread: now - restoredDate.getTime() < 15 * 60 * 1000,
             userColor: "#10BE7E", userBg: isDarkMode ? "rgba(16,190,126,0.15)" : "#ECFDF5", icon: "zap", rawDate: restoredDate,
@@ -335,7 +336,7 @@ const NotificationsScreen = ({ navigation }: any) => {
         id: outage.id, deviceId: outage.deviceId, areaName: meta.name,
         type: "outage", category: "electricity",
         title: `Power outage • ${meta.name}`,
-        body: `Power went off in ${meta.name} at ${outageDate.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}. Sensors confirmed the cut.`,
+        body: `Power went off in ${meta.name} at ${outageDate.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}.`,
         time: getRelativeTime(outageDate), dateGroup: getDateGroup(outageDate),
         isUnread: now - outageDate.getTime() < 15 * 60 * 1000,
         userColor: "#EF4444", userBg: isDarkMode ? "rgba(239,68,68,0.15)" : "#FEE2E2", icon: "zap-off", rawDate: outageDate,
@@ -586,78 +587,106 @@ const NotificationsScreen = ({ navigation }: any) => {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 130 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={T.accent} colors={[T.accent]} />}
+          onScroll={tabBarOnScroll}
+          scrollEventThrottle={16}
         >
           {showFeatured && (
-            <YStack backgroundColor={T.card} borderRadius={28} marginBottom={22} borderWidth={1.5} borderColor={activeSosAlert ? T.danger : activeJourneyAlert ? T.accent : T.line} overflow="hidden" {...T.shadow}>
-              {/* --- SOS half --- */}
+            // Compact SOS + journey banner: short text, small buttons side by side, so the
+            // notifications underneath stay visible
+            <YStack backgroundColor={T.card} borderRadius={22} marginBottom={16} borderWidth={1.5} borderColor={activeSosAlert ? T.danger : activeJourneyAlert ? T.accent : T.line} overflow="hidden" {...T.shadow}>
+              {/* --- SOS --- */}
               {activeSosAlert ? (
-                <YStack padding={18} backgroundColor={isDarkMode ? "rgba(239,68,68,0.06)" : "#FFF7F6"}>
-                  <XStack justifyContent="space-between" alignItems="center" marginBottom={10}>
-                    <FeaturedLabel color="#FFFFFF" bg={T.danger} text={`EMERGENCY · ${activeSosAlert.time.toUpperCase()}`} />
+                <YStack paddingHorizontal={14} paddingVertical={12} backgroundColor={isDarkMode ? "rgba(239,68,68,0.06)" : "#FFF7F6"}>
+                  <XStack alignItems="center" gap={10}>
+                    <YStack width={34} height={34} borderRadius={11} backgroundColor={T.danger} justifyContent="center" alignItems="center">
+                      <TText fontSize={9} fontFamily={F.b} color="#FFFFFF">SOS</TText>
+                    </YStack>
+                    <YStack flex={1}>
+                      <TText fontSize={10.5} fontFamily={F.b} color={T.danger} letterSpacing={0.6} numberOfLines={1}>EMERGENCY · {activeSosAlert.time.toUpperCase()}</TText>
+                      <TText fontSize={14.5} fontFamily={F.b} color={T.ink} numberOfLines={1}>{activeSosAlert.title}</TText>
+                    </YStack>
                     <TouchableOpacity onPress={() => handleDismissSos(activeSosAlert.id)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                       <Feather name="x" size={16} color={T.sub} />
                     </TouchableOpacity>
                   </XStack>
-                  <TText fontSize={17} fontFamily={F.b} color={T.ink} letterSpacing={-0.3} marginBottom={4}>{activeSosAlert.title}</TText>
-                  <TText fontSize={13} fontFamily={F.r} color={T.sub} lineHeight={19} numberOfLines={3}>{activeSosAlert.body}</TText>
+                  <TText fontSize={12.5} fontFamily={F.r} color={T.sub} lineHeight={17} numberOfLines={2} marginTop={6}>{activeSosAlert.body}</TText>
                   {!!sharedWithText(activeSosAlert) && (
-                    <XStack alignItems="center" gap={5} marginTop={6}>
-                      <Feather name="users" size={11} color={T.sub} />
-                      <TText fontSize={11.5} fontFamily={F.m} color={T.sub}>{sharedWithText(activeSosAlert)}</TText>
-                    </XStack>
+                    <TText fontSize={11} fontFamily={F.m} color={T.sub} marginTop={3} numberOfLines={1}>{sharedWithText(activeSosAlert)}</TText>
                   )}
                   <LocalSecurityTag item={activeSosAlert} />
-                  <TouchableOpacity onPress={() => openTracking(activeSosAlert, "sos")} style={{ marginTop: 14 }}>
-                    <XStack backgroundColor={T.danger} borderRadius={20} height={50} justifyContent="center" alignItems="center" gap={8}>
-                      <Feather name="map-pin" size={15} color="#FFFFFF" />
-                      <TText fontSize={15} fontFamily={F.b} color="#FFFFFF">View location</TText>
-                    </XStack>
-                  </TouchableOpacity>
+                  <XStack marginTop={10} gap={8}>
+                    <TouchableOpacity onPress={() => openTracking(activeSosAlert, "sos")}>
+                      <XStack backgroundColor={T.danger} borderRadius={16} height={32} paddingHorizontal={14} alignItems="center" gap={6}>
+                        <Feather name="map-pin" size={12} color="#FFFFFF" />
+                        <TText fontSize={12.5} fontFamily={F.b} color="#FFFFFF">View location</TText>
+                      </XStack>
+                    </TouchableOpacity>
+                    {!!activeSosAlert.senderId && (
+                      <TouchableOpacity onPress={() => messageUser(navigation, activeSosAlert.senderId, activeSosAlert.senderName)}>
+                        <XStack borderRadius={16} height={32} paddingHorizontal={12} alignItems="center" gap={6} borderWidth={1.2} borderColor={T.danger}>
+                          <Feather name="message-circle" size={12} color={T.danger} />
+                          <TText fontSize={12.5} fontFamily={F.b} color={T.danger}>Message</TText>
+                        </XStack>
+                      </TouchableOpacity>
+                    )}
+                  </XStack>
                 </YStack>
               ) : (
-                <YStack padding={18}>
-                  <FeaturedLabel color={T.danger} bg={T.dangerSoft} text="SOS ALERTS" />
-                  <TText fontSize={15.5} fontFamily={F.b} color={T.ink} marginTop={10} marginBottom={2}>No SOS alerts</TText>
-                  <TText fontSize={12.5} fontFamily={F.r} color={T.sub} lineHeight={18}>
-                    If someone who added you as an emergency contact sends an SOS, it appears here with their live location.
-                  </TText>
-                </YStack>
+                <XStack paddingHorizontal={14} paddingVertical={10} alignItems="center" gap={10}>
+                  <YStack width={28} height={28} borderRadius={9} backgroundColor={T.dangerSoft} justifyContent="center" alignItems="center">
+                    <TText fontSize={8} fontFamily={F.b} color={T.danger}>SOS</TText>
+                  </YStack>
+                  <TText flex={1} fontSize={13} fontFamily={F.m} color={T.sub} numberOfLines={1}>No SOS alerts right now</TText>
+                </XStack>
               )}
 
               <YStack height={1} backgroundColor={T.line} />
 
-              {/* --- Journey share half --- */}
+              {/* --- Journey share --- */}
               {activeJourneyAlert ? (
-                <YStack padding={18}>
-                  <XStack justifyContent="space-between" alignItems="center" marginBottom={10}>
-                    <FeaturedLabel color="#FFFFFF" bg={T.accent} round icon="navigation" text={`JOURNEY SHARE · ${activeJourneyAlert.time.toUpperCase()}`} />
+                <YStack paddingHorizontal={14} paddingVertical={12}>
+                  <XStack alignItems="center" gap={10}>
+                    <YStack width={34} height={34} borderRadius={17} justifyContent="center" alignItems="center" overflow="hidden">
+                      <GradientFill radius={17} />
+                      <Feather name="navigation" size={14} color="#FFFFFF" />
+                    </YStack>
+                    <YStack flex={1}>
+                      <TText fontSize={10.5} fontFamily={F.b} color={T.accentText} letterSpacing={0.6} numberOfLines={1}>JOURNEY SHARE · {activeJourneyAlert.time.toUpperCase()}</TText>
+                      <TText fontSize={14.5} fontFamily={F.b} color={T.ink} numberOfLines={1}>{activeJourneyAlert.title}</TText>
+                    </YStack>
                     <TouchableOpacity onPress={() => handleDismissSos(activeJourneyAlert.id)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                       <Feather name="x" size={16} color={T.sub} />
                     </TouchableOpacity>
                   </XStack>
-                  <TText fontSize={17} fontFamily={F.b} color={T.ink} letterSpacing={-0.3} marginBottom={4}>{activeJourneyAlert.title}</TText>
-                  <TText fontSize={13} fontFamily={F.r} color={T.sub} lineHeight={19} numberOfLines={3}>{activeJourneyAlert.body}</TText>
+                  <TText fontSize={12.5} fontFamily={F.r} color={T.sub} lineHeight={17} numberOfLines={2} marginTop={6}>{activeJourneyAlert.body}</TText>
                   {!!sharedWithText(activeJourneyAlert) && (
-                    <XStack alignItems="center" gap={5} marginTop={6}>
-                      <Feather name="users" size={11} color={T.sub} />
-                      <TText fontSize={11.5} fontFamily={F.m} color={T.sub}>{sharedWithText(activeJourneyAlert)}</TText>
-                    </XStack>
+                    <TText fontSize={11} fontFamily={F.m} color={T.sub} marginTop={3} numberOfLines={1}>{sharedWithText(activeJourneyAlert)}</TText>
                   )}
-                  <TouchableOpacity onPress={() => openTracking(activeJourneyAlert, "journey")} style={{ marginTop: 14 }}>
-                    <GXStack backgroundColor={T.primary} borderRadius={20} height={50} justifyContent="center" alignItems="center" gap={8}>
-                      <Feather name="navigation" size={15} color={T.onPrimary} />
-                      <TText fontSize={15} fontFamily={F.b} color={T.onPrimary}>Follow the journey</TText>
-                    </GXStack>
-                  </TouchableOpacity>
+                  <XStack marginTop={10} gap={8}>
+                    <TouchableOpacity onPress={() => openTracking(activeJourneyAlert, "journey")}>
+                      <XStack borderRadius={16} height={32} paddingHorizontal={14} alignItems="center" gap={6} overflow="hidden">
+                        <GradientFill radius={16} />
+                        <Feather name="navigation" size={12} color="#FFFFFF" />
+                        <TText fontSize={12.5} fontFamily={F.b} color="#FFFFFF">Follow journey</TText>
+                      </XStack>
+                    </TouchableOpacity>
+                    {!!activeJourneyAlert.senderId && (
+                      <TouchableOpacity onPress={() => messageUser(navigation, activeJourneyAlert.senderId, activeJourneyAlert.senderName)}>
+                        <XStack borderRadius={16} height={32} paddingHorizontal={12} alignItems="center" gap={6} borderWidth={1.2} borderColor={T.accent}>
+                          <Feather name="message-circle" size={12} color={T.accentText} />
+                          <TText fontSize={12.5} fontFamily={F.b} color={T.accentText} numberOfLines={1}>Message {String(activeJourneyAlert.senderName || "them").split(" ")[0]}</TText>
+                        </XStack>
+                      </TouchableOpacity>
+                    )}
+                  </XStack>
                 </YStack>
               ) : (
-                <YStack padding={18}>
-                  <FeaturedLabel color={T.accentText} bg={T.accentSoft} round icon="navigation" text="JOURNEY SHARE" />
-                  <TText fontSize={15.5} fontFamily={F.b} color={T.ink} marginTop={10} marginBottom={2}>No journeys shared with you</TText>
-                  <TText fontSize={12.5} fontFamily={F.r} color={T.sub} lineHeight={18}>
-                    When a contact or community shares a journey with you, you can follow their live movement from here.
-                  </TText>
-                </YStack>
+                <XStack paddingHorizontal={14} paddingVertical={10} alignItems="center" gap={10}>
+                  <YStack width={28} height={28} borderRadius={14} backgroundColor={T.accentSoft} justifyContent="center" alignItems="center">
+                    <Feather name="navigation" size={12} color={T.accentText} />
+                  </YStack>
+                  <TText flex={1} fontSize={13} fontFamily={F.m} color={T.sub} numberOfLines={1}>No journeys shared with you</TText>
+                </XStack>
               )}
             </YStack>
           )}
@@ -734,7 +763,12 @@ const NotificationsScreen = ({ navigation }: any) => {
                             markRead(item.id);
                             navigation.navigate("CommunitiesScreen");
                           }} />}
-                          {item.type === "journey" && <ActionPill label="Follow the journey" icon="navigation" color={T.accent} solid onPress={() => openTracking(item, "journey")} />}
+                          {item.type === "journey" && (
+                            <XStack gap={8}>
+                              <ActionPill label="Follow the journey" icon="navigation" color={T.accent} solid onPress={() => openTracking(item, "journey")} />
+                              {!!item.senderId && <ActionPill label="Message" icon="message-circle" color={T.accentText} onPress={() => messageUser(navigation, item.senderId, item.senderName)} />}
+                            </XStack>
+                          )}
                           {item.type === "delay" && <ActionPill label="View location" icon="clock" color="#F59E0B" solid onPress={() => openTracking(item, "journey")} />}
                           {item.type === "journey_end" && <ActionPill label="View journey" icon="flag" color={T.accentText} onPress={() => openTracking(item, "journey")} />}
                           {item.type === "location" && <ActionPill label="View location" icon="map-pin" color="#3B82F6" onPress={() => openTracking(item, "location")} />}

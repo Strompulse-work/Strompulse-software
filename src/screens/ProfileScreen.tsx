@@ -16,6 +16,7 @@ import {
 import { MaterialCommunityIcons, Feather } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import AuthService from "../services/authService";
+import supabase from "../config/supabase";
 import { useTheme } from "../theme/ThemeContext";
 import ThemeModeSelector from "../components/ThemeModeSelector";
 import { User } from "../types";
@@ -140,6 +141,44 @@ const ProfileScreen = ({ navigation, route }: any) => {
               console.error("Error logging out:", err);
             }
           },
+        },
+      ],
+      { cancelable: true }
+    );
+  };
+
+  // Delete account: two confirmations, then the account and its data are removed for good
+  const [deleting, setDeleting] = useState(false);
+  const handleDeleteAccount = () => {
+    Alert.alert(
+      "Delete your account?",
+      "Your profile, posts, chats, emergency contacts and settings will be permanently deleted. This can't be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Continue",
+          style: "destructive",
+          onPress: () =>
+            Alert.alert("Are you absolutely sure?", "Tap Delete forever to permanently delete your Strompulse account.", [
+              { text: "Keep my account", style: "cancel" },
+              {
+                text: "Delete forever",
+                style: "destructive",
+                onPress: async () => {
+                  setDeleting(true);
+                  try {
+                    const { error } = await supabase.rpc("delete_my_account");
+                    if (error) throw error;
+                    await AsyncStorage.clear().catch(() => {});
+                    await AuthService.logout().catch(() => {});
+                  } catch (e: any) {
+                    Alert.alert("Couldn't delete account", "Please check your connection and try again, or contact Help & Support.");
+                  } finally {
+                    setDeleting(false);
+                  }
+                },
+              },
+            ]),
         },
       ],
       { cancelable: true }
@@ -273,6 +312,17 @@ const ProfileScreen = ({ navigation, route }: any) => {
             isLast={true}
             isDestructive={true}
             onPress={handleLogoutPress}
+          />
+        </MenuGroup>
+
+        <MenuGroup>
+          <MenuCard
+            icon="account-remove"
+            title={deleting ? "Deleting account…" : "Delete account"}
+            subtitle="Permanently delete your account and data"
+            isLast={true}
+            isDestructive={true}
+            onPress={deleting ? undefined : handleDeleteAccount}
           />
         </MenuGroup>
 

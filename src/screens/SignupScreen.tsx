@@ -1,476 +1,237 @@
 /**
- * Signup Screen
- * Clean Light Theme: Solid white background, light gray inputs, heavy dark headers.
- * Supports Email and Google OAuth with automatic phone-linking interception.
+ * Sign up — the standard phone-first flow:
+ *   1. Your name + phone number  →  we text you a 6-digit code
+ *   2. Enter the code (fills itself from the SMS on most phones)
+ *   3. Create a password (so you can log in with number + password next time)
+ *   4. Connect an email — optional, "Skip" is fine (helps recover the account)
+ *   5. Choose how Strompulse looks: Light, Dark or Strompulse — or Skip
+ * Confirming the code signs you in; the app waits (onboarding "pending") until step 5 is done or skipped.
  */
-
-import React, { useState } from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  StyleSheet,
-  SafeAreaView,
-  KeyboardAvoidingView,
-  ScrollView,
-  Platform,
-  Alert,
-  ActivityIndicator,
-  StatusBar,
-  Image,
-} from "react-native";
+import React, { useEffect, useState } from "react";
+import { View, Text, TouchableOpacity, Alert, BackHandler } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { MaterialIcons, AntDesign } from "@expo/vector-icons";
+import { Feather } from "@expo/vector-icons";
 import { AuthStackParamList } from "../navigation/AuthNavigator";
 import AuthService from "../services/authService";
+import { setOnboardingPending } from "../utils/onboarding";
+import { useTheme, ThemeMode } from "../theme/ThemeContext";
+import {
+  A, AuthScreen, Label, Field, PhoneField, CodeInput, ResendTimer, PrimaryButton, TextButton, ErrorText,
+  validNgPhone, prettyPhone,
+} from "../components/auth/AuthUI";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "Signup">;
+type Step = "details" | "code" | "password" | "email" | "theme";
+const ORDER: Step[] = ["details", "code", "password", "email", "theme"];
 
-const THEME = {
-  success: "#10C55B",
-  textPrimary: "#1A1A1A",
-  textSecondary: "#666666",
-  background: "#FFFFFF",
-  inputBg: "#F7F7F9",
-  border: "#E5E5EA",
-  error: "#FF3B30",
-};
+const THEMES: { mode: ThemeMode; label: string; desc: string; icon: any; bg: string; fg: string; card: string }[] = [
+  { mode: "light", label: "Light", desc: "Bright and clean", icon: "sun", bg: "#F4F7F5", fg: "#0F172A", card: "#FFFFFF" },
+  { mode: "dark", label: "Dark", desc: "Easy on the eyes at night", icon: "moon", bg: "#0E110F", fg: "#FFFFFF", card: "#1F2622" },
+  { mode: "stromer", label: "Strompulse", desc: "Our signature green", icon: "zap", bg: "#0B3D2A", fg: "#FFFFFF", card: "#10BE7E" },
+];
 
 const SignupScreen: React.FC<Props> = ({ navigation }) => {
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
+  const { themeMode, setThemeMode } = useTheme();
+  const [step, setStep] = useState<Step>("details");
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sentAt, setSentAt] = useState(0);
 
-  const handleSignup = async () => {
-    if (!fullName.trim())
-      return Alert.alert("Validation", "Please enter your full name");
-    if (!email.trim())
-      return Alert.alert(
-        "Validation",
-        "Please enter your email address",
-      );
-    if (!password) return Alert.alert("Validation", "Please enter a password");
-    if (password.length < 6)
-      return Alert.alert(
-        "Validation",
-        "Password must be at least 6 characters",
-      );
-    if (password !== confirmPassword)
-      return Alert.alert("Validation", "Passwords do not match");
+  const go = (s: Step) => { setError(null); setStep(s); };
 
-    setLoading(true);
-    try {
-      const submitEmail = email.trim();
+  // Done (or skipped the last steps) → into the app
+  const finish = () => setOnboardingPending(false);
 
-      const result = await AuthService.signupWithEmail(
-        submitEmail,
-        password,
-        fullName.trim(),
-      );
+  // Leaving half-way through after the code was confirmed still signs you in
+  useEffect(() => () => setOnboardingPending(false), []);
 
-      if (!result.success) {
-        Alert.alert("Signup Failed", result.error || "An error occurred");
-        return;
-      }
-
-      // Auto-login successful (Confirmations OFF) -> Send to LinkPhone to capture number
-      if (result.success && result.data) {
-        (navigation.replace as any)("LinkPhone");
-        return;
-      }
-
-      // OTP generated and sent (Confirmations ON) -> Push to Verify Screen
-      if (result.success && !result.data) {
-        Alert.alert("Check Your Email!", "We sent you a verification code.", [
-          {
-            text: "Enter Code",
-            onPress: () =>
-              navigation.navigate("Verify", { identifier: submitEmail }),
-          },
-        ]);
-        return;
-      }
-    } catch (error) {
-      Alert.alert("Error", "An unexpected error occurred. Please try again.");
-    } finally {
-      setLoading(false);
+  const back = () => {
+    if (step === "details") { navigation.goBack(); return true; }
+    if (step === "code") { go("details"); return true; }
+    if (step === "password") {
+      Alert.alert("Skip the password?", "You can still log in with a code sent to your phone, and set a password later in Profile.", [
+        { text: "Set password", style: "cancel" },
+        { text: "Skip", onPress: () => go("email") },
+      ]);
+      return true;
     }
+    if (step === "email") { go("password"); return true; }
+    go("email");
+    return true;
+  };
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", back);
+    return () => sub.remove();
+  }, [step]);
+
+  // 1 → send code
+  const sendCode = async () => {
+    if (name.trim().length < 2) { setError("Please enter your name."); return; }
+    if (!validNgPhone(phone)) { setError("Enter a valid Nigerian phone number, e.g. 0803 123 4567."); return; }
+    setBusy(true); setError(null);
+    const res = await AuthService.sendPhoneCode(phone, { create: true, fullName: name.trim() });
+    setBusy(false);
+    if (!res.success) { setError(res.error || "Couldn't send the code."); return; }
+    AsyncStorage.setItem("global_name", name.trim()).catch(() => {});
+    setCode(""); setSentAt(Date.now());
+    go("code");
   };
 
-  const handleGoogleAuth = async () => {
-    setGoogleLoading(true);
-    try {
-      const result = await AuthService.loginWithGoogle();
-      if (!result.success && result.error !== "Google sign-in was cancelled.") {
-        Alert.alert(
-          "Google Auth Error",
-          result.error || "Could not connect to Google.",
-        );
-      } else if (result.success) {
-        // --- PHONE INTERCEPTION CHECK FOR GOOGLE SIGNUP ---
-        const session = await AuthService.getCurrentSession();
-        const currentUser = session?.user;
+  // 2 → verify code (signs in, but stays on these screens)
+  const verify = async (value = code) => {
+    if (value.length !== 6) return;
+    setBusy(true); setError(null);
+    setOnboardingPending(true);
+    const res = await AuthService.verifyPhoneCode(phone, value);
+    setBusy(false);
+    if (!res.success) { setOnboardingPending(false); setError(res.error || "That code didn't work."); return; }
+    // Keep the name on the account (an existing account keeps its own name)
+    if (res.data?.user?.full_name === "Unknown User") AuthService.updateProfile(name.trim()).catch(() => {});
+    go("password");
+  };
 
-        if (!currentUser?.phone) {
-          (navigation.replace as any)("LinkPhone");
+  // 3 → password
+  const savePassword = async () => {
+    if (password.length < 6) { setError("Use at least 6 characters."); return; }
+    setBusy(true); setError(null);
+    const res = await AuthService.setPassword(password);
+    setBusy(false);
+    if (!res.success) { setError(res.error || "Couldn't save your password."); return; }
+    go("email");
+  };
+
+  // 4 → optional email
+  const saveEmail = async () => {
+    if (!email.trim()) { go("theme"); return; }
+    if (!AuthService.isEmail(email)) { setError("That email doesn't look right."); return; }
+    setBusy(true); setError(null);
+    const res = await AuthService.addEmail(email);
+    setBusy(false);
+    if (!res.success) { setError(res.error || "Couldn't connect that email."); return; }
+    Alert.alert("Check your inbox", `We sent a confirmation link to ${email.trim()}. Tap it to finish connecting your email.`);
+    go("theme");
+  };
+
+  const idx = ORDER.indexOf(step);
+  const stepProps = { step: idx, steps: ORDER.length, onBack: () => back() };
+
+  if (step === "details") {
+    return (
+      <AuthScreen
+        {...stepProps}
+        title="Create your account"
+        subtitle="Enter your name and phone number. We'll text you a code to confirm it's you."
+        footer={
+          <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center", marginTop: 16 }}>
+            <Text style={{ fontFamily: "DMSans_400Regular", fontSize: 14, color: A.sub }}>Already have an account? </Text>
+            <TextButton title="Log in" onPress={() => navigation.replace("Login")} />
+          </View>
         }
-      }
-    } catch (error) {
-      Alert.alert("Google Auth Error", "An unexpected error occurred.");
-    } finally {
-      setGoogleLoading(false);
-    }
-  };
+      >
+        <Label>Your name</Label>
+        <Field icon="user" value={name} onChangeText={setName} placeholder="e.g. Tunde Bakare" autoCapitalize="words" autoComplete="name" textContentType="name" autoFocus />
+        <Label>Phone number</Label>
+        <PhoneField value={phone} onChangeText={setPhone} onSubmitEditing={sendCode} />
+        <ErrorText>{error}</ErrorText>
+        <PrimaryButton title="Send code" onPress={sendCode} loading={busy} disabled={!name.trim() || !phone.trim()} />
+        <Text style={{ fontFamily: "DMSans_400Regular", fontSize: 12, color: A.sub, textAlign: "center", marginTop: 14, lineHeight: 18 }}>
+          By continuing you agree to Strompulse's Terms and Privacy Policy. Standard SMS rates may apply.
+        </Text>
+      </AuthScreen>
+    );
+  }
 
-  const isFormValid =
-    fullName.trim() &&
-    email.trim() &&
-    password &&
-    password === confirmPassword &&
-    password.length >= 6;
+  if (step === "code") {
+    return (
+      <AuthScreen {...stepProps} title="Enter the code" subtitle={`We sent a 6-digit code by SMS to ${prettyPhone(phone)}.`}>
+        <CodeInput value={code} onChange={(v) => { setCode(v); setError(null); }} onComplete={verify} error={!!error} />
+        <ErrorText>{error}</ErrorText>
+        <PrimaryButton title="Confirm" onPress={() => verify()} loading={busy} disabled={code.length !== 6} />
+        <View style={{ marginTop: 18 }}>
+          <ResendTimer resetKey={sentAt} onResend={async () => {
+            const r = await AuthService.sendPhoneCode(phone, { create: true, fullName: name.trim() });
+            if (!r.success) setError(r.error || "Couldn't resend the code.");
+          }} />
+        </View>
+        <TextButton title="Wrong number? Change it" color={A.sub} onPress={() => go("details")} />
+      </AuthScreen>
+    );
+  }
 
+  if (step === "password") {
+    return (
+      <AuthScreen {...stepProps} title="Create a password" subtitle="You'll use your phone number and this password to log in.">
+        <Label>Password</Label>
+        <Field icon="lock" secure value={password} onChangeText={setPassword} placeholder="At least 6 characters" autoComplete="password-new" textContentType="newPassword" autoFocus onSubmitEditing={savePassword} />
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 10 }}>
+          <Feather name={password.length >= 6 ? "check-circle" : "circle"} size={14} color={password.length >= 6 ? A.green : A.sub} />
+          <Text style={{ fontFamily: "DMSans_500Medium", fontSize: 12.5, color: password.length >= 6 ? A.green : A.sub }}>At least 6 characters</Text>
+        </View>
+        <ErrorText>{error}</ErrorText>
+        <PrimaryButton title="Continue" onPress={savePassword} loading={busy} disabled={password.length < 6} />
+      </AuthScreen>
+    );
+  }
+
+  if (step === "email") {
+    return (
+      <AuthScreen {...stepProps} title="Add your email" subtitle="Optional — it helps you get back into your account if you lose your number.">
+        <Label>Email (optional)</Label>
+        <Field icon="mail" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" onSubmitEditing={saveEmail} />
+        <ErrorText>{error}</ErrorText>
+        <PrimaryButton title={email.trim() ? "Connect email" : "Continue"} onPress={saveEmail} loading={busy} />
+        <TextButton title="Skip for now" color={A.sub} onPress={() => go("theme")} />
+      </AuthScreen>
+    );
+  }
+
+  // theme
   return (
-    <View style={styles.container}>
-      <StatusBar
-        barStyle="dark-content"
-        backgroundColor="transparent"
-        translucent
-      />
-
-      <SafeAreaView style={styles.safeArea}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          style={styles.keyboardAvoidingView}
-        >
-          <ScrollView
-            contentContainerStyle={styles.scrollContainer}
-            showsVerticalScrollIndicator={false}
-            bounces={false}
-          >
-            <View style={styles.header}>
-              <TouchableOpacity
-                onPress={() => navigation.navigate("Welcome")}
-                style={styles.backButton}
-                hitSlop={{ top: 15, bottom: 15, left: 15, right: 15 }}
-              >
-                <MaterialIcons
-                  name="arrow-back-ios"
-                  size={20}
-                  color={THEME.textPrimary}
-                />
-              </TouchableOpacity>
-              
-              <Image 
-                source={require("../../assets/images/strompulselogo.png")} 
-                style={styles.headerLogo} 
-              />
-            </View>
-
-            <View style={styles.contentContainer}>
-              <View style={styles.titleContainer}>
-                <Text style={styles.title}>Create Account</Text>
-                <Text style={styles.subtitle}>
-                  Join Strompulse to monitor the grid.
-                </Text>
-              </View>
-
-              <View style={styles.formContainer}>
-                <View style={styles.inputWrapper}>
-                  <MaterialIcons
-                    name="person-outline"
-                    size={22}
-                    color={THEME.textSecondary}
-                    style={styles.inputIcon}
-                  />
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Full Name"
-                    placeholderTextColor={THEME.textSecondary}
-                    value={fullName}
-                    onChangeText={setFullName}
-                    editable={!loading}
-                  />
+    <AuthScreen
+      {...stepProps}
+      title="Choose your look"
+      subtitle="Pick a theme. You can change it any time in Profile."
+      footer={
+        <>
+          <PrimaryButton title="Start using Strompulse" onPress={finish} />
+          <TextButton title="Skip" color={A.sub} onPress={finish} />
+        </>
+      }
+    >
+      <View style={{ gap: 12 }}>
+        {THEMES.map((t) => {
+          const on = themeMode === t.mode;
+          return (
+            <TouchableOpacity key={t.mode} activeOpacity={0.85} onPress={() => setThemeMode(t.mode)}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 12, borderRadius: 20, borderWidth: 2, borderColor: on ? A.green : A.line, backgroundColor: on ? A.greenSoft : "#FFF" }}>
+                {/* mini preview */}
+                <View style={{ width: 64, height: 64, borderRadius: 14, backgroundColor: t.bg, padding: 8, justifyContent: "space-between" }}>
+                  <View style={{ height: 8, width: 30, borderRadius: 4, backgroundColor: t.fg, opacity: 0.85 }} />
+                  <View style={{ height: 22, borderRadius: 6, backgroundColor: t.card }} />
                 </View>
-
-                <View style={styles.inputWrapper}>
-                  <MaterialIcons
-                    name="mail-outline"
-                    size={22}
-                    color={THEME.textSecondary}
-                    style={styles.inputIcon}
-                  />
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Email Address"
-                    placeholderTextColor={THEME.textSecondary}
-                    value={email}
-                    onChangeText={(text) => setEmail(text.toLowerCase())}
-                    editable={!loading}
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                  />
+                <View style={{ flex: 1 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                    <Feather name={t.icon} size={15} color={A.ink} />
+                    <Text style={{ fontFamily: "DMSans_700Bold", fontSize: 16, color: A.ink }}>{t.label}</Text>
+                  </View>
+                  <Text style={{ fontFamily: "DMSans_400Regular", fontSize: 13, color: A.sub, marginTop: 2 }}>{t.desc}</Text>
                 </View>
-
-                <View style={styles.inputWrapper}>
-                  <MaterialIcons
-                    name="lock-outline"
-                    size={22}
-                    color={THEME.textSecondary}
-                    style={styles.inputIcon}
-                  />
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Password (min 6 chars)"
-                    placeholderTextColor={THEME.textSecondary}
-                    value={password}
-                    onChangeText={setPassword}
-                    editable={!loading}
-                    secureTextEntry={!showPassword}
-                  />
-                  <TouchableOpacity
-                    onPress={() => setShowPassword(!showPassword)}
-                  >
-                    <MaterialIcons
-                      name={showPassword ? "visibility" : "visibility-off"}
-                      size={22}
-                      color={THEME.textSecondary}
-                    />
-                  </TouchableOpacity>
+                <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: on ? A.green : A.line, backgroundColor: on ? A.green : "transparent", justifyContent: "center", alignItems: "center" }}>
+                  {on && <Feather name="check" size={14} color="#FFF" />}
                 </View>
-
-                <View style={styles.inputWrapper}>
-                  <MaterialIcons
-                    name="lock-outline"
-                    size={22}
-                    color={THEME.textSecondary}
-                    style={styles.inputIcon}
-                  />
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Confirm Password"
-                    placeholderTextColor={THEME.textSecondary}
-                    value={confirmPassword}
-                    onChangeText={setConfirmPassword}
-                    editable={!loading}
-                    secureTextEntry={!showConfirmPassword}
-                  />
-                </View>
-
-                {confirmPassword && password !== confirmPassword && (
-                  <Text style={styles.errorText}>Passwords do not match</Text>
-                )}
               </View>
-
-              <TouchableOpacity
-                style={[
-                  styles.createButton,
-                  !isFormValid && styles.createButtonDisabled,
-                ]}
-                onPress={handleSignup}
-                disabled={!isFormValid || loading || googleLoading}
-                activeOpacity={0.8}
-              >
-                {loading ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.createButtonText}>Create Account</Text>
-                )}
-              </TouchableOpacity>
-
-              <View style={styles.dividerContainer}>
-                <View style={styles.dividerLine} />
-                <Text style={styles.dividerText}>OR</Text>
-                <View style={styles.dividerLine} />
-              </View>
-
-              <TouchableOpacity
-                style={styles.googleButton}
-                onPress={handleGoogleAuth}
-                disabled={loading || googleLoading}
-                activeOpacity={0.8}
-              >
-                {googleLoading ? (
-                  <ActivityIndicator size="small" color={THEME.textPrimary} />
-                ) : (
-                  <>
-                    <AntDesign
-                      name="google"
-                      size={20}
-                      color={THEME.textPrimary}
-                      style={{ marginRight: 12 }}
-                    />
-                    <Text style={styles.googleButtonText}>
-                      Continue with Google
-                    </Text>
-                  </>
-                )}
-              </TouchableOpacity>
-
-              <View style={styles.signInContainer}>
-                <Text style={styles.signInText}>Already have an account? </Text>
-                <TouchableOpacity
-                  onPress={() => navigation.navigate("Login")}
-                  disabled={loading}
-                >
-                  <Text style={styles.signInLink}>Log in</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-    </View>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    </AuthScreen>
   );
 };
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: THEME.background,
-  },
-  safeArea: { flex: 1 },
-  keyboardAvoidingView: { flex: 1 },
-  scrollContainer: { flexGrow: 1 },
-  header: { 
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 24, 
-    paddingTop: Platform.OS === "ios" ? 10 : 30, 
-    paddingBottom: 10 
-  },
-  backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: THEME.inputBg,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingLeft: 6, 
-  },
-  headerLogo: {
-    width: 44, 
-    height: 44,
-    resizeMode: "contain",
-  },
-  contentContainer: {
-    flex: 1,
-    paddingHorizontal: 32,
-    justifyContent: "center",
-    paddingBottom: 40,
-  },
-  titleContainer: { marginBottom: 32, alignItems: "flex-start" },
-  title: {
-    fontSize: 38,
-    fontFamily: "Sora_800ExtraBold",
-    color: THEME.textPrimary,
-    letterSpacing: -0.5,
-    marginBottom: 8,
-  },
-  subtitle: { 
-    fontSize: 16, 
-    color: THEME.textSecondary, 
-    fontFamily: "Sora_500Medium" 
-  },
-  formContainer: { gap: 16, marginBottom: 24 },
-  inputWrapper: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: THEME.inputBg,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: THEME.border,
-    paddingHorizontal: 16,
-    paddingVertical: 18,
-  },
-  inputIcon: { marginRight: 12 },
-  input: {
-    flex: 1,
-    fontSize: 16,
-    fontFamily: "Sora_500Medium",
-    color: THEME.textPrimary,
-    padding: 0,
-  },
-  errorText: {
-    color: THEME.error,
-    fontSize: 13,
-    fontFamily: "Sora_500Medium",
-    marginTop: -8,
-    marginLeft: 4,
-  },
-  createButton: {
-    backgroundColor: THEME.success,
-    width: "100%",
-    paddingVertical: 18,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: THEME.success,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  createButtonDisabled: {
-    backgroundColor: "#A7F3D0",
-    shadowOpacity: 0,
-    elevation: 0,
-  },
-  createButtonText: { 
-    fontSize: 18, 
-    fontFamily: "Sora_700Bold", 
-    color: "#FFFFFF" 
-  },
-  dividerContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginVertical: 24,
-  },
-  dividerLine: { flex: 1, height: 1, backgroundColor: THEME.border },
-  dividerText: {
-    color: THEME.textSecondary,
-    paddingHorizontal: 16,
-    fontSize: 13,
-    fontFamily: "Sora_600SemiBold",
-  },
-  googleButton: {
-    backgroundColor: THEME.background,
-    borderWidth: 1,
-    borderColor: THEME.border,
-    width: "100%",
-    paddingVertical: 18,
-    borderRadius: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  googleButtonText: {
-    fontSize: 16,
-    fontFamily: "Sora_700Bold",
-    color: THEME.textPrimary,
-  },
-  signInContainer: {
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    marginTop: 32,
-  },
-  signInText: { 
-    fontSize: 15, 
-    color: THEME.textSecondary, 
-    fontFamily: "Sora_500Medium" 
-  },
-  signInLink: { 
-    fontSize: 15, 
-    fontFamily: "Sora_700Bold", 
-    color: THEME.success 
-  },
-});
 
 export default SignupScreen;

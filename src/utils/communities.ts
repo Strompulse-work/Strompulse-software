@@ -12,7 +12,10 @@ import { getMyUserId } from "./chat";
 // Types
 // ---------------------------------------------------------------------------------------------
 export type CommunityTier = "region" | "city" | "district" | "neighbourhood" | "street" | "place";
-export type PostCategory = "electricity" | "security" | "safety";
+// Anything people talk about in Nigeria — not only power, security and safety
+export type PostCategory =
+  | "general" | "electricity" | "security" | "safety" | "sports" | "music" | "politics"
+  | "entertainment" | "business" | "tech" | "education" | "religion";
 export type PostTag = "update" | "question" | "alert" | "tip";
 export type FeedMode = "joined" | "other" | "community" | "user" | "saved";
 export type FeedSort = "new" | "top" | "hot";
@@ -103,9 +106,18 @@ export const TIER_ICON: Record<CommunityTier, string> = {
 };
 
 export const CATEGORIES: { id: PostCategory; label: string; icon: string; color: string; bgLight: string; bgDark: string }[] = [
+  { id: "general", label: "General", icon: "message-circle", color: "#10BE7E", bgLight: "#E3F7EE", bgDark: "rgba(16,190,126,0.15)" },
   { id: "electricity", label: "Electricity", icon: "zap", color: "#F59E0B", bgLight: "#FEF3C7", bgDark: "rgba(245,158,11,0.15)" },
   { id: "security", label: "Security", icon: "shield", color: "#3B82F6", bgLight: "#EFF6FF", bgDark: "rgba(59,130,246,0.15)" },
   { id: "safety", label: "Safety", icon: "heart", color: "#EF4444", bgLight: "#FEE2E2", bgDark: "rgba(239,68,68,0.15)" },
+  { id: "sports", label: "Sports", icon: "award", color: "#0EA5E9", bgLight: "#E0F2FE", bgDark: "rgba(14,165,233,0.15)" },
+  { id: "music", label: "Music", icon: "music", color: "#EC4899", bgLight: "#FCE7F3", bgDark: "rgba(236,72,153,0.15)" },
+  { id: "politics", label: "Politics", icon: "flag", color: "#8B5CF6", bgLight: "#EDE9FE", bgDark: "rgba(139,92,246,0.15)" },
+  { id: "entertainment", label: "Entertainment", icon: "film", color: "#F97316", bgLight: "#FFEDD5", bgDark: "rgba(249,115,22,0.15)" },
+  { id: "business", label: "Business", icon: "briefcase", color: "#14B8A6", bgLight: "#CCFBF1", bgDark: "rgba(20,184,166,0.15)" },
+  { id: "tech", label: "Tech", icon: "cpu", color: "#6366F1", bgLight: "#E0E7FF", bgDark: "rgba(99,102,241,0.15)" },
+  { id: "education", label: "Education", icon: "book-open", color: "#84CC16", bgLight: "#ECFCCB", bgDark: "rgba(132,204,22,0.15)" },
+  { id: "religion", label: "Faith", icon: "sun", color: "#EAB308", bgLight: "#FEF9C3", bgDark: "rgba(234,179,8,0.15)" },
 ];
 export const categoryMeta = (c: PostCategory) => CATEGORIES.find((x) => x.id === c) || CATEGORIES[0];
 
@@ -506,6 +518,32 @@ export async function joinCommunity(c: Community): Promise<{ id: string; member_
   return { id, member_count: Number(data) || 0 };
 }
 
+/**
+ * Posts that aren't for one city go to the nationwide "Nigeria" community (created on first use).
+ * Posting there joins it quietly, so anyone can post about anything without picking a community.
+ */
+export const NIGERIA_COMMUNITY: Community = {
+  key: "country-ng", name: "Nigeria", tier: "region", lat: 9.082, lng: 8.6753,
+  country: "Nigeria", country_code: "NG", member_count: 0, post_count: 0, is_member: false,
+} as Community;
+let nigeriaId: string | null = null;
+export async function ensureNigeriaCommunity(): Promise<string> {
+  if (nigeriaId) return nigeriaId;
+  const id = await ensureCommunity(NIGERIA_COMMUNITY);
+  try { await supabase.rpc("join_community", { p_id: id }); } catch {}
+  nigeriaId = id;
+  return id;
+}
+
+/** Text typed in "What's on your mind?" → a title (first line) and the rest as details. */
+export function splitPostText(text: string, hasMedia: boolean): { title: string; body: string } {
+  const t = text.trim();
+  if (!t) return { title: hasMedia ? "📷 Photo" : "", body: "" };
+  const [first, ...rest] = t.split(/\n+/);
+  if (first.length <= 150) return { title: first.length >= 3 ? first : `${first} 💬`, body: rest.join("\n").trim() };
+  return { title: `${first.slice(0, 147).trimEnd()}…`, body: t };
+}
+
 export async function leaveCommunity(id: string): Promise<number> {
   const { data, error } = await supabase.rpc("leave_community", { p_id: id });
   if (error) throw error;
@@ -785,7 +823,8 @@ export async function setHomeCommunity(c: Community): Promise<Community> {
 
 /** Best guess for "where I live": the closest estate/neighbourhood, else district, else city. */
 export function suggestHomeCommunity(nearby: Community[]): Community | null {
-  const order: CommunityTier[] = ["neighbourhood", "district", "city"];
+  // Communities are cities only
+  const order: CommunityTier[] = ["city"];
   for (const t of order) {
     const list = nearby.filter((c) => c.tier === t).sort((a, b) => (a.distance_km ?? 99) - (b.distance_km ?? 99));
     if (list.length) return list[0];

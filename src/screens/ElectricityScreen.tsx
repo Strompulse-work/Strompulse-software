@@ -4,8 +4,9 @@ import React, { useState, useEffect, useRef } from "react";
 import {
   Platform, StatusBar, RefreshControl, View, Animated, Keyboard,
   TextInput, ActivityIndicator, Image, SafeAreaView, Dimensions,
-  Modal, TouchableOpacity, ScrollView, Alert, Switch, KeyboardAvoidingView
+  Modal, TouchableOpacity, ScrollView, Alert, Switch, KeyboardAvoidingView, Linking
 } from "react-native";
+import PulseRings from "../components/PulseRings";
 import { XStack, YStack, Text as TText } from "tamagui";
 import { Feather, Ionicons } from "@expo/vector-icons";
 import Svg, { Rect, Text as SvgText, Line } from "react-native-svg";
@@ -15,6 +16,8 @@ import { FreshHeader, Title, SeeAll, GlowCard, PillButton, Segmented, Pill, Radi
 import {
   MapPin, CaretDown, CaretUp, CaretRight, House, SquaresFour, ChartBar, Lightning, LightningSlash, MagnifyingGlass, X, Clock, Trash,
   NotePencil, Plus, TrendUp, Question, CheckCircle, ArrowRight, UsersThree, NavigationArrow, PushPin,
+  ArrowsOut, Buildings, GraduationCap, Bed,
+  WhatsappLogo, EnvelopeSimple,
 } from "phosphor-react-native";
 import { useAllGridDevices, parseStromTimestamp, computeHistoryAnalytics, formatDurationShort } from "../hooks/useDeviceData";
 import ZoneAnalytics from "../components/ZoneAnalytics";
@@ -29,10 +32,21 @@ import { notifyNotificationsChanged } from "../utils/notificationCenter";
 import { syncHomePowerSubscription } from "../utils/homePower";
 
 const { height, width } = Dimensions.get("window");
-// Map height chosen so the whole Home tab (city, tabs, home address, map, hardware card) fits on one screen
-const HOME_MAP_HEIGHT = Math.max(240, Math.min(460, height - 590)); // room for the bigger home card
-// On short screens the search-result card covers the whole map and uses a tighter layout
-const COMPACT_RESULT_CARD = HOME_MAP_HEIGHT < 380;
+// The Electricity tab fits on one screen: the map takes whatever room is left above the tab bar.
+// Room kept at the bottom so nothing hides behind the floating tab bar.
+const TAB_BAR_SPACE = Platform.OS === "ios" ? 84 : 106;
+// On short screens the search-result card on the map uses a tighter layout
+const COMPACT_RESULT_CARD = height < 800;
+// A searched place further than this from every sensor is "out of Strompulse coverage"
+const COVERAGE_KM = 3;
+const STROMPULSE_WHATSAPP = "2348136334468";
+const STROMPULSE_EMAIL = "strompulse.de@gmail.com";
+const COMMUNITY_FILTERS: Array<{ key: "all" | "estate" | "campus" | "hostel"; label: string; icon: any }> = [
+  { key: "all", label: "All", icon: SquaresFour },
+  { key: "estate", label: "Estates", icon: Buildings },
+  { key: "campus", label: "Campuses", icon: GraduationCap },
+  { key: "hostel", label: "Hostels", icon: Bed },
+];
 const MAX_TRUSTED_GAP_MS = 4 * 60 * 60 * 1000;
 const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -288,7 +302,7 @@ const SyncNotice = ({ visible, T }: { visible: boolean; T: FreshTokens }) => {
   return (
     <Animated.View pointerEvents="none" style={{ position: "absolute", top: 120, alignSelf: "center", zIndex: 200, opacity: fadeAnim, backgroundColor: T.nav, paddingVertical: 11, paddingHorizontal: 18, borderRadius: 20, flexDirection: "row", alignItems: "center" }}>
       <ActivityIndicator size="small" color={T.accent} style={{ marginRight: 10 }} />
-      <TText fontFamily={F.m} fontSize={12.5} color="#FFFFFF">Updating city grid…</TText>
+      <TText fontFamily={F.m} fontSize={12.5} color="#FFFFFF">Updating live power…</TText>
     </Animated.View>
   );
 };
@@ -303,6 +317,12 @@ const ElectricityScreen = ({ navigation }: any) => {
   // Home (your home + explore the map) · Communities (every StromPulse area in the city)
   const [activeTab, setActiveTab] = useState<"map" | "areas">("map");
   const [areaSearchQuery, setAreaSearchQuery] = useState("");
+  const [communityFilter, setCommunityFilter] = useState<"all" | "estate" | "campus" | "hostel">("all");
+  const [isFullMapVisible, setIsFullMapVisible] = useState(false);
+  const searchInputRef = useRef<TextInput>(null);
+  // Goes up every time the tab is opened → replays the 5-second animations
+  const [focusCount, setFocusCount] = useState(0);
+  useFocusEffect(React.useCallback(() => { setFocusCount((n) => n + 1); }, []));
   const scrollRef = useRef<ScrollView>(null);
   const searchYRef = useRef(0);
   const mapTabYRef = useRef(0);
@@ -540,16 +560,17 @@ const ElectricityScreen = ({ navigation }: any) => {
         if (loc) { lat = loc.lat; lng = loc.lng; }
       } catch (e) {} finally { setSessionToken(uuidv4()); }
     }
-    if (lat && lng && !isInsideCity(lat, lng, selectedCity)) {
-      Alert.alert("Outside coverage", `That address is outside ${selectedCity}. Please search within ${selectedCity}.`);
-      return;
+    // Too far from every sensor (or outside the city) → "Out of Strompulse coverage" with
+    // Message Strompulse / Send email to request a device
+    let outOfCoverage = !!(lat && lng && !isInsideCity(lat, lng, selectedCity));
+    if (lat && lng && !areaId && !outOfCoverage) {
+      const nearest = getNearestNode(lat, lng, cityGridItems);
+      if (!nearest || getDistanceFromLatLonInKm(lat, lng, nearest.lat, nearest.lng) > COVERAGE_KM) outOfCoverage = true;
+      else areaId = nearest.id;
     }
-    if (lat && lng && !areaId) {
-      const nearest = getNearestNode(lat, lng, cityGridItems.length ? cityGridItems : gridItems);
-      if (nearest) areaId = nearest.id;
-    }
-    setSelectedAreaId(areaId);
-    const chosen = { ...item, lat, lng };
+    if (!lat || !lng) { if (!areaId) outOfCoverage = true; }
+    setSelectedAreaId(outOfCoverage ? null : areaId);
+    const chosen = { ...item, lat, lng, outOfCoverage, finalStatusText: outOfCoverage ? "Out of Strompulse coverage" : item.finalStatusText };
     setSelectedSearchItem(chosen);
     // Privacy: never zoom to the searched place. The map stays on the city view and a large
     // status card covers it, so device locations and coverage circles are never revealed.
@@ -596,7 +617,7 @@ const ElectricityScreen = ({ navigation }: any) => {
 
   const selectedAreaData = selectedAreaId ? gridItems.find((i) => i.id === selectedAreaId) : null;
   // While a search result is shown, the card covers the map and coverage/markers are hidden
-  const searchCardVisible = !!selectedSearchItem && !!selectedAreaData;
+  const searchCardVisible = !!selectedSearchItem && (!!selectedAreaData || !!selectedSearchItem.outOfCoverage);
   const showSearchDropdown = isMapSearchFocused && !selectedSearchItem && (mapSearchQuery.length > 0 || !!recentMapSearch);
 
   const statusColor = (item: any) => item?.isChecking ? T.warn : item?.outOfCoverage ? T.sub : item?.isPartial ? T.warn : item?.isOnline ? T.accent : T.danger;
@@ -620,6 +641,55 @@ const ElectricityScreen = ({ navigation }: any) => {
 
   const openHomeAnalytics = () => { setHomeModalTab("analytics"); setIsLocModalVisible(true); };
 
+  // ---------- out of coverage (place too far from any StromPulse sensor, or outside the city) ----------
+  const coverageText = (place: string) =>
+    `Hello Strompulse, I'd like electricity monitoring in my area: ${place}, ${selectedCity}. Please can I request a device?`;
+  const messageStrompulse = (place: string) => {
+    const text = encodeURIComponent(coverageText(place));
+    Linking.openURL(`whatsapp://send?phone=${STROMPULSE_WHATSAPP}&text=${text}`)
+      .catch(() => Linking.openURL(`https://wa.me/${STROMPULSE_WHATSAPP}?text=${text}`))
+      .catch(() => {});
+  };
+  const emailStrompulse = (place: string) =>
+    Linking.openURL(`mailto:${STROMPULSE_EMAIL}?subject=${encodeURIComponent(`Device request: ${place}`)}&body=${encodeURIComponent(coverageText(place))}`).catch(() =>
+      Alert.alert("No email app", `Email us at ${STROMPULSE_EMAIL}`)
+    );
+  const CoverageCard = ({ place, compact }: { place: string; compact?: boolean }) => (
+    <YStack alignItems="center" paddingHorizontal={16} paddingVertical={compact ? 12 : 16}>
+      <Bubble size={compact ? 38 : 44} bg={T.accentSoft}><MapPin size={compact ? 18 : 21} color={T.accentText} weight="fill" /></Bubble>
+      <TText marginTop={8} fontFamily={F.b} fontSize={15} color={T.ink} textAlign="center">Out of Strompulse coverage</TText>
+      <TText marginTop={3} fontFamily={F.r} fontSize={12.5} color={T.sub} textAlign="center" lineHeight={17}>
+        Message Strompulse or send an email to request a device.
+      </TText>
+      <XStack marginTop={12} gap={8} justifyContent="center">
+        <TouchableOpacity activeOpacity={0.85} onPress={() => messageStrompulse(place)}>
+          <XStack height={36} paddingHorizontal={14} borderRadius={18} alignItems="center" gap={6} overflow="hidden">
+            <GradientFill radius={18} />
+            <WhatsappLogo size={15} color="#FFFFFF" weight="fill" />
+            <TText fontFamily={F.b} fontSize={12.5} color="#FFFFFF">Message Strompulse</TText>
+          </XStack>
+        </TouchableOpacity>
+        <TouchableOpacity activeOpacity={0.85} onPress={() => emailStrompulse(place)}>
+          <XStack height={36} paddingHorizontal={14} borderRadius={18} alignItems="center" gap={6} borderWidth={1.2} borderColor={T.accent} backgroundColor={T.card}>
+            <EnvelopeSimple size={15} color={T.accentText} weight="bold" />
+            <TText fontFamily={F.b} fontSize={12.5} color={T.accentText}>Send email</TText>
+          </XStack>
+        </TouchableOpacity>
+      </XStack>
+    </YStack>
+  );
+
+  const mapMarkers = cityGridItems.map((item) => ({ id: item.id, title: item.name, connectionState: item.connectionState, latitude: item.lat, longitude: item.lng }));
+  const openZone = (id: string) => {
+    const tapped = gridItems.find((i) => i.id === id);
+    if (tapped) navigation.navigate("CommunityZonesScreen", { areaId: tapped.id, areaName: tapped.name, isOnline: tapped.isOnline, uptime: tapped.uptime });
+  };
+
+  // Communities list: All · Estates · Campuses · Hostels
+  const communityList = cityGridItems
+    .filter((i) => communityFilter === "all" || i.type === communityFilter)
+    .filter((i) => i.name.toLowerCase().includes(areaSearchQuery.toLowerCase().trim()));
+
   return (
     <YStack flex={1} backgroundColor={T.page}>
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
@@ -628,49 +698,45 @@ const ElectricityScreen = ({ navigation }: any) => {
       <SafeAreaView style={{ flex: 1 }}>
         <FreshHeader onMenu={() => toggleSidebar(true)} />
 
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView
-          ref={scrollRef}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingBottom: 140, paddingHorizontal: 18 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={T.accent} />}
-        >
-          {/* City — outlined box with "SELECT YOUR CITY" sitting on the border */}
-          <YStack zIndex={10000} marginTop={14}>
-            <TouchableOpacity activeOpacity={0.85} onPress={() => setIsCityDropdownOpen(!isCityDropdownOpen)}>
-              <XStack borderWidth={1.5} borderColor={T.accent} borderRadius={18} height={58} paddingHorizontal={16} alignItems="center" gap={10} backgroundColor={T.card}>
-                <MapPin size={20} color={T.accentText} weight="regular" />
-                <TText flex={1} fontFamily={F.m} fontSize={17} color={T.ink}>{selectedCity}</TText>
-                <Bubble size={30} bg={T.accentSoft}>{isCityDropdownOpen ? <CaretUp size={14} color={T.accentText} weight="bold" /> : <CaretDown size={14} color={T.accentText} weight="bold" />}</Bubble>
-              </XStack>
-              <YStack position="absolute" top={-9} left={14} paddingHorizontal={6} backgroundColor={T.page}>
-                <TText fontFamily={F.m} fontSize={11} color={T.ink} letterSpacing={0.6}>SELECT YOUR CITY</TText>
-              </YStack>
-            </TouchableOpacity>
-            {isCityDropdownOpen && (
-              <YStack position="absolute" top={66} left={0} right={0} backgroundColor={T.card} borderRadius={20} paddingHorizontal={16} zIndex={10001} {...T.shadow} borderWidth={1} borderColor={T.line}>
-                {CITIES.map((city: any, idx: number) => {
-                  const on = selectedCity === city.name;
-                  return (
-                    <TouchableOpacity key={idx} disabled={!city.available} onPress={() => { setSelectedCity(city.name); setIsCityDropdownOpen(false); }}>
-                      <XStack alignItems="center" gap={12} paddingVertical={15} borderTopWidth={idx ? 1 : 0} borderTopColor={T.line} opacity={city.available ? 1 : 0.5}>
-                        <Radio on={on} />
-                        <TText flex={1} fontFamily={on ? F.b : F.m} fontSize={15} color={T.ink}>{city.name}</TText>
-                        {!city.available && <TText fontFamily={F.r} fontSize={12} color={T.sub}>Coming soon</TText>}
-                      </XStack>
-                    </TouchableOpacity>
-                  );
-                })}
-              </YStack>
-            )}
-          </YStack>
+        {/* Everything fits on one screen — no page scrolling. Only the communities box scrolls inside itself. */}
+        <YStack flex={1} paddingHorizontal={18} paddingBottom={TAB_BAR_SPACE}>
+          {/* City — outlined box with "SELECT YOUR CITY" sitting on the border (hidden while searching) */}
+          {!isMapSearchFocused && (
+            <YStack zIndex={10000} marginTop={12}>
+              <TouchableOpacity activeOpacity={0.85} onPress={() => setIsCityDropdownOpen(!isCityDropdownOpen)}>
+                <XStack borderWidth={1.5} borderColor={T.accent} borderRadius={18} height={52} paddingHorizontal={16} alignItems="center" gap={10} backgroundColor={T.card}>
+                  <MapPin size={19} color={T.accentText} weight="regular" />
+                  <TText flex={1} fontFamily={F.m} fontSize={16.5} color={T.ink}>{selectedCity}</TText>
+                  <Bubble size={28} bg={T.accentSoft}>{isCityDropdownOpen ? <CaretUp size={13} color={T.accentText} weight="bold" /> : <CaretDown size={13} color={T.accentText} weight="bold" />}</Bubble>
+                </XStack>
+                <YStack position="absolute" top={-9} left={14} paddingHorizontal={6} backgroundColor={T.page}>
+                  <TText fontFamily={F.m} fontSize={11} color={T.ink} letterSpacing={0.6}>SELECT YOUR CITY</TText>
+                </YStack>
+              </TouchableOpacity>
+              {isCityDropdownOpen && (
+                <YStack position="absolute" top={60} left={0} right={0} backgroundColor={T.card} borderRadius={20} paddingHorizontal={16} zIndex={10001} {...T.shadow} borderWidth={1} borderColor={T.line}>
+                  {CITIES.map((city: any, idx: number) => {
+                    const on = selectedCity === city.name;
+                    return (
+                      <TouchableOpacity key={idx} disabled={!city.available} onPress={() => { setSelectedCity(city.name); setIsCityDropdownOpen(false); }}>
+                        <XStack alignItems="center" gap={12} paddingVertical={14} borderTopWidth={idx ? 1 : 0} borderTopColor={T.line} opacity={city.available ? 1 : 0.5}>
+                          <Radio on={on} />
+                          <TText flex={1} fontFamily={on ? F.b : F.m} fontSize={15} color={T.ink}>{city.name}</TText>
+                          {!city.available && <TText fontFamily={F.r} fontSize={12} color={T.sub}>Coming soon</TText>}
+                        </XStack>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </YStack>
+              )}
+            </YStack>
+          )}
 
           {/* Tabs */}
-          <YStack marginTop={16}>
+          <YStack marginTop={12}>
             <Segmented
               value={activeTab}
-              onChange={(k) => setActiveTab(k)}
+              onChange={(k) => { setActiveTab(k); Keyboard.dismiss(); }}
               options={[
                 { key: "map", label: "Home", icon: (on) => <House size={16} color={on ? "#FFF" : T.sub} weight={on ? "fill" : "bold"} /> },
                 { key: "areas", label: "Communities", icon: (on) => <UsersThree size={16} color={on ? "#FFF" : T.sub} weight={on ? "fill" : "bold"} /> },
@@ -679,83 +745,178 @@ const ElectricityScreen = ({ navigation }: any) => {
           </YStack>
 
           {activeTab === "map" && (
-            <YStack zIndex={9000} onLayout={(e: any) => { mapTabYRef.current = e.nativeEvent.layout.y; }}>
-              {/* Home — colour follows the power status */}
-              <Title>Your home address</Title>
-              {defaultLocation ? (
-                <GlowCard padding={16} radius={28} colors={[T.card, homeTint]} style={{ borderWidth: 1.5, borderColor: homeColor }}>
-                  <XStack alignItems="center" gap={12}>
-                    <TouchableOpacity onPress={openHomeAnalytics} activeOpacity={0.85}>
-                      <YStack width={56} height={56} borderRadius={28} backgroundColor={homeColor} justifyContent="center" alignItems="center">
-                        {defaultLocStatus?.isChecking ? <ActivityIndicator color="#FFF" /> : defaultLocStatus?.isOnline ? <Lightning size={26} color="#FFF" weight="fill" /> : <LightningSlash size={26} color="#FFF" weight="fill" />}
-                      </YStack>
+            <YStack flex={1} zIndex={9000}>
+              {/* Home — colour follows the power status. Tap anywhere → analytics; the pen → change address. */}
+              {!isMapSearchFocused && (
+                <>
+                  <TText marginTop={14} marginBottom={8} fontFamily={F.b} fontSize={18} color={T.ink} letterSpacing={-0.3}>Your home address</TText>
+                  {defaultLocation ? (
+                    <TouchableOpacity activeOpacity={0.9} onPress={openHomeAnalytics}>
+                      <GlowCard padding={14} radius={26} colors={[T.card, homeTint]} style={{ borderWidth: 1.5, borderColor: homeColor }}>
+                        <XStack alignItems="center" gap={12}>
+                          <View style={{ width: 52, height: 52 }}>
+                            <PulseRings size={52} color={homeColor} playKey={focusCount} />
+                            <YStack width={52} height={52} borderRadius={26} backgroundColor={homeColor} justifyContent="center" alignItems="center">
+                              {defaultLocStatus?.isChecking ? <ActivityIndicator color="#FFF" /> : defaultLocStatus?.isOnline ? <Lightning size={25} color="#FFF" weight="fill" /> : <LightningSlash size={25} color="#FFF" weight="fill" />}
+                            </YStack>
+                          </View>
+                          <YStack flex={1}>
+                            <TText fontFamily={F.b} fontSize={17} color={T.ink} letterSpacing={-0.3}>Home</TText>
+                            <TText fontFamily={F.r} fontSize={12.5} color={T.sub} numberOfLines={1}>{defaultLocation.name}</TText>
+                          </YStack>
+                          <XStack alignItems="center" gap={4} alignSelf="flex-start">
+                            <TText fontFamily={F.b} fontSize={13} color={T.accentText}>Analytics</TText>
+                            <ArrowRight size={13} color={T.accentText} weight="bold" />
+                          </XStack>
+                        </XStack>
+                        <XStack alignItems="flex-end" justifyContent="space-between" marginTop={12}>
+                          <StatRow items={[
+                            { label: "Today", value: homeToday !== null ? `${homeToday}%` : "—" },
+                            { label: "Streak", value: homeStreak },
+                            { label: "Status", value: homeStatus, color: homeStatusColor },
+                          ]} />
+                          <TouchableOpacity onPress={() => { setHomeModalTab("address"); setIsLocModalVisible(true); }} hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}>
+                            <NotePencil size={24} color={T.ink} weight="fill" />
+                          </TouchableOpacity>
+                        </XStack>
+                      </GlowCard>
                     </TouchableOpacity>
-                    <YStack flex={1}>
-                      <TText fontFamily={F.b} fontSize={18} color={T.ink} letterSpacing={-0.3}>Home</TText>
-                      <TText fontFamily={F.r} fontSize={13} color={T.sub} numberOfLines={1}>{defaultLocation.name}</TText>
-                    </YStack>
-                    <TouchableOpacity onPress={openHomeAnalytics} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} style={{ alignSelf: "flex-start" }}>
-                      <XStack alignItems="center" gap={4}>
-                        <TText fontFamily={F.b} fontSize={13.5} color={T.accentText}>Analytics</TText>
-                        <ArrowRight size={14} color={T.accentText} weight="bold" />
+                  ) : (
+                    <TouchableOpacity activeOpacity={0.85} onPress={() => { setHomeModalTab("address"); setIsLocModalVisible(true); }}>
+                      <XStack height={58} borderRadius={22} backgroundColor={T.soft} alignItems="center" justifyContent="center" gap={10}>
+                        <Plus size={21} color={T.ink} weight="bold" />
+                        <TText fontFamily={F.m} fontSize={14.5} color={T.ink}>Add your home address</TText>
                       </XStack>
                     </TouchableOpacity>
+                  )}
+
+                  {/* Explore other areas */}
+                  <XStack alignItems="center" gap={8} marginTop={16} marginBottom={10}>
+                    <NavigationArrow size={18} color={T.accentText} weight="regular" />
+                    <TText fontFamily={F.b} fontSize={18} color={T.ink} letterSpacing={-0.3}>Explore other areas</TText>
+                    <YStack flex={1} height={1} backgroundColor={T.line} marginLeft={6} />
                   </XStack>
-                  <XStack alignItems="flex-end" justifyContent="space-between" marginTop={16}>
-                    <StatRow items={[
-                      { label: "Today", value: homeToday !== null ? `${homeToday}%` : "—" },
-                      { label: "Streak", value: homeStreak },
-                      { label: "Status", value: homeStatus, color: homeStatusColor },
-                    ]} />
-                    <TouchableOpacity onPress={() => { setHomeModalTab("address"); setIsLocModalVisible(true); }} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                      <NotePencil size={24} color={T.ink} weight="fill" />
-                    </TouchableOpacity>
-                  </XStack>
-                </GlowCard>
-              ) : (
-                <TouchableOpacity activeOpacity={0.85} onPress={() => { setHomeModalTab("address"); setIsLocModalVisible(true); }}>
-                  <XStack height={62} borderRadius={24} backgroundColor={T.soft} alignItems="center" justifyContent="center" gap={10}>
-                    <Plus size={22} color={T.ink} weight="bold" />
-                    <TText fontFamily={F.m} fontSize={14.5} color={T.ink}>Add your home address</TText>
-                  </XStack>
-                </TouchableOpacity>
+                </>
               )}
 
-              {/* Explore other areas */}
-              <XStack alignItems="center" gap={8} marginTop={24} marginBottom={12}>
-                <NavigationArrow size={20} color={T.accentText} weight="regular" />
-                <TText fontFamily={F.b} fontSize={20} color={T.ink} letterSpacing={-0.3}>Explore other areas</TText>
-                <YStack flex={1} height={1} backgroundColor={T.line} marginLeft={6} />
-              </XStack>
-
-              {/* Search — above the map so it's always visible while typing */}
-              <YStack onLayout={(e: any) => { searchYRef.current = e.nativeEvent.layout.y; }} zIndex={200}>
-                <XStack backgroundColor={T.card} borderRadius={22} paddingHorizontal={16} height={52} alignItems="center" borderWidth={1.5} borderColor={isMapSearchFocused ? T.accent : T.line} {...T.shadow}>
-                  <MagnifyingGlass size={19} color={isMapSearchFocused ? T.accentText : T.sub} weight="bold" />
+              {/* Search + map fill the rest of the screen */}
+              <YStack flex={1} marginTop={isMapSearchFocused ? 12 : 0}>
+                <XStack backgroundColor={T.card} borderRadius={22} paddingHorizontal={16} height={48} alignItems="center" borderWidth={1.5} borderColor={isMapSearchFocused ? T.accent : T.line} {...T.shadow}>
+                  <MagnifyingGlass size={18} color={isMapSearchFocused ? T.accentText : T.sub} weight="bold" />
                   <TextInput
+                    ref={searchInputRef}
                     placeholder={`Search streets & areas in ${selectedCity}`}
                     placeholderTextColor={T.sub}
                     style={{ flex: 1, marginLeft: 10, fontSize: 15, fontFamily: F.r, color: T.ink, paddingVertical: 0 }}
                     value={mapSearchQuery}
-                    onFocus={() => {
-                      setIsMapSearchFocused(true);
-                      // Bring the search bar near the top so the keyboard never covers it or its results
-                      setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, mapTabYRef.current + searchYRef.current - 8), animated: true }), 250);
-                    }}
+                    onFocus={() => setIsMapSearchFocused(true)}
                     onBlur={() => setTimeout(() => setIsMapSearchFocused(false), 150)}
                     onChangeText={(t) => { setMapSearchQuery(t); setSelectedSearchItem(null); setSelectedAreaId(null); setIsMapSearchFocused(true); }}
                     returnKeyType="search"
                   />
                   {isSearchingApi && <ActivityIndicator size="small" color={T.accent} style={{ marginRight: 8 }} />}
-                  {mapSearchQuery.length > 0 && (
-                    <TouchableOpacity onPress={clearMapSearch} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                  {(mapSearchQuery.length > 0 || isMapSearchFocused) && (
+                    <TouchableOpacity onPress={() => { clearMapSearch(); Keyboard.dismiss(); }} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                       <Bubble size={26} bg={T.soft}><X size={13} color={T.ink} weight="bold" /></Bubble>
                     </TouchableOpacity>
                   )}
                 </XStack>
 
+                {/* Live map — double-tap it (or the expand button) to see the whole city full screen */}
+                <YStack flex={1} marginTop={10} borderRadius={26} overflow="hidden" backgroundColor={T.card} {...T.shadow}>
+                  <CustomMapView
+                    showCoverage={!searchCardVisible}
+                    region={mapRegion}
+                    minZoomLevel={10}
+                    zoomEnabled={false}
+                    scrollEnabled={true}
+                    mapBoundaries={CITY_DATA[selectedCity]}
+                    markers={searchCardVisible ? [] : mapMarkers}
+                    onMarkerPress={openZone}
+                    onDoublePress={() => setIsFullMapVisible(true)}
+                    showLocateButton={!searchCardVisible}
+                    pulseKey={focusCount}
+                  />
+                  {!searchCardVisible && (
+                    <TouchableOpacity onPress={() => setIsFullMapVisible(true)} activeOpacity={0.85} style={{ position: "absolute", top: 10, right: 10 }}>
+                      <Bubble size={36} bg={isDarkMode ? "rgba(18,26,22,0.92)" : "#FFFFFF"}><ArrowsOut size={17} color={T.accentText} weight="bold" /></Bubble>
+                    </TouchableOpacity>
+                  )}
+
+                  {searchCardVisible && selectedSearchItem && (selectedSearchItem.outOfCoverage || !selectedAreaData) && (
+                    <YStack position="absolute" top={10} left={10} right={10} bottom={10} zIndex={300} backgroundColor={T.card} borderRadius={22} borderWidth={1.5} borderColor={T.line} justifyContent="center">
+                      <TouchableOpacity onPress={clearMapSearch} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} style={{ position: "absolute", top: 12, right: 12, zIndex: 2 }}>
+                        <Bubble size={32} bg={T.soft}><X size={15} color={T.ink} weight="bold" /></Bubble>
+                      </TouchableOpacity>
+                      {/* Scrolls if the map is short, so the buttons are never cut off */}
+                      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }} showsVerticalScrollIndicator={false}>
+                        <CoverageCard place={selectedSearchItem.displayTitle} compact={COMPACT_RESULT_CARD} />
+                      </ScrollView>
+                    </YStack>
+                  )}
+
+                  {searchCardVisible && selectedAreaData && selectedSearchItem && !selectedSearchItem.outOfCoverage && (() => {
+                    const c = statusColor(selectedAreaData);
+                    const big = selectedAreaData.isChecking ? "…" : selectedAreaData.isOnline ? "ON" : "OFF";
+                    return (
+                      <YStack position="absolute" top={10} left={10} right={10} bottom={10} zIndex={300} backgroundColor={T.card} borderRadius={22} borderWidth={1.5} borderColor={c} overflow="hidden">
+                        {/* Pin as home · close */}
+                        <XStack position="absolute" top={12} right={12} zIndex={2} alignItems="center" gap={8}>
+                          {searchIsHome ? (
+                            <XStack height={32} paddingHorizontal={12} borderRadius={16} backgroundColor={T.accentSoft} alignItems="center" gap={5}>
+                              <House size={13} color={T.accentText} weight="fill" />
+                              <TText fontFamily={F.b} fontSize={12} color={T.accentText}>Your home</TText>
+                            </XStack>
+                          ) : (
+                            <TouchableOpacity onPress={pinSearchAsHome} disabled={isSavingLoc} activeOpacity={0.85}>
+                              <XStack height={32} paddingHorizontal={12} borderRadius={16} alignItems="center" gap={5}>
+                                <GradientFill radius={16} />
+                                {isSavingLoc ? <ActivityIndicator size="small" color="#FFF" /> : <PushPin size={13} color="#FFF" weight="fill" />}
+                                <TText fontFamily={F.b} fontSize={12} color="#FFF">Pin as home</TText>
+                              </XStack>
+                            </TouchableOpacity>
+                          )}
+                          <TouchableOpacity onPress={clearMapSearch} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                            <Bubble size={32} bg={T.soft}><X size={15} color={T.ink} weight="bold" /></Bubble>
+                          </TouchableOpacity>
+                        </XStack>
+                        <YStack flex={1} justifyContent="center" paddingHorizontal={18} paddingVertical={14}>
+                          <XStack alignItems="center" gap={12} marginTop={COMPACT_RESULT_CARD ? 28 : 18}>
+                            <YStack width={COMPACT_RESULT_CARD ? 46 : 56} height={COMPACT_RESULT_CARD ? 46 : 56} borderRadius={28} backgroundColor={c} justifyContent="center" alignItems="center">
+                              {selectedAreaData.isChecking ? <ActivityIndicator color="#FFF" /> : selectedAreaData.isOnline ? <Lightning size={24} color="#FFF" weight="fill" /> : <LightningSlash size={24} color="#FFF" weight="fill" />}
+                            </YStack>
+                            <YStack flex={1}>
+                              <TText fontFamily={F.b} fontSize={16} color={T.ink} numberOfLines={1}>{selectedSearchItem.displayTitle}</TText>
+                              <TText fontFamily={F.r} fontSize={12} color={T.sub} numberOfLines={1}>{selectedAreaData.name} area</TText>
+                            </YStack>
+                          </XStack>
+                          <XStack alignItems="flex-end" justifyContent="space-between" marginTop={COMPACT_RESULT_CARD ? 8 : 14}>
+                            <YStack flex={1}>
+                              <TText fontFamily={F.b} fontSize={COMPACT_RESULT_CARD ? 30 : 38} color={c === T.accent ? T.ink : c} letterSpacing={-1}>{big}</TText>
+                              <TText fontFamily={F.m} fontSize={12.5} color={c === T.accent ? T.accentText : c} numberOfLines={1}>{selectedAreaData.finalStatusText}</TText>
+                            </YStack>
+                            {typeof selectedAreaData.uptime === "number" && !COMPACT_RESULT_CARD && (
+                              <YStack alignItems="flex-end">
+                                <TText fontFamily={F.r} fontSize={12} color={T.sub}>Uptime</TText>
+                                <TText fontFamily={F.b} fontSize={18} color={T.ink}>{Math.round(selectedAreaData.uptime)}%</TText>
+                              </YStack>
+                            )}
+                          </XStack>
+                          <XStack marginTop={COMPACT_RESULT_CARD ? 10 : 16} gap={10}>
+                            <YStack flex={1}><PillButton label="New search" variant="soft" height={44} onPress={clearMapSearch} /></YStack>
+                            <YStack flex={1}>
+                              <PillButton label="Analytics" height={44} onPress={() => openZone(selectedAreaData.id)} />
+                            </YStack>
+                          </XStack>
+                        </YStack>
+                      </YStack>
+                    );
+                  })()}
+                </YStack>
+
+                {/* Results drop down over the map, right under the search bar */}
                 {showSearchDropdown && (
-                  <YStack marginTop={8} backgroundColor={T.card} borderRadius={22} maxHeight={320} overflow="hidden" borderWidth={1} borderColor={T.line} {...T.shadow}>
+                  <YStack position="absolute" top={54} left={0} right={0} zIndex={500} backgroundColor={T.card} borderRadius={22} maxHeight={300} overflow="hidden" borderWidth={1} borderColor={T.line} {...T.shadow}>
                     <ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled>
                       {mapSearchQuery.length === 0 && recentMapSearch ? (
                         <YStack paddingHorizontal={14}>
@@ -779,11 +940,11 @@ const ElectricityScreen = ({ navigation }: any) => {
                           <TText fontFamily={F.r} fontSize={12.5} color={T.sub} marginTop={10}>Searching {selectedCity}…</TText>
                         </YStack>
                       ) : combinedSearchResults.length === 0 ? (
-                        <YStack padding={22} alignItems="center">
-                          <TText fontFamily={F.r} fontSize={12.5} color={T.sub} textAlign="center">
-                            {mapSearchQuery.trim().length < 3 ? "Type at least 3 letters" : `No matching street or area in ${selectedCity}.`}
-                          </TText>
-                        </YStack>
+                        mapSearchQuery.trim().length < 3 ? (
+                          <TText padding={22} fontFamily={F.r} fontSize={12.5} color={T.sub} textAlign="center">Type at least 3 letters</TText>
+                        ) : (
+                          <CoverageCard place={mapSearchQuery.trim()} compact />
+                        )
                       ) : (
                         combinedSearchResults.map((item, idx) => (
                           <TouchableOpacity key={`${item.id}-${idx}`} onPress={() => handleSelectSearchResult(item)}>
@@ -804,123 +965,107 @@ const ElectricityScreen = ({ navigation }: any) => {
                   </YStack>
                 )}
               </YStack>
-
-              {/* Live map (On / Checking / Off colours are shown on the map itself) */}
-              <YStack height={HOME_MAP_HEIGHT} marginTop={12} borderRadius={28} overflow="hidden" backgroundColor={T.card} {...T.shadow}>
-                <CustomMapView
-                  showCoverage={!searchCardVisible}
-                  region={mapRegion}
-                  minZoomLevel={10}
-                  zoomEnabled={false}
-                  scrollEnabled={true}
-                  mapBoundaries={CITY_DATA[selectedCity]}
-                  markers={searchCardVisible ? [] : cityGridItems.map((item) => ({ id: item.id, title: item.name, connectionState: item.connectionState, latitude: item.lat, longitude: item.lng }))}
-                  onMarkerPress={(id: string) => {
-                    const tapped = gridItems.find((i) => i.id === id);
-                    if (tapped) navigation.navigate("CommunityZonesScreen", { areaId: tapped.id, areaName: tapped.name, isOnline: tapped.isOnline, uptime: tapped.uptime });
-                  }}
-                />
-
-                {searchCardVisible && selectedAreaData && selectedSearchItem && (() => {
-                  const c = statusColor(selectedAreaData);
-                  const big = selectedAreaData.isChecking ? "…" : selectedAreaData.isOnline ? "ON" : "OFF";
-                  return (
-                    <YStack position="absolute" top={10} left={10} right={10} bottom={10} zIndex={300} backgroundColor={T.card} borderRadius={24} borderWidth={1.5} borderColor={c} overflow="hidden">
-                      {/* Pin as home · close */}
-                      <XStack position="absolute" top={12} right={12} zIndex={2} alignItems="center" gap={8}>
-                        {searchIsHome ? (
-                          <XStack height={32} paddingHorizontal={12} borderRadius={16} backgroundColor={T.accentSoft} alignItems="center" gap={5}>
-                            <House size={13} color={T.accentText} weight="fill" />
-                            <TText fontFamily={F.b} fontSize={12} color={T.accentText}>Your home</TText>
-                          </XStack>
-                        ) : (
-                          <TouchableOpacity onPress={pinSearchAsHome} disabled={isSavingLoc} activeOpacity={0.85}>
-                            <XStack height={32} paddingHorizontal={12} borderRadius={16} alignItems="center" gap={5}>
-                              <GradientFill radius={16} />
-                              {isSavingLoc ? <ActivityIndicator size="small" color="#FFF" /> : <PushPin size={13} color="#FFF" weight="fill" />}
-                              <TText fontFamily={F.b} fontSize={12} color="#FFF">Pin as home</TText>
-                            </XStack>
-                          </TouchableOpacity>
-                        )}
-                        <TouchableOpacity onPress={clearMapSearch} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                          <Bubble size={32} bg={T.soft}><X size={15} color={T.ink} weight="bold" /></Bubble>
-                        </TouchableOpacity>
-                      </XStack>
-                      <YStack flex={1} justifyContent="center" paddingHorizontal={18} paddingVertical={14}>
-                        <XStack alignItems="center" gap={12} marginTop={COMPACT_RESULT_CARD ? 28 : 18}>
-                          <YStack width={COMPACT_RESULT_CARD ? 46 : 56} height={COMPACT_RESULT_CARD ? 46 : 56} borderRadius={28} backgroundColor={c} justifyContent="center" alignItems="center">
-                            {selectedAreaData.isChecking ? <ActivityIndicator color="#FFF" /> : selectedAreaData.isOnline ? <Lightning size={24} color="#FFF" weight="fill" /> : <LightningSlash size={24} color="#FFF" weight="fill" />}
-                          </YStack>
-                          <YStack flex={1}>
-                            <TText fontFamily={F.b} fontSize={16} color={T.ink} numberOfLines={1}>{selectedSearchItem.displayTitle}</TText>
-                            <TText fontFamily={F.r} fontSize={12} color={T.sub} numberOfLines={1}>{selectedAreaData.name} area</TText>
-                          </YStack>
-                        </XStack>
-                        <XStack alignItems="flex-end" justifyContent="space-between" marginTop={COMPACT_RESULT_CARD ? 8 : 14}>
-                          <YStack flex={1}>
-                            <TText fontFamily={F.b} fontSize={COMPACT_RESULT_CARD ? 30 : 38} color={c === T.accent ? T.ink : c} letterSpacing={-1}>{big}</TText>
-                            <TText fontFamily={F.m} fontSize={12.5} color={c === T.accent ? T.accentText : c} numberOfLines={1}>{selectedAreaData.finalStatusText}</TText>
-                          </YStack>
-                          {typeof selectedAreaData.uptime === "number" && !COMPACT_RESULT_CARD && (
-                            <YStack alignItems="flex-end">
-                              <TText fontFamily={F.r} fontSize={12} color={T.sub}>Uptime</TText>
-                              <TText fontFamily={F.b} fontSize={18} color={T.ink}>{Math.round(selectedAreaData.uptime)}%</TText>
-                            </YStack>
-                          )}
-                        </XStack>
-                        <XStack marginTop={COMPACT_RESULT_CARD ? 10 : 16} gap={10}>
-                          <YStack flex={1}><PillButton label="New search" variant="soft" height={46} onPress={clearMapSearch} /></YStack>
-                          <YStack flex={1}>
-                            <PillButton label="Analytics" height={46} onPress={() => navigation.navigate("CommunityZonesScreen", { areaId: selectedAreaData.id, areaName: selectedAreaData.name, isOnline: selectedAreaData.isOnline, uptime: selectedAreaData.uptime })} />
-                          </YStack>
-                        </XStack>
-                      </YStack>
-                    </YStack>
-                  );
-                })()}
-              </YStack>
             </YStack>
           )}
 
           {activeTab === "areas" && (
-            <YStack>
-              <Title>{`Communities in ${selectedCity}`}</Title>
-              <XStack backgroundColor={T.card} borderRadius={22} paddingHorizontal={16} height={50} alignItems="center" {...T.shadow}>
+            <YStack flex={1}>
+              <TText marginTop={14} marginBottom={10} fontFamily={F.b} fontSize={18} color={T.ink} letterSpacing={-0.3}>{`Communities in ${selectedCity}`}</TText>
+              <XStack backgroundColor={T.card} borderRadius={22} paddingHorizontal={16} height={46} alignItems="center" {...T.shadow}>
                 <MagnifyingGlass size={18} color={T.sub} weight="bold" />
-                <TextInput placeholder="Search communities" placeholderTextColor={T.sub} style={{ flex: 1, marginLeft: 10, color: T.ink, fontFamily: F.r, fontSize: 14.5, paddingVertical: 0 }} value={areaSearchQuery} onChangeText={setAreaSearchQuery} />
+                <TextInput placeholder="Search estates, campuses, hostels" placeholderTextColor={T.sub} style={{ flex: 1, marginLeft: 10, color: T.ink, fontFamily: F.r, fontSize: 14.5, paddingVertical: 0 }} value={areaSearchQuery} onChangeText={setAreaSearchQuery} />
+                {areaSearchQuery.length > 0 && (
+                  <TouchableOpacity onPress={() => setAreaSearchQuery("")} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                    <Bubble size={24} bg={T.soft}><X size={12} color={T.ink} weight="bold" /></Bubble>
+                  </TouchableOpacity>
+                )}
               </XStack>
-              <YStack marginTop={12} gap={10}>
-                {(() => {
-                  const list = cityGridItems.filter((i) => i.name.toLowerCase().includes(areaSearchQuery.toLowerCase().trim()));
-                  if (list.length === 0) return <TText paddingVertical={20} fontFamily={F.r} fontSize={13.5} color={T.sub} textAlign="center">No communities found in {selectedCity}.</TText>;
-                  return list.map((item) => {
-                    const color = statusColor(item);
-                    let text = item.finalStatusText;
-                    if (!item.isChecking && !item.outOfCoverage && !item.isPartial) text = item.isOnline ? "Power is presently available" : "Power outage presently";
-                    const big = item.isChecking ? "…" : item.outOfCoverage ? "N/A" : item.isOnline ? "ON" : "OFF";
-                    return (
-                      <TouchableOpacity key={item.id} activeOpacity={0.9} onPress={() => navigation.navigate("CommunityZonesScreen", { areaId: item.id, areaName: item.name, isOnline: item.isOnline, uptime: item.uptime })}>
-                        <XStack backgroundColor={T.card} borderRadius={24} padding={12} alignItems="center" gap={12} {...T.shadow}>
-                          <YStack width={46} height={46} borderRadius={23} backgroundColor={item.outOfCoverage ? T.soft : color} justifyContent="center" alignItems="center">
-                            {item.isChecking ? <ActivityIndicator color="#FFF" /> : item.outOfCoverage ? <Question size={20} color={T.sub} weight="bold" /> : item.isOnline ? <Lightning size={21} color="#FFF" weight="fill" /> : <LightningSlash size={21} color="#FFF" weight="fill" />}
-                          </YStack>
-                          <YStack flex={1}>
-                            <TText fontFamily={F.b} fontSize={15} color={T.ink} numberOfLines={1}>{item.name}</TText>
-                            <TText fontFamily={F.r} fontSize={12} color={T.sub} numberOfLines={1}>{text}</TText>
-                          </YStack>
-                          <TText fontFamily={F.b} fontSize={18} color={color === T.accent ? T.accentText : color} letterSpacing={-0.5}>{big}</TText>
-                          <CaretRight size={16} color={T.sub} weight="bold" />
-                        </XStack>
-                      </TouchableOpacity>
-                    );
-                  });
-                })()}
+
+              {/* Sub-tabs */}
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginTop: 12 }} contentContainerStyle={{ gap: 8 }}>
+                {COMMUNITY_FILTERS.map((f) => {
+                  const on = communityFilter === f.key;
+                  const Icon = f.icon;
+                  return (
+                    <TouchableOpacity key={f.key} onPress={() => setCommunityFilter(f.key)} activeOpacity={0.85}>
+                      <XStack height={40} paddingHorizontal={15} borderRadius={20} alignItems="center" gap={6} backgroundColor={on ? undefined : T.card} borderWidth={on ? 0 : 1} borderColor={T.line} overflow="hidden">
+                        {on && <GradientFill radius={20} />}
+                        <Icon size={16} color={on ? "#FFF" : T.ink} weight={on ? "fill" : "regular"} />
+                        <TText fontFamily={on ? F.b : F.m} fontSize={13.5} color={on ? "#FFF" : T.ink}>{f.label}</TText>
+                      </XStack>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+
+              {/* Only the list scrolls, inside its own box that never goes past the screen */}
+              <YStack flex={1} marginTop={12}>
+                <YStack flexShrink={1} backgroundColor={T.card} borderRadius={24} overflow="hidden" {...T.shadow}>
+                  {communityList.length === 0 ? (
+                    <TText paddingVertical={22} paddingHorizontal={16} fontFamily={F.r} fontSize={13.5} color={T.sub} textAlign="center">
+                      {communityFilter === "all" ? `No communities found in ${selectedCity}.` : `No ${COMMUNITY_FILTERS.find((f) => f.key === communityFilter)?.label.toLowerCase()} covered in ${selectedCity} yet.`}
+                    </TText>
+                  ) : (
+                    <ScrollView style={{ flexGrow: 0 }} showsVerticalScrollIndicator={false} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+                      {communityList.map((item, idx) => {
+                        const color = statusColor(item);
+                        const big = item.isChecking ? "…" : item.outOfCoverage ? "N/A" : item.isOnline ? "ON" : "OFF";
+                        const pillBg = item.isChecking ? `${T.warn}22` : item.outOfCoverage ? T.soft : item.isOnline ? T.accentSoft : `${T.danger}1F`;
+                        return (
+                          <TouchableOpacity key={item.id} activeOpacity={0.85} onPress={() => openZone(item.id)}>
+                            <XStack paddingHorizontal={14} paddingVertical={12} alignItems="center" gap={12} borderTopWidth={idx ? 1 : 0} borderTopColor={T.line}>
+                              <Bubble size={42} bg={item.outOfCoverage ? T.soft : pillBg}>
+                                {item.isChecking ? <ActivityIndicator size="small" color={T.warn} /> : item.outOfCoverage ? <Question size={19} color={T.sub} weight="bold" /> : item.isOnline ? <Lightning size={20} color={T.accentText} weight="fill" /> : <LightningSlash size={20} color={T.danger} weight="fill" />}
+                              </Bubble>
+                              <YStack flex={1}>
+                                <TText fontFamily={F.b} fontSize={15} color={T.ink} numberOfLines={1}>{item.name}</TText>
+                                <TText fontFamily={F.r} fontSize={12} color={T.sub} numberOfLines={1}>{item.roads?.[0] || item.finalStatusText}</TText>
+                              </YStack>
+                              <YStack paddingHorizontal={10} height={26} borderRadius={13} backgroundColor={pillBg} justifyContent="center">
+                                <TText fontFamily={F.b} fontSize={12.5} color={color === T.accent ? T.accentText : color}>{big}</TText>
+                              </YStack>
+                              <CaretRight size={15} color={T.sub} weight="bold" />
+                            </XStack>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </ScrollView>
+                  )}
+                </YStack>
               </YStack>
             </YStack>
           )}
-        </ScrollView>
-        </KeyboardAvoidingView>
+        </YStack>
       </SafeAreaView>
+
+      {/* ---------- FULL-SCREEN MAP (double-tap the map) ---------- */}
+      <Modal visible={isFullMapVisible} animationType="fade" statusBarTranslucent onRequestClose={() => setIsFullMapVisible(false)}>
+        <View style={{ flex: 1, backgroundColor: T.page }}>
+          <CustomMapView
+            showCoverage
+            region={mapRegion}
+            minZoomLevel={10}
+            // Drag only — no zooming in on where the sensors are (same as the small map)
+            zoomEnabled={false}
+            scrollEnabled
+            mapBoundaries={CITY_DATA[selectedCity]}
+            markers={mapMarkers}
+            onMarkerPress={(id: string) => { setIsFullMapVisible(false); openZone(id); }}
+            showLocateButton
+            locateBottom={Platform.OS === "ios" ? 48 : 28}
+            legendTop={Platform.OS === "ios" ? 60 : 42}
+          />
+          <XStack position="absolute" top={Platform.OS === "ios" ? 58 : 40} right={16} alignItems="center" gap={8}>
+            <XStack height={36} paddingHorizontal={14} borderRadius={18} backgroundColor={isDarkMode ? "rgba(18,26,22,0.92)" : "#FFFFFF"} alignItems="center" gap={6} {...T.shadow}>
+              <MapPin size={14} color={T.accentText} weight="fill" />
+              <TText fontFamily={F.b} fontSize={13} color={T.ink}>{selectedCity} · live power</TText>
+            </XStack>
+            <TouchableOpacity onPress={() => setIsFullMapVisible(false)} activeOpacity={0.85}>
+              <Bubble size={40} bg={isDarkMode ? "rgba(18,26,22,0.92)" : "#FFFFFF"}><X size={18} color={T.ink} weight="bold" /></Bubble>
+            </TouchableOpacity>
+          </XStack>
+        </View>
+      </Modal>
 
       {/* ---------- HOME SHEET ---------- */}
       <Modal visible={isLocModalVisible} animationType="slide" transparent statusBarTranslucent onRequestClose={() => setIsLocModalVisible(false)}>

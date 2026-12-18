@@ -41,6 +41,8 @@ export type ChatMessage = {
   lat: number | null;
   lng: number | null;
   created_at: string;
+  // when everyone else had read it (set by the database) — it disappears 1 hour later
+  seen_at?: string | null;
   // local-only states for messages still sending
   pending?: boolean;
   failed?: boolean;
@@ -72,7 +74,9 @@ export type ChatMeta = Partial<SharedPostMeta> & { media?: MessageMedia; reply?:
 export type Receipt = { user_id: string; last_read_at: string; last_delivered_at: string };
 export type MessageStatus = "pending" | "failed" | "sent" | "delivered" | "read";
 
+// Unread messages go after 48 hours; once read (double blue tick) they go 1 hour later
 export const DISAPPEAR_HOURS = 48;
+export const SEEN_DISAPPEAR_MINUTES = 60;
 const disappearCutoff = () => new Date(Date.now() - DISAPPEAR_HOURS * 3600 * 1000).toISOString();
 
 export type ChatSuggestion = {
@@ -172,6 +176,16 @@ const rpcId = async (fn: string, args: Record<string, any>): Promise<string> => 
 };
 
 export const openDirectChat = (userId: string) => rpcId("open_direct_chat", { p_user: userId });
+/** Open (or start) my 1-to-1 chat with this person — e.g. "Message" on a journey someone shared with me. */
+export async function messageUser(navigation: any, userId: string, name?: string) {
+  try {
+    const id = await openDirectChat(userId);
+    navigation.navigate("ChatScreen", { conversationId: id, title: name, kind: "direct" });
+  } catch (e) {
+    const { Alert } = require("react-native");
+    Alert.alert("Couldn't open chat", "Please check your connection and try again.");
+  }
+}
 export const openDirectChatByPhone = (phone: string) => rpcId("open_direct_chat_by_phone", { p_phone: normalizePhone(phone) });
 export const openCommunityChat = (groupId: string) => rpcId("open_community_chat", { p_group_id: groupId });
 export const createGroupChat = (title: string, emoji: string, userIds: string[]) =>
@@ -387,7 +401,11 @@ export async function sendPostMessage(conversationId: string, meta: SharedPostMe
 }
 
 /** Hides anything older than 48 hours (the database deletes it every few minutes — see supabase/chat_48_hours.sql). */
-export const isExpired = (m: ChatMessage) => new Date(m.created_at).getTime() < Date.now() - DISAPPEAR_HOURS * 3600 * 1000;
+export const isExpired = (m: ChatMessage, seenLocally?: number) => {
+  if (new Date(m.created_at).getTime() < Date.now() - DISAPPEAR_HOURS * 3600 * 1000) return true;
+  const seen = m.seen_at ? new Date(m.seen_at).getTime() : seenLocally;
+  return !!seen && seen < Date.now() - SEEN_DISAPPEAR_MINUTES * 60 * 1000;
+};
 
 // ---------- people you can chat with ----------
 /**

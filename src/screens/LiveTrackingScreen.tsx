@@ -14,6 +14,8 @@ import * as Clipboard from "expo-clipboard";
 import { useTheme } from "../theme/ThemeContext";
 import { supabase } from "../config/supabase";
 import MapView, { Marker, Polyline, Circle, PROVIDER_GOOGLE } from "react-native-maps";
+import UserPulseMarker from "../components/UserPulseMarker";
+import { messageUser } from "../utils/chat";
 import { DEFAULT_SECURITY_SETTINGS, loadSecuritySettings, googleMapsLink } from "../utils/securityConfig";
 import { getMyIdentity, recipientsInclude } from "../utils/myIdentity";
 
@@ -245,6 +247,15 @@ const LiveTrackingScreen = ({ navigation, route }: any) => {
               <TText fontFamily="Chirp-Medium" fontSize={10} color={theme.textSecondary} letterSpacing={1} numberOfLines={1}>{statusLine}</TText>
             </XStack>
           </YStack>
+          {/* Message the person who shared their journey / location with me */}
+          {!!senderId && (
+            <TouchableOpacity onPress={() => messageUser(navigation, senderId, senderName)} activeOpacity={0.85}>
+              <XStack height={36} paddingHorizontal={12} borderRadius={18} alignItems="center" gap={6} backgroundColor={isDarkMode ? "rgba(16,190,126,0.14)" : "#E3F7EE"}>
+                <Feather name="message-circle" size={14} color="#079A63" />
+                <TText fontFamily="Chirp-Bold" fontSize={12.5} color="#079A63">Message</TText>
+              </XStack>
+            </TouchableOpacity>
+          )}
         </XStack>
 
         <YStack flex={1}>
@@ -314,6 +325,8 @@ const LiveTrackingScreen = ({ navigation, route }: any) => {
                   </YStack>
                 </Marker>
               )}
+              {/* My position: green radar pulse for the first 5 seconds */}
+              {myCoords && <UserPulseMarker coordinate={{ latitude: myCoords.lat, longitude: myCoords.lng }} />}
             </MapView>
           )}
 

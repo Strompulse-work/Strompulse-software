@@ -28,9 +28,9 @@ const SafetyTipsScreen = ({ navigation }: any) => {
       title: "WHICH FEATURE TO USE",
       tips: [
         { title: "SOS — you need help now", desc: "A one-time emergency alert with your location goes to your emergency contacts.", icon: "alert-octagon", color: "#EF4444" },
-        { title: "Share My Journey — you're travelling", desc: "Contacts or a whole community follow your trip live until you check in. Purpose and destination are optional.", icon: "navigation", color: "#10BE7E" },
+        { title: "Share My Journey — you're travelling", desc: "Contacts or a whole community follow your trip live until you check in. Destination is optional.", icon: "navigation", color: "#10BE7E" },
         { title: "Safety groups — your circles", desc: "Create groups like Family or Work and share a journey or SOS with everyone in the group at once. Members can see who else is in the group.", icon: "users", color: "#8B5CF6" },
-        { title: "Automatic Location Sharing — daily check-ins", desc: "Sends your location to your contacts 1, 2 or 3 times a day. Set it in Security Preferences.", icon: "map-pin", color: "#3B82F6" },
+        { title: "Automatic Location Sharing — daily check-ins", desc: "Sends your location to your contacts 1, 2 or 3 times a day. Set it in Safety Tools → Quick tools.", icon: "map-pin", color: "#3B82F6" },
       ],
     },
     {

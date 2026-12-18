@@ -1,13 +1,19 @@
-// src/components/community/SharePostSheet.tsx — send a post to your chats (1-to-1 or groups), or to other apps
+// src/components/community/SharePostSheet.tsx — share a post like TikTok: tap people's profile pictures
+// in the row to tick them, then Send. Underneath: WhatsApp, SMS, Copy link, More (other apps).
 import React, { useEffect, useMemo, useState } from "react";
-import { Modal, TouchableOpacity, TextInput, Alert, ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Share } from "react-native";
+import { Modal, TouchableOpacity, TextInput, Alert, ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Share, Linking, ScrollView } from "react-native";
+import * as Clipboard from "expo-clipboard";
 import { XStack, YStack, Text as TText } from "tamagui";
 import { GXStack, GYStack } from "../GreenGradient";
 import { Feather } from "@expo/vector-icons";
 import { ChatSummary, listChats, sendPostMessage, SharedPostMeta, avatarColor, chatErrorMessage } from "../../utils/chat";
 import { Post, recordShare, shareTextFor } from "../../utils/communities";
 import { NewsItem, newsShareText } from "../../utils/news";
-import { useCColors, GREEN } from "./ui";
+import { useCColors, GREEN, Avatar } from "./ui";
+
+// Web link for a post / news story (opens Strompulse, or the download page)
+const linkFor = (post: Post | null, news?: NewsItem | null) =>
+  post ? `https://strompulse.com/post/${post.id}` : news?.source_url || "https://strompulse.com";
 
 const metaFor = (p: Post): SharedPostMeta => {
   const firstImage = p.media.find((m) => m.type === "image");
@@ -91,80 +97,96 @@ const SharePostSheet = ({ post, news, onClose, navigation }: { post: Post | null
     } catch {}
   };
 
+  const shareText = () => (post ? `${shareTextFor(post)}\n${linkFor(post)}` : newsShareText(news!));
+  const whatsapp = () => {
+    if (!item) return;
+    Linking.openURL(`whatsapp://send?text=${encodeURIComponent(shareText())}`)
+      .then(() => { if (post) recordShare(post); })
+      .catch(() => Alert.alert("WhatsApp not found", "Install WhatsApp or use More."));
+  };
+  const sms = () => {
+    if (!item) return;
+    Linking.openURL(`sms:${Platform.OS === "ios" ? "&" : "?"}body=${encodeURIComponent(shareText())}`).catch(() => {});
+  };
+  const copyLink = async () => {
+    if (!item) return;
+    await Clipboard.setStringAsync(linkFor(post, news));
+    Alert.alert("Link copied", "Paste it anywhere to share.");
+  };
+
+  const Person = ({ chat }: { chat: ChatSummary }) => {
+    const on = selected.includes(chat.id);
+    return (
+      <TouchableOpacity onPress={() => toggle(chat.id)} activeOpacity={0.8} style={{ width: 74, alignItems: "center" }}>
+        <YStack width={62} height={62} borderRadius={31} borderWidth={2.5} borderColor={on ? GREEN : "transparent"} justifyContent="center" alignItems="center">
+          {chat.kind === "direct" ? (
+            <Avatar name={chat.title || "?"} userId={chat.other_user_id} size={54} />
+          ) : (
+            <YStack width={54} height={54} borderRadius={27} backgroundColor={c.greenSoft} justifyContent="center" alignItems="center">
+              <TText fontSize={24}>{chat.emoji || (chat.kind === "community" ? "👥" : "💬")}</TText>
+            </YStack>
+          )}
+          {on && (
+            <YStack position="absolute" bottom={-2} right={-2} width={22} height={22} borderRadius={11} backgroundColor={GREEN} borderWidth={2} borderColor={c.pageBg} justifyContent="center" alignItems="center">
+              <Feather name="check" size={12} color="#FFF" />
+            </YStack>
+          )}
+        </YStack>
+        <TText fontFamily={on ? "Chirp-Bold" : "Chirp-Medium"} fontSize={11.5} color={c.text} numberOfLines={1} marginTop={5} textAlign="center">
+          {(chat.title || "").split(" ")[0]}
+        </TText>
+      </TouchableOpacity>
+    );
+  };
+
+  const AppButton = ({ icon, label, color, onPress }: { icon: any; label: string; color: string; onPress: () => void }) => (
+    <TouchableOpacity onPress={onPress} activeOpacity={0.8} style={{ width: 74, alignItems: "center" }}>
+      <YStack width={52} height={52} borderRadius={26} backgroundColor={color} justifyContent="center" alignItems="center">
+        <Feather name={icon} size={22} color="#FFF" />
+      </YStack>
+      <TText fontFamily="Chirp-Medium" fontSize={11.5} color={c.text} marginTop={5}>{label}</TText>
+    </TouchableOpacity>
+  );
+
   return (
     <Modal visible={!!item} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <TouchableOpacity activeOpacity={1} onPress={onClose} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)" }} />
-        <YStack backgroundColor={c.pageBg} borderTopLeftRadius={26} borderTopRightRadius={26} paddingTop={14} paddingBottom={Platform.OS === "ios" ? 30 : 16} height="78%">
+        <YStack backgroundColor={c.pageBg} borderTopLeftRadius={26} borderTopRightRadius={26} paddingTop={14} paddingBottom={Platform.OS === "ios" ? 30 : 16}>
           <YStack width={40} height={5} borderRadius={3} backgroundColor={c.divider} alignSelf="center" marginBottom={12} />
           <XStack justifyContent="space-between" alignItems="center" paddingHorizontal={20} marginBottom={10}>
-            <TText fontFamily="Chirp-Heavy" fontSize={17} color={c.text}>{post ? "Share post" : "Share update"}</TText>
+            <TText fontFamily="Chirp-Heavy" fontSize={17} color={c.text}>Send to</TText>
             <TouchableOpacity onPress={onClose}><Feather name="x" size={21} color={c.text} /></TouchableOpacity>
           </XStack>
 
-          <TouchableOpacity onPress={shareOutside} style={{ marginHorizontal: 20, marginBottom: 12 }}>
-            <XStack alignItems="center" backgroundColor={c.cardBg} borderWidth={1} borderColor={c.divider} borderRadius={16} padding={12} gap={12}>
-              <YStack width={36} height={36} borderRadius={18} backgroundColor={c.greenSoft} justifyContent="center" alignItems="center">
-                <Feather name="share" size={16} color={GREEN} />
-              </YStack>
-              <YStack flex={1}>
-                <TText fontFamily="Chirp-Bold" fontSize={14} color={c.text}>Share via other apps</TText>
-                <TText fontFamily="Chirp-Medium" fontSize={11} color={c.sub}>WhatsApp, SMS, email…</TText>
-              </YStack>
-              <Feather name="chevron-right" size={16} color={c.sub} />
-            </XStack>
-          </TouchableOpacity>
-
-          <TText fontFamily="Chirp-Bold" fontSize={11} color={c.sub} letterSpacing={1.4} marginLeft={24} marginBottom={8}>SEND TO YOUR CHATS</TText>
-          <XStack marginHorizontal={20} marginBottom={8} alignItems="center" backgroundColor={c.cardBg} borderWidth={1} borderColor={c.divider} borderRadius={14} paddingHorizontal={12}>
+          <XStack marginHorizontal={20} marginBottom={10} alignItems="center" backgroundColor={c.cardBg} borderWidth={1} borderColor={c.divider} borderRadius={14} paddingHorizontal={12}>
             <Feather name="search" size={15} color={c.sub} />
-            <TextInput value={q} onChangeText={setQ} placeholder="Search chats" placeholderTextColor={c.sub}
-              style={{ flex: 1, paddingVertical: Platform.OS === "ios" ? 11 : 7, paddingHorizontal: 8, fontFamily: "Chirp-Medium", fontSize: 14, color: c.text }} />
+            <TextInput value={q} onChangeText={setQ} placeholder="Search" placeholderTextColor={c.sub}
+              style={{ flex: 1, paddingVertical: Platform.OS === "ios" ? 10 : 6, paddingHorizontal: 8, fontFamily: "Chirp-Medium", fontSize: 14, color: c.text }} />
           </XStack>
 
+          {/* People & groups — profile pictures in a row; tap to tick */}
           {loading ? (
-            <ActivityIndicator color={GREEN} style={{ marginTop: 30 }} />
+            <ActivityIndicator color={GREEN} style={{ marginVertical: 30 }} />
           ) : (
             <FlatList
+              horizontal
               data={filtered}
               keyExtractor={(x) => x.id}
               keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 10 }}
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 4 }}
               ListEmptyComponent={
-                <TText fontFamily="Chirp-Medium" fontSize={13} color={c.sub} textAlign="center" marginTop={24}>
-                  {chats.length ? "No chats match your search." : "You have no chats yet. Start one from the chat button on the Communities tab."}
+                <TText fontFamily="Chirp-Medium" fontSize={13} color={c.sub} marginVertical={24} marginLeft={8}>
+                  {chats.length ? "No one matches your search." : "No chats yet — start one from Chats."}
                 </TText>
               }
-              renderItem={({ item }) => {
-                const on = selected.includes(item.id);
-                return (
-                  <TouchableOpacity onPress={() => toggle(item.id)}>
-                    <XStack alignItems="center" paddingVertical={10} gap={12}>
-                      {item.kind === "direct" ? (
-                        <YStack width={42} height={42} borderRadius={21} backgroundColor={avatarColor(item.title)} justifyContent="center" alignItems="center">
-                          <TText fontFamily="Chirp-Heavy" fontSize={16} color="#FFF">{item.title.charAt(0).toUpperCase()}</TText>
-                        </YStack>
-                      ) : (
-                        <YStack width={42} height={42} borderRadius={21} backgroundColor={c.greenSoft} justifyContent="center" alignItems="center">
-                          <TText fontSize={19}>{item.emoji || (item.kind === "community" ? "👥" : "💬")}</TText>
-                        </YStack>
-                      )}
-                      <YStack flex={1}>
-                        <TText fontFamily="Chirp-Bold" fontSize={14} color={c.text} numberOfLines={1}>{item.title}</TText>
-                        <TText fontFamily="Chirp-Medium" fontSize={11} color={c.sub}>{item.kind === "direct" ? "Chat" : `${item.member_count} members`}</TText>
-                      </YStack>
-                      <YStack width={24} height={24} borderRadius={12} borderWidth={2} borderColor={on ? GREEN : c.divider} backgroundColor={on ? GREEN : "transparent"} justifyContent="center" alignItems="center">
-                        {on && <Feather name="check" size={14} color="#FFF" />}
-                      </YStack>
-                    </XStack>
-                  </TouchableOpacity>
-                );
-              }}
+              renderItem={({ item }) => <Person chat={item} />}
             />
           )}
 
           {selected.length > 0 && (
-            <XStack paddingHorizontal={16} paddingTop={10} gap={10} alignItems="center" borderTopWidth={1} borderColor={c.divider}>
+            <XStack paddingHorizontal={16} paddingTop={12} gap={10} alignItems="center">
               <TextInput value={note} onChangeText={setNote} placeholder="Add a message (optional)" placeholderTextColor={c.sub} maxLength={500}
                 style={{ flex: 1, backgroundColor: c.cardBg, borderWidth: 1, borderColor: c.divider, borderRadius: 22, paddingHorizontal: 14, paddingVertical: Platform.OS === "ios" ? 11 : 7, fontFamily: "Chirp-Medium", fontSize: 14, color: c.text }} />
               <TouchableOpacity onPress={send} disabled={sending}>
@@ -175,6 +197,15 @@ const SharePostSheet = ({ post, news, onClose, navigation }: { post: Post | null
               </TouchableOpacity>
             </XStack>
           )}
+
+          {/* Other apps */}
+          <YStack height={1} backgroundColor={c.divider} marginHorizontal={20} marginTop={14} marginBottom={12} />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12 }}>
+            <AppButton icon="message-circle" label="WhatsApp" color="#25D366" onPress={whatsapp} />
+            <AppButton icon="message-square" label="SMS" color="#3B82F6" onPress={sms} />
+            <AppButton icon="link" label="Copy link" color="#64748B" onPress={copyLink} />
+            <AppButton icon="share-2" label="More" color={GREEN} onPress={shareOutside} />
+          </ScrollView>
         </YStack>
       </KeyboardAvoidingView>
     </Modal>

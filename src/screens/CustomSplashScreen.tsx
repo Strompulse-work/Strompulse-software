@@ -1,10 +1,11 @@
 import React, { useEffect, useRef } from "react";
-import { View, StyleSheet, Animated, Easing } from "react-native";
+import { View, Text, StyleSheet, Animated, Easing } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
 // "Strompulse" rises in letter by letter, all in brand green, then a heartbeat-style pulse line draws in.
 const WORD = "Strompulse";
-const GREEN = "#10BE7E";
+// Same deep green as the S logo, for the name and the pulse line
+const GREEN = "#1F4B29";
 
 // Timeline (ms)
 const NAME_START = 600;
@@ -99,6 +100,10 @@ const CustomSplashScreen = () => {
           />
         </Svg>
       </Animated.View>
+
+      <View style={styles.madeIn}>
+        <Text style={styles.madeInText}>Developed in Nigeria</Text>
+      </View>
     </View>
   );
 };
@@ -121,12 +126,25 @@ const styles = StyleSheet.create({
   },
   letter: {
     fontFamily: "SoraTitle-Bold",
-    fontSize: 32,
+    fontSize: 27,
     color: GREEN,
     letterSpacing: 0.3,
   },
   wave: {
     marginTop: 10,
+  },
+  madeIn: {
+    position: "absolute",
+    bottom: 56,
+    backgroundColor: "#E6F4EA",
+    borderRadius: 999,
+    paddingHorizontal: 18,
+    paddingVertical: 7,
+  },
+  madeInText: {
+    fontFamily: "DMSans_600SemiBold",
+    fontSize: 13,
+    color: GREEN,
   },
 });
 

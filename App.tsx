@@ -29,6 +29,7 @@ import {
 
 import { supabase } from "./src/config/supabase";
 import AuthService from "./src/services/authService";
+import { useOnboardingPending } from "./src/utils/onboarding";
 import { ThemeProvider } from "./src/theme/ThemeContext";
 import RealtimeService from "./src/services/realtimeService";
 import RootNavigator from "./src/navigation/RootNavigator";
@@ -131,6 +132,8 @@ async function registerForPushNotificationsAsync() {
 
 export default function App() {
   const [isSignedIn, setIsSignedIn] = useState(false);
+  // Sign-up / reset-password steps after the SMS code keep the login screens open until finished
+  const onboarding = useOnboardingPending();
   const [isLoading, setIsLoading] = useState(true);
 
   const [currentRoute, setCurrentRoute] = useState<string | undefined>();
@@ -288,10 +291,10 @@ export default function App() {
               } as any,
             }}
           >
-            <RootNavigator isSignedIn={isSignedIn} />
+            <RootNavigator isSignedIn={isSignedIn && !onboarding} />
           </NavigationContainer>
           {/* Floating chat — over every screen once signed in */}
-          {isSignedIn && <FloatingChatButton navigationRef={navigationRef} currentRoute={currentRoute} />}
+          {isSignedIn && !onboarding && <FloatingChatButton navigationRef={navigationRef} currentRoute={currentRoute} />}
           <StatusBar style="light" backgroundColor={Colors.primary} />
         </GestureHandlerRootView>
       </ThemeProvider>

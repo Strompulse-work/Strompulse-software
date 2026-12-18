@@ -6,6 +6,7 @@ import { Feather } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import { useTheme } from "../theme/ThemeContext";
 import MapView, { Marker, PROVIDER_GOOGLE } from "react-native-maps";
+import UserPulseMarker from "../components/UserPulseMarker";
 
 const GOOGLE_API_KEY = Platform.OS === "ios" ? "AIzaSyCeWigeIvMAGJ_X-qj8UqY6CoGTbzBSHfA" : "AIzaSyB76SNOlgP1dkPZXhlPPIU_650y45Cd1Mo";
 const RANK_LABELS = ["Closest", "Second closest", "Third closest"];
@@ -217,6 +218,8 @@ const EmergencyMapScreen = ({ navigation, route }: any) => {
                   </YStack>
                 </Marker>
               ))}
+              {/* My position: green radar pulse for the first 5 seconds */}
+              {coords && <UserPulseMarker coordinate={{ latitude: coords.lat, longitude: coords.lng }} />}
             </MapView>
           )}
         </YStack>

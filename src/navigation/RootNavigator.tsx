@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Platform, Alert } from "react-native";
+import { Platform, Alert, StyleSheet } from "react-native";
 import { GradientFill } from "../components/GreenGradient";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { createStackNavigator } from "@react-navigation/stack";
@@ -16,6 +16,7 @@ import { ensureSupabaseSession } from "../utils/sessionGuard";
 import { syncHomePowerSubscription } from "../utils/homePower";
 import { publishSavedProfilePhotoIfNeeded } from "../utils/profilePhoto";
 import AuthService from "../services/authService";
+import { tabBarHidden, showTabBar } from "../utils/tabBarScroll";
 
 import AuthNavigator from "./AuthNavigator";
 
@@ -223,31 +224,36 @@ const MainTabs = () => {
 
   return (
     <Tab.Navigator
-      initialRouteName="Safety"
+      initialRouteName="Electricity"
+      // Switching tabs always brings the bar back
+      screenListeners={{ focus: () => showTabBar() }}
       screenOptions={{
         headerShown: false,
         tabBarShowLabel: false, 
-        // Floating bar with labels (white in light themes)
+        // See-through floating bar (like Threads / Instagram). It slides away while scrolling down
+        // a list and comes back when scrolling up.
         tabBarStyle: {
           position: "absolute",
-          bottom: Platform.OS === "ios" ? 34 : 22,
+          bottom: Platform.OS === "ios" ? 30 : 18,
           left: 16,
           right: 16,
-          backgroundColor: isDarkMode ? "#1E2220" : "#FFFFFF",
+          backgroundColor: isDarkMode ? "rgba(24,28,26,0.78)" : "rgba(255,255,255,0.78)",
           borderRadius: 36,
-          height: 84,
+          height: 80,
           borderTopWidth: 0,
-          borderWidth: isDarkMode ? 1 : 0,
-          borderColor: "#2E3531",
-          elevation: 14,
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: isDarkMode ? "rgba(255,255,255,0.10)" : "rgba(0,0,0,0.06)",
+          elevation: 0,
           shadowColor: "#000",
-          shadowOffset: { width: 0, height: 10 },
-          shadowOpacity: isDarkMode ? 0.22 : 0.12,
-          shadowRadius: 20,
+          shadowOffset: { width: 0, height: 8 },
+          shadowOpacity: isDarkMode ? 0.18 : 0.08,
+          shadowRadius: 18,
           paddingHorizontal: 4,
           paddingBottom: 0,
           paddingTop: 0,
-        },
+          transform: [{ translateY: tabBarHidden.interpolate({ inputRange: [0, 1], outputRange: [0, 150] }) }],
+          opacity: tabBarHidden.interpolate({ inputRange: [0, 0.8, 1], outputRange: [1, 0.4, 0] }),
+        } as any,
         tabBarItemStyle: {
           justifyContent: "center",
           alignItems: "center", 
@@ -255,16 +261,16 @@ const MainTabs = () => {
         },
       }}
     >
-      {/* Order: Security · Electricity · Information · Notifications · Messages */}
-      <Tab.Screen
-        name="Safety"
-        component={SafetyScreen}
-        options={{ tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={ShieldCheck} label="Security" /> }}
-      />
+      {/* Order: Electricity · Security · Information · Notifications · Chats */}
       <Tab.Screen
         name="Electricity"
         component={ElectricityScreen}
         options={{ tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={Lightning} label="Electricity" /> }}
+      />
+      <Tab.Screen
+        name="Safety"
+        component={SafetyScreen}
+        options={{ tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={ShieldCheck} label="Security" /> }}
       />
       <Tab.Screen
         name="Information"
@@ -279,7 +285,7 @@ const MainTabs = () => {
       <Tab.Screen
         name="Messages"
         component={ChatListScreen}
-        options={{ tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={ChatCircleDots} label="Messages" badgeCount={unreadChats} /> }}
+        options={{ tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={ChatCircleDots} label="Chats" badgeCount={unreadChats} /> }}
       />
     </Tab.Navigator>
   );

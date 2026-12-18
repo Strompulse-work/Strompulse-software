@@ -25,9 +25,9 @@ const AboutScreen = ({ navigation }: any) => {
   const capabilities = [
     {
       id: "1",
-      icon: "transmission-tower",
-      title: "Grid Tracking",
-      desc: "Live area mapping",
+      icon: "flash",
+      title: "Live Electricity",
+      desc: "Power on/off near you",
     },
     {
       id: "2",
@@ -37,15 +37,15 @@ const AboutScreen = ({ navigation }: any) => {
     },
     {
       id: "3",
-      icon: "chart-arc",
-      title: "Live Analytics",
-      desc: "Real-time node data",
+      icon: "newspaper-variant-outline",
+      title: "News & Posts",
+      desc: "What Nigeria is saying",
     },
     {
       id: "4",
-      icon: "bell-ring",
-      title: "Instant Alerts",
-      desc: "Push notifications",
+      icon: "chat-processing-outline",
+      title: "Chats & Alerts",
+      desc: "Message and get notified",
     },
   ];
 
@@ -91,14 +91,14 @@ const AboutScreen = ({ navigation }: any) => {
               />
             </View>
             <Text style={styles.appName}>Strompulse</Text>
-            <Text style={styles.appSub}>The smart power grid companion.</Text>
+            <Text style={styles.appSub}>Electricity, safety and news for your city.</Text>
           </View>
 
           {/* Mission Quote Section */}
           <View style={styles.quoteSection}>
             <MaterialCommunityIcons name="format-quote-open" size={32} color={monochromeIconColor} style={styles.quoteIcon} />
             <Text style={styles.quoteText}>
-              Empowering communities with real-time grid intelligence and seamless safety networks.
+              Keeping communities informed and safe: live power, safety tools, news and chats in one app.
             </Text>
           </View>
 

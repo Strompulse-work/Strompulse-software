@@ -48,7 +48,7 @@ const InsightsScreen: React.FC = () => {
   if (error) {
     return (
       <View style={[styles.container, styles.center]}>
-        <ErrorMessage message="Unable to load global grid analytics." />
+        <ErrorMessage message="Unable to load power insights." />
       </View>
     );
   }
@@ -74,7 +74,7 @@ const InsightsScreen: React.FC = () => {
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} backgroundColor={theme.background} />
 
       <View style={styles.headerContainer}>
-        <Text style={styles.headerTitle}>Global Grid Insights</Text>
+        <Text style={styles.headerTitle}>Power Insights</Text>
         <Text style={styles.headerSubtitle}>Real-time performance across all 10 nodes</Text>
       </View>
 
@@ -127,11 +127,11 @@ const InsightsScreen: React.FC = () => {
         </View>
       </View>
 
-      {/* CHART 1: Grid Stability Trend */}
+      {/* CHART 1: Power Stability Trend */}
       <View style={styles.chartContainer}>
         <View style={styles.chartHeader}>
           <View>
-            <Text style={styles.chartTitle}>Grid Stability Trend</Text>
+            <Text style={styles.chartTitle}>Power Stability Trend</Text>
             <Text style={styles.chartDateRange}>This Week</Text>
           </View>
           <View style={[styles.trendBadge, { backgroundColor: theme.successBg }]}>

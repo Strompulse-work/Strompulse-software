@@ -17,6 +17,7 @@ import AuthService from "../services/authService";
 import { supabase } from "../config/supabase";
 import { sendPushAlert } from "../utils/sendAlert";
 import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from "react-native-maps";
+import UserPulseMarker from "../components/UserPulseMarker";
 import { getDrivingRoute } from "../utils/routing";
 import { loadGroups, buildRecipients, SafetyGroup, GroupMember } from "../utils/safetyGroups";
 import { getMyIdentity } from "../utils/myIdentity";
@@ -411,7 +412,7 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
       me.phoneKey,
     );
     if (list.length === 0) {
-      Alert.alert("No one selected", "Choose at least one contact or community to share your journey with.");
+      Alert.alert("No one selected", "Choose at least one contact or group of friends to share your journey with.");
       return;
     }
     if (isSearchingRoute) return;
@@ -562,7 +563,43 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
         </XStack>
 
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-          <YStack height={260} borderRadius={24} overflow="hidden" borderWidth={1} borderColor={divider} marginBottom={24} marginTop={16}>
+          {/* Destination search — above the map, like on the Electricity tab */}
+          {!isActive && (
+            <YStack marginTop={16} zIndex={100}>
+              <XStack backgroundColor={isDarkMode ? "#1F2622" : "#FFFFFF"} borderRadius={16} paddingHorizontal={16} height={52} alignItems="center" borderWidth={1.5} borderColor="#10BE7E">
+                <Feather name="search" size={16} color="#10BE7E" />
+                <TextInput
+                  style={{ flex: 1, marginLeft: 12, fontSize: 14, fontFamily: "Chirp-Medium", color: theme.textPrimary }}
+                  placeholder="Where are you going?"
+                  placeholderTextColor={theme.textSecondary}
+                  value={searchQuery}
+                  onChangeText={(t) => { if (destinationCoords) clearDestination(); setSearchQuery(t); }}
+                />
+                {isSearching && <ActivityIndicator size="small" color="#10BE7E" style={{ marginRight: 8 }} />}
+                {searchQuery.length > 0 && (
+                  <TouchableOpacity onPress={clearDestination} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                    <Feather name="x-circle" size={16} color={theme.textSecondary} />
+                  </TouchableOpacity>
+                )}
+              </XStack>
+              {searchResults.length > 0 && (
+                <YStack position="absolute" top={58} left={0} right={0} backgroundColor={isDarkMode ? "#1F2622" : "#FFFFFF"} borderRadius={16} borderWidth={1} borderColor={divider} maxHeight={220} overflow="hidden" shadowColor="#000" shadowOpacity={0.12} shadowRadius={10} elevation={8}>
+                  <ScrollView keyboardShouldPersistTaps="handled">
+                    {searchResults.map((item, idx) => (
+                      <TouchableOpacity key={item.id} onPress={() => handleSelectDestination(item.id, item.name)}>
+                        <XStack padding={16} borderBottomWidth={idx === searchResults.length - 1 ? 0 : 1} borderBottomColor={divider} alignItems="center">
+                          <Feather name="map-pin" size={14} color="#10BE7E" style={{ marginRight: 12 }} />
+                          <TText flex={1} fontFamily="Chirp-Medium" fontSize={13} color={theme.textPrimary} numberOfLines={1}>{item.name}</TText>
+                        </XStack>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                </YStack>
+              )}
+            </YStack>
+          )}
+
+          <YStack height={260} borderRadius={24} overflow="hidden" borderWidth={1} borderColor={divider} marginBottom={24} marginTop={isActive ? 16 : 10}>
             {currentCoords ? (
               <MapView
                 ref={mapRef}
@@ -598,45 +635,12 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
                   </Marker>
                 )}
                 {routeCoords.length > 0 && <Polyline coordinates={routeCoords} strokeColor="#10BE7E" strokeWidth={4} />}
+                {/* My position: green radar pulse for the first 5 seconds */}
+                {currentCoords && <UserPulseMarker coordinate={{ latitude: currentCoords.lat, longitude: currentCoords.lng }} />}
               </MapView>
             ) : (
               <YStack flex={1} justifyContent="center" alignItems="center" backgroundColor={isDarkMode ? "#171C19" : theme.soft}>
                 <ActivityIndicator size="small" color="#10BE7E" />
-              </YStack>
-            )}
-
-            {!isActive && (
-              <YStack position="absolute" top={16} left={16} right={16} zIndex={100}>
-                <XStack backgroundColor={isDarkMode ? "#1F2622" : "#FFFFFF"} borderRadius={16} paddingHorizontal={16} height={52} alignItems="center" borderWidth={1.5} borderColor="#10BE7E">
-                  <Feather name="search" size={16} color="#10BE7E" />
-                  <TextInput
-                    style={{ flex: 1, marginLeft: 12, fontSize: 14, fontFamily: "Chirp-Medium", color: theme.textPrimary }}
-                    placeholder="Search destination..."
-                    placeholderTextColor={theme.textSecondary}
-                    value={searchQuery}
-                    onChangeText={(t) => { if (destinationCoords) clearDestination(); setSearchQuery(t); }}
-                  />
-                  {isSearching && <ActivityIndicator size="small" color="#10BE7E" style={{ marginRight: 8 }} />}
-                  {searchQuery.length > 0 && (
-                    <TouchableOpacity onPress={clearDestination} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                      <Feather name="x-circle" size={16} color={theme.textSecondary} />
-                    </TouchableOpacity>
-                  )}
-                </XStack>
-                {searchResults.length > 0 && (
-                  <YStack backgroundColor={isDarkMode ? "#1F2622" : "#FFFFFF"} borderRadius={16} borderWidth={1} borderColor={divider} marginTop={8} maxHeight={180} overflow="hidden">
-                    <ScrollView keyboardShouldPersistTaps="handled">
-                      {searchResults.map((item, idx) => (
-                        <TouchableOpacity key={item.id} onPress={() => handleSelectDestination(item.id, item.name)}>
-                          <XStack padding={16} borderBottomWidth={idx === searchResults.length - 1 ? 0 : 1} borderBottomColor={divider} alignItems="center">
-                            <Feather name="map-pin" size={14} color="#10BE7E" style={{ marginRight: 12 }} />
-                            <TText flex={1} fontFamily="Chirp-Medium" fontSize={13} color={theme.textPrimary} numberOfLines={1}>{item.name}</TText>
-                          </XStack>
-                        </TouchableOpacity>
-                      ))}
-                    </ScrollView>
-                  </YStack>
-                )}
               </YStack>
             )}
 
@@ -652,33 +656,6 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
 
           {!isActive ? (
             <>
-              <TText fontSize={11} fontFamily="Chirp-Bold" color={theme.textSecondary} letterSpacing={1.5} marginBottom={12} marginLeft={4}>PURPOSE (OPTIONAL)</TText>
-              <XStack backgroundColor={cardBg} borderRadius={16} paddingHorizontal={16} height={50} alignItems="center" borderWidth={1} borderColor={divider} marginBottom={10}>
-                <Feather name="edit-3" size={15} color={theme.textSecondary} style={{ marginRight: 10 }} />
-                <TextInput
-                  style={{ flex: 1, fontFamily: "Chirp-Medium", fontSize: 14, color: theme.textPrimary }}
-                  placeholder="e.g. Going home, going to work"
-                  placeholderTextColor={theme.textSecondary}
-                  value={purpose}
-                  onChangeText={setPurpose}
-                  maxLength={60}
-                />
-                {purpose.length > 0 && (
-                  <TouchableOpacity onPress={() => setPurpose("")} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                    <Feather name="x-circle" size={15} color={theme.textSecondary} />
-                  </TouchableOpacity>
-                )}
-              </XStack>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 20 }} keyboardShouldPersistTaps="handled">
-                {PURPOSES.map((p) => (
-                  <TouchableOpacity key={p} onPress={() => setPurpose(p)}>
-                    <YStack paddingHorizontal={12} paddingVertical={7} borderRadius={14} borderWidth={1} borderColor={purpose === p ? "#10BE7E" : divider} backgroundColor={purpose === p ? "rgba(16,190,126,0.1)" : cardBg}>
-                      <TText fontFamily="Chirp-Bold" fontSize={12} color={purpose === p ? "#10BE7E" : theme.textSecondary}>{p}</TText>
-                    </YStack>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-
               <TText fontSize={11} fontFamily="Chirp-Bold" color={theme.textSecondary} letterSpacing={1.5} marginBottom={12} marginLeft={4}>EXPECTED ARRIVAL TIME</TText>
               <YStack backgroundColor={cardBg} borderRadius={16} borderWidth={1} borderColor={divider} paddingVertical={16} alignItems="center" marginBottom={24}>
                 {isSearchingRoute ? <ActivityIndicator size="small" color="#10BE7E" /> : (
@@ -716,9 +693,9 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
                 </ScrollView>
               )}
 
-              {/* Share with a community — always available; prompts to create one if none exist yet */}
+              {/* Share with a group of friends — always available; prompts to create one if none exist yet */}
               <XStack alignItems="center" justifyContent="space-between" marginLeft={4} marginBottom={12} marginTop={4}>
-                <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textSecondary} letterSpacing={1.5}>SHARE WITH A COMMUNITY</TText>
+                <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textSecondary} letterSpacing={1.5}>SHARE WITH A GROUP OF FRIENDS</TText>
                 <TouchableOpacity onPress={() => navigation.navigate("CommunitiesScreen")} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
                   <TText fontFamily="Chirp-Bold" fontSize={12} color="#10BE7E">{myGroups.length > 0 ? "Manage" : "Create"}</TText>
                 </TouchableOpacity>
@@ -730,7 +707,7 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
                       <Feather name="users" size={15} color="#10BE7E" />
                     </YStack>
                     <YStack flex={1}>
-                      <TText fontFamily="Chirp-Bold" fontSize={13} color={theme.textPrimary}>Create a community</TText>
+                      <TText fontFamily="Chirp-Bold" fontSize={13} color={theme.textPrimary}>Create a group of friends</TText>
                       <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary}>e.g. Family or Work — share your journey with the whole group at once</TText>
                     </YStack>
                     <Feather name="chevron-right" size={16} color={theme.textSecondary} />
@@ -758,7 +735,7 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
               {myGroups.some((g) => g.alert_on_journey) && (
                 <XStack alignItems="center" gap={6} marginLeft={4} marginTop={-12} marginBottom={16}>
                   <Feather name="repeat" size={11} color={theme.textSecondary} />
-                  <TText flex={1} fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary}>Communities set to share your journeys are selected automatically. Tap to remove for this trip.</TText>
+                  <TText flex={1} fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary}>Groups set to share your journeys are selected automatically. Tap to remove for this trip.</TText>
                 </XStack>
               )}
 

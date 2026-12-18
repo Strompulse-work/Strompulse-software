@@ -27,7 +27,6 @@ const SafetySettingsScreen = ({ navigation }: any) => {
   const [smsQuota, setSmsQuota] = useState<SmsQuota>({ used: 0, remaining: SMS_SOS_MONTHLY_LIMIT, limit: SMS_SOS_MONTHLY_LIMIT });
 
   // local text fields (saved on blur)
-  const [customMessage, setCustomMessage] = useState("");
   const [fakeCallName, setFakeCallName] = useState("Mum");
   const [policeNumber, setPoliceNumber] = useState(DEFAULT_EMERGENCY_NUMBER);
   const [ambulanceNumber, setAmbulanceNumber] = useState(DEFAULT_EMERGENCY_NUMBER);
@@ -45,7 +44,6 @@ const SafetySettingsScreen = ({ navigation }: any) => {
         }
         const s = await loadSecuritySettings();
         setSettings(s);
-        setCustomMessage(s.customMessage);
         setFakeCallName(s.fakeCallName);
         setPoliceNumber(s.policeNumber);
         setAmbulanceNumber(s.ambulanceNumber);
@@ -166,12 +164,12 @@ const SafetySettingsScreen = ({ navigation }: any) => {
                     <Feather name="users" size={16} color={theme.textPrimary} style={{ marginRight: 8 }} />
                     <TText fontFamily="Chirp-Heavy" fontSize={16} color={theme.textPrimary}>Emergency Contacts</TText>
                   </XStack>
-                  <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary}>{emergencyContacts.length} of 3 contacts will be alerted{settings.addLocalSecurityToSos && settings.localSecurityPhone ? " + local security" : ""}</TText>
+                  <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary}>{emergencyContacts.length} of 5 contacts will be alerted{settings.addLocalSecurityToSos && settings.localSecurityPhone ? " + local security" : ""}</TText>
                 </YStack>
                 <TText fontFamily="Chirp-Bold" fontSize={13} color="#10BE7E">Manage</TText>
               </XStack>
-              <XStack gap={16} alignItems="center">
-                {emergencyContacts.slice(0, 3).map((contact, i) => (
+              <XStack gap={12} alignItems="center" flexWrap="wrap">
+                {emergencyContacts.slice(0, 5).map((contact, i) => (
                   <YStack key={contact.id || i} alignItems="center">
                     <YStack width={48} height={48} borderRadius={24} backgroundColor={isDarkMode ? contact.bgDark : contact.bg} justifyContent="center" alignItems="center" marginBottom={6}>
                       <TText fontFamily="Chirp-Heavy" fontSize={18} color={contact.color}>{contact.initial}</TText>
@@ -179,7 +177,7 @@ const SafetySettingsScreen = ({ navigation }: any) => {
                     <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary}>{contact.name.split(" ")[0]}</TText>
                   </YStack>
                 ))}
-                {emergencyContacts.length < 3 && (
+                {emergencyContacts.length < 5 && (
                   <YStack alignItems="center">
                     <YStack width={48} height={48} borderRadius={24} backgroundColor={inputBg} justifyContent="center" alignItems="center" marginBottom={6} borderWidth={1} borderColor={inputBorder} borderStyle="dashed">
                       <Feather name="plus" size={18} color="#10BE7E" />
@@ -229,11 +227,11 @@ const SafetySettingsScreen = ({ navigation }: any) => {
             </TouchableOpacity>
           </YStack>
 
-          {/* 4. LOCAL SECURITY CONTACT (replaces "favorite contact") */}
-          <SectionLabel>LOCAL SECURITY CONTACT</SectionLabel>
+          {/* 4. LOCAL SECURITY CONTACT OR MOST TRUSTED CONTACT */}
+          <SectionLabel>LOCAL SECURITY CONTACT OR MOST TRUSTED CONTACT</SectionLabel>
           <YStack backgroundColor={cardBg} borderRadius={24} borderWidth={1} borderColor={cardBorder} padding={20} marginBottom={32}>
             <TText fontFamily="Chirp-Medium" fontSize={13} color={theme.textSecondary} lineHeight={20} marginBottom={16}>
-              Your estate security, vigilante, street guard or anyone close by who can respond fast. Call them in one tap from Safety Tools.
+              Your estate security, vigilante, street guard, or the person you trust most who can respond fast. Call them in one tap from Safety Tools.
             </TText>
             <XStack backgroundColor={inputBg} borderRadius={16} paddingHorizontal={16} height={52} alignItems="center" borderWidth={1} borderColor={inputBorder} marginBottom={12}>
               <Feather name="shield" size={16} color={theme.textSecondary} style={{ marginRight: 10 }} />
@@ -278,58 +276,7 @@ const SafetySettingsScreen = ({ navigation }: any) => {
             </XStack>
           </YStack>
 
-          {/* 5. AUTOMATIC LOCATION SHARING */}
-          <SectionLabel>AUTOMATIC LOCATION SHARING</SectionLabel>
-          <YStack backgroundColor={cardBg} borderRadius={24} borderWidth={1} borderColor={cardBorder} padding={20} marginBottom={32}>
-            <TText fontFamily="Chirp-Medium" fontSize={13} color={theme.textSecondary} lineHeight={20} marginBottom={16}>
-              Send your location to your emergency contacts automatically each day. This is separate from SOS and Share My Journey.
-            </TText>
-            <XStack justifyContent="space-between" gap={8}>
-              {shareOptions.map((opt) => {
-                const selected = settings.autoShareFrequency === opt.value;
-                return (
-                  <TouchableOpacity key={opt.value} style={{ flex: 1 }} onPress={() => update({ autoShareFrequency: opt.value })}>
-                    <YStack backgroundColor={selected ? "rgba(16,190,126,0.1)" : "transparent"} borderWidth={1} borderColor={selected ? "#10BE7E" : inputBorder} paddingVertical={12} borderRadius={12} alignItems="center">
-                      <TText fontFamily="Chirp-Bold" fontSize={12} color={selected ? "#10BE7E" : theme.textSecondary}>{opt.label}</TText>
-                    </YStack>
-                  </TouchableOpacity>
-                );
-              })}
-            </XStack>
-            {settings.autoShareFrequency > 0 && (
-              <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary} marginTop={12}>
-                Shares at {AUTO_SHARE_HOURS[settings.autoShareFrequency].map(formatHour).join(", ")} when you open StromPulse with internet access.
-              </TText>
-            )}
-          </YStack>
-
-          {/* 6. EMERGENCY MESSAGE */}
-          <SectionLabel>EMERGENCY MESSAGE</SectionLabel>
-          <YStack backgroundColor={cardBg} borderRadius={24} borderWidth={1} borderColor={cardBorder} padding={20} marginBottom={32}>
-            <TText fontFamily="Chirp-Medium" fontSize={13} color={theme.textSecondary} lineHeight={20} marginBottom={16}>
-              This is what your contacts receive when you send SOS. Leave blank to use the default message.
-            </TText>
-            <YStack backgroundColor={inputBg} borderRadius={16} borderWidth={1} borderColor={inputBorder} padding={16}>
-              <XStack alignItems="flex-start">
-                <TText fontSize={14} marginRight={6} marginTop={2}>🆘</TText>
-                <TextInput
-                  style={{ flex: 1, fontFamily: "Chirp-Medium", fontSize: 14, color: theme.textPrimary, lineHeight: 22, minHeight: 60 }}
-                  multiline
-                  placeholder={`SOS from ${userName}. This is an emergency alert — please check on me.`}
-                  placeholderTextColor={theme.textSecondary}
-                  value={customMessage}
-                  onChangeText={setCustomMessage}
-                  onBlur={() => update({ customMessage })}
-                />
-              </XStack>
-              <XStack borderTopWidth={1} borderTopColor={inputBorder} marginTop={12} paddingTop={12} alignItems="center">
-                <Feather name="lock" size={12} color={theme.textSecondary} style={{ marginRight: 8 }} />
-                <TText flex={1} fontFamily="Chirp-Regular" fontSize={11} color={theme.textSecondary} lineHeight={16}>
-                  Always included: your location link (if enabled) and "Download Strompulse to view more details: strompulse.com/live"
-                </TText>
-              </XStack>
-            </YStack>
-          </YStack>
+          {/* Automatic location sharing moved to Safety Tools → Quick tools. Everyone uses the standard SOS message. */}
 
           {/* 7. FAKE CALL */}
           <SectionLabel>FAKE CALL</SectionLabel>

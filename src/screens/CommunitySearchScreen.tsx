@@ -31,7 +31,8 @@ const CommunitySearchScreen = ({ navigation, route }: any) => {
   const c = useCColors();
   const [q, setQ] = useState("");
   const [view, setView] = useState<"nearby" | "mine">(route.params?.startOn === "mine" ? "mine" : "nearby");
-  const [tier, setTier] = useState<TierFilter>("all");
+  // Communities are cities only now (e.g. Ibadan, Ife, Osogbo)
+  const [tier, setTier] = useState<TierFilter>("city");
   const [coords, setCoords] = useState<Coords | null>(null);
   const [nearby, setNearby] = useState<Community[]>([]);
   const [mine, setMine] = useState<Community[]>([]);
@@ -233,7 +234,7 @@ const CommunitySearchScreen = ({ navigation, route }: any) => {
               value={q}
               onChangeText={setQ}
               autoFocus={route.params?.startOn !== "mine" && !pickHome}
-              placeholder="City, LGA, district, estate or campus…"
+              placeholder="Search your city…"
               placeholderTextColor={c.sub}
               returnKeyType="search"
               style={{ flex: 1, paddingVertical: Platform.OS === "ios" ? 12 : 8, paddingHorizontal: 10, fontFamily: "Chirp-Medium", fontSize: 15, color: c.text }}
@@ -262,9 +263,7 @@ const CommunitySearchScreen = ({ navigation, route }: any) => {
         )}
 
         <YStack>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingVertical: 6 }}>
-            {TIER_FILTERS.map((f) => <Chip key={f.id} label={f.label} active={tier === f.id} onPress={() => setTier(f.id)} />)}
-          </ScrollView>
+          <TText fontFamily="Chirp-Medium" fontSize={12} color={c.sub} paddingHorizontal={20} paddingVertical={6}>Communities are cities — search yours, e.g. Ibadan, Ife or Osogbo.</TText>
         </YStack>
 
         {loading && !searchingNow ? (

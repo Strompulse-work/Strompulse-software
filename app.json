@@ -24,7 +24,7 @@
       },
       "infoPlist": {
         "GMSApiKey": "AIzaSyCeWigeIvMAGJ_X-qj8UqY6CoGTbzBSHfA",
-        "NSLocationWhenInUseUsageDescription": "Strompulse uses your location to show nearby electricity grid status and power availability.",
+        "NSLocationWhenInUseUsageDescription": "Strompulse uses your location to show live electricity, nearby help and safety features around you.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Strompulse requires background location to track live journey sharing and emergency SOS broadcasts.",
         "NSContactsUsageDescription": "Strompulse needs contact access to select and alert your emergency security network.",
         "NSPhotoLibraryUsageDescription": "Strompulse requires gallery access to update your profile photo.",

@@ -15,6 +15,7 @@ import WelcomeScreen from "../screens/WelcomeScreen";
 import LoginScreen from "../screens/LoginScreen";
 import SignupScreen from "../screens/SignupScreen";
 import VerifyScreen from "../screens/VerifyScreen";
+import ForgotPasswordScreen from "../screens/ForgotPasswordScreen";
 
 // Type definitions for auth stack
 export type AuthStackParamList = {
@@ -23,6 +24,7 @@ export type AuthStackParamList = {
   Signup: undefined;
   LinkPhone: undefined;
   Verify: { identifier: string }; // Required to pass the phone/email to the verify screen
+  ForgotPassword: { identifier?: string } | undefined;
 };
 
 const Stack = createNativeStackNavigator<AuthStackParamList>();
@@ -34,6 +36,7 @@ const Stack = createNativeStackNavigator<AuthStackParamList>();
 export const AuthNavigator: React.FC = () => {
   const screenOptions: NativeStackNavigationOptions = {
     headerShown: false,
+    animation: "slide_from_right",
   };
 
   return (
@@ -42,6 +45,7 @@ export const AuthNavigator: React.FC = () => {
       <Stack.Screen name="Login" component={LoginScreen} />
       <Stack.Screen name="Signup" component={SignupScreen} />
       <Stack.Screen name="Verify" component={VerifyScreen} />
+      <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
     </Stack.Navigator>
   );
 };

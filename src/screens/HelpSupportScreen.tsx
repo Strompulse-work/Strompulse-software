@@ -12,7 +12,7 @@ const HelpSupportScreen = ({ navigation }: any) => {
   };
 
   const faqs = [
-    { q: "How accurate is the grid map?", a: "The live grid map is built from StromPulse sensors across each city, so it shows the status of the area around your address." },
+    { q: "How accurate is the power map?", a: "The live power map shows real-time power status for the areas Strompulse covers, including the area around your address." },
     { q: "Is the app totally free?", a: "Yes, the digital tracking app and community alerts are completely free to use." },
   ];
 

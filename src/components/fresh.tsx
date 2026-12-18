@@ -172,7 +172,7 @@ export const StatRow = ({ items }: { items: { label: string; value: string; colo
 
 /** Side menu. The screen owns the open/close animation. */
 export const FreshSidebar = ({ anim, onClose, navigation, fullName, avatar, onLogout }: {
-  anim: Animated.Value; onClose: () => void; navigation: any; fullName: string; avatar: string | null; onLogout: () => void;
+  anim: Animated.Value; onClose: () => void; navigation: any; fullName: string; avatar: string | null; onLogout?: () => void;
 }) => {
   const T = useFresh();
   const go = (fn: () => void) => { onClose(); fn(); };
@@ -234,12 +234,7 @@ export const FreshSidebar = ({ anim, onClose, navigation, fullName, avatar, onLo
             <ThemeModeSelector />
           </YStack>
 
-          <TouchableOpacity onPress={onLogout} style={{ marginTop: 14 }}>
-            <XStack backgroundColor={T.dangerSoft} borderRadius={20} height={54} alignItems="center" justifyContent="center" gap={10}>
-              <SignOut size={19} color={T.danger} weight="bold" />
-              <TText fontFamily={F.b} fontSize={15} color={T.danger}>Sign out</TText>
-            </XStack>
-          </TouchableOpacity>
+          {/* Sign out lives on the Profile screen only, so nobody signs out by mistake */}
         </ScrollView>
       </Animated.View>
     </YStack>
