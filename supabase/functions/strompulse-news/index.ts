@@ -194,14 +194,15 @@ const FRESH_MS = 8 * 3600 * 1000;       // older stories are news, not a live al
 const SAME_EVENT_MS = 24 * 3600 * 1000; // same kind of emergency in the same place = the same event
 const MAX_PER_DAY = 5;                  // never flood people's phones
 const family = (k: string) => (k === "explosion" ? "fire" : k);
+// Same headings as the red card in the app (src/components/EmergencyBanner.tsx)
 const ALERT: Record<EmergencyKind, { emoji: string; title: string }> = {
-  fire: { emoji: "🔥", title: "Fire outbreak reported in" },
-  explosion: { emoji: "💥", title: "Explosion reported in" },
-  flood: { emoji: "🌊", title: "Flood reported in" },
-  collapse: { emoji: "🏚️", title: "Building collapse reported in" },
-  outbreak: { emoji: "⚕️", title: "Disease outbreak reported in" },
-  attack: { emoji: "🚨", title: "Security alert:" },
-  crash: { emoji: "⚠️", title: "Major accident reported in" },
+  fire: { emoji: "🔥", title: "FIRE OUTBREAK" },
+  explosion: { emoji: "💥", title: "EXPLOSION" },
+  flood: { emoji: "🌊", title: "FLOOD" },
+  collapse: { emoji: "🏚️", title: "BUILDING COLLAPSE" },
+  outbreak: { emoji: "⚕️", title: "DISEASE OUTBREAK" },
+  attack: { emoji: "🚨", title: "SECURITY ALERT" },
+  crash: { emoji: "⚠️", title: "MAJOR ACCIDENT" },
 };
 
 async function pushToEveryone(db: any, title: string, body: string, data: Record<string, unknown>) {
@@ -218,10 +219,11 @@ async function pushToEveryone(db: any, title: string, body: string, data: Record
   for (let i = 0; i < all.length; i += 100) {
     const chunk = all.slice(i, i + 100);
     try {
+      // time-sensitive: iPhone shows it at once, even in Focus; "sos" is the loudest Android channel. Old news is dropped after 6 hours.
       const res = await fetch("https://exp.host/--/api/v2/push/send", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify(chunk.map((to) => ({ to, title, body, data, sound: "default", priority: "high", channelId: "sos" }))),
+        body: JSON.stringify(chunk.map((to) => ({ to, title, body, data, sound: "default", priority: "high", channelId: "sos", interruptionLevel: "time-sensitive", ttl: 6 * 3600 }))),
       });
       const out = await res.json().catch(() => ({}));
       (out?.data || []).forEach((r: any, n: number) => {
@@ -261,7 +263,7 @@ async function alertEmergencies(db: any, fresh: any[]) {
       .update({ emergency_kind: e!.kind, emergency_place: e!.place, emergency_at: new Date().toISOString() }).eq("id", n.id);
     if (failed) throw failed;
     const a = ALERT[e!.kind];
-    const sent = await pushToEveryone(db, `${a.emoji} ${a.title} ${e!.place}`, n.title.slice(0, 178), { type: "news_emergency", newsId: n.id, kind: e!.kind, place: e!.place, createdAt: new Date().toISOString() });
+    const sent = await pushToEveryone(db, `${a.emoji} ${a.title} • ${e!.place}`, n.title.slice(0, 178), { type: "news_emergency", newsId: n.id, kind: e!.kind, place: e!.place, createdAt: new Date().toISOString() });
     alerts.push({ kind: e!.kind, place: e!.place, title: n.title, sent });
   }
   return alerts;

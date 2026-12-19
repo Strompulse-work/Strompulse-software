@@ -41,3 +41,7 @@ yarn-error.*
 
 # Ignore all environment files anywhere in the project
 **/.env
+
+# Private server keys: never commit these
+*firebase-adminsdk*.json
+*service-account*.json

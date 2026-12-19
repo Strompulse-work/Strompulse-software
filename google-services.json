@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "432540632736",
+    "firebase_url": "https://hardwarecode-default-rtdb.firebaseio.com",
+    "project_id": "hardwarecode",
+    "storage_bucket": "hardwarecode.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:432540632736:android:4b39d6deba308d17d72bc5",
+        "android_client_info": {
+          "package_name": "com.strompulse.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDPdLyZQkuj3789wSOHto332vXdghi4yFA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

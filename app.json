@@ -16,6 +16,9 @@
       "bundleIdentifier": "com.strompulse.app",
       "usesAppleSignIn": true,
       "supportsTablet": false,
+      "entitlements": {
+        "com.apple.developer.usernotifications.time-sensitive": true
+      },
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "Strompulse uses your location to show live electricity, nearby help and safety features around you.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Strompulse requires background location to track live journey sharing and emergency SOS broadcasts.",
@@ -27,6 +30,7 @@
     },
     "android": {
       "package": "com.strompulse.app",
+      "googleServicesFile": "./google-services.json",
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION",
@@ -42,7 +46,8 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/images/strompulselogo.png",
+          "icon": "./assets/images/notification-icon.png",
+          "largeIcon": "./assets/images/strompulselogo.png",
           "color": "#00C48A"
         }
       ],
