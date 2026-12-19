@@ -5,9 +5,10 @@
 //   Communities   city communities (Ibadan, Ife, Osogbo…): My community · Other communities
 // Like X: the top part ("What's on your mind?" + the tabs) slides away with the tab bar when you
 // scroll down and comes back when you scroll up. The + button always stays bottom-right.
+import TabSafeArea from "../components/TabSafeArea";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-  StatusBar, SafeAreaView, FlatList, TouchableOpacity, ActivityIndicator, RefreshControl, Alert, Animated, View,
+  StatusBar, FlatList, TouchableOpacity, ActivityIndicator, RefreshControl, Alert, Animated, View,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { XStack, YStack, Text as TText } from "tamagui";
@@ -15,18 +16,22 @@ import { GXStack, GYStack, GradientFill } from "../components/GreenGradient";
 import { useFocusEffect } from "@react-navigation/native";
 import {
   Community, Coords, Post, getMyCoords, getNearbyCommunities, myCommunities, joinCommunity,
-  loadFeed, onCommunitiesChanged, communityErrorMessage, distanceLabel, compactCount, TIER_LABEL,
+  loadFeed, onCommunitiesChanged, onPostChanged, communityErrorMessage, distanceLabel, compactCount,
   getHomeCommunity, setHomeCommunity, suggestHomeCommunity,
 } from "../utils/communities";
 import { useCColors, CommunityIcon, EmptyState, Avatar, ComposeFab } from "../components/community/ui";
 import { F, useFreshFonts, GREEN } from "../theme/fresh";
 import { FreshHeader, Title, SeeAll, Segmented, useFreshMenu } from "../components/fresh";
 import { MagnifyingGlass, Check, Plus, MapPin, House, BookmarkSimple, PencilSimple, Image as ImageIcon, Fire, UsersThree } from "phosphor-react-native";
-import PostCard, { usePostActions, usePostSync, NewsCard } from "../components/community/PostCard";
+import PostCard, { usePostActions, usePostSync, NewsCard, RepostedBy } from "../components/community/PostCard";
 import { loadNews, NewsItem, onNewsChanged, patchNewsList } from "../utils/news";
+import { Repost, loadReposts, patchReposts } from "../utils/reposts";
+import { SkeletonFeed, SkeletonGroup, Sk } from "../components/Skeleton";
 import { getMyUserId } from "../utils/chat";
-import { tabBarOnScroll, tabBarHidden } from "../utils/tabBarScroll";
+import { showTabBar, tabBarHidden, tabBarScrollFor } from "../utils/tabBarScroll";
 import { useAdverts, AdCard } from "../components/AdCard";
+
+const onTabScroll = tabBarScrollFor("Information");
 
 const PAGE = 15;
 type Tab = "all" | "trending" | "communities";
@@ -59,6 +64,8 @@ const CommunityHubScreen = ({ navigation }: any) => {
 
   const [tab, setTab] = useState<Tab>("all");
   const [commView, setCommView] = useState<CommView>("mine");
+  // A shorter list may not scroll at all, so changing the view brings the bars back
+  useEffect(() => showTabBar(), [tab, commView]);
   const [posts, setPosts] = useState<Post[]>([]);
   const [feedLoading, setFeedLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -66,6 +73,7 @@ const CommunityHubScreen = ({ navigation }: any) => {
   const [refreshing, setRefreshing] = useState(false);
   const [feedError, setFeedError] = useState<string | null>(null);
   const [news, setNews] = useState<NewsItem[]>([]);
+  const [reposts, setReposts] = useState<Repost[]>([]);
   const reqId = useRef(0);
   // Height of the sliding top part, measured on layout
   const [topH, setTopH] = useState(170);
@@ -73,7 +81,8 @@ const CommunityHubScreen = ({ navigation }: any) => {
   const allOffsets = useRef({ joined: 0, other: 0 });
 
   usePostSync(setPosts);
-  useEffect(() => onNewsChanged((id, patch) => setNews((prev) => patchNewsList(prev, id, patch))), []);
+  useEffect(() => onNewsChanged((id, patch) => { setNews((prev) => patchNewsList(prev, id, patch)); setReposts((prev) => patchReposts(prev, id, patch)); }), []);
+  useEffect(() => onPostChanged((id, patch) => setReposts((prev) => patchReposts(prev, id, patch))), []);
   useEffect(() => {
     getMyUserId().then((id) => setMe((p) => ({ ...p, id })));
     AsyncStorage.getItem("global_name").then((n) => n && setMe((p) => ({ ...p, name: n })));
@@ -119,6 +128,7 @@ const CommunityHubScreen = ({ navigation }: any) => {
         if (reset) {
           allOffsets.current = { joined: 0, other: 0 };
           loadNews({ limit: 30 }).then((n) => { if (id === reqId.current) setNews(n); });
+          loadReposts(null, 30).then((r) => { if (id === reqId.current) setReposts(r); }).catch(() => {});
         }
         const off = allOffsets.current;
         const [a, b] = await Promise.all([
@@ -241,7 +251,7 @@ const CommunityHubScreen = ({ navigation }: any) => {
     }
   };
 
-  // Posting: anywhere (everyone in Nigeria), or straight into my city community on that tab
+  // Posting: to everyone, or straight into my city community on that tab
   const compose = (extra?: any) => {
     if (tab === "communities" && commView === "mine") {
       if (!home?.id) { findCity(true); return; }
@@ -255,7 +265,10 @@ const CommunityHubScreen = ({ navigation }: any) => {
   // "What's on your mind?" — tap to write; the picture icon and Post open the same composer
   const Composer = ({ hint }: { hint: string }) => (
     <XStack marginTop={6} backgroundColor={c.cardBg} borderRadius={24} paddingVertical={10} paddingLeft={10} paddingRight={10} alignItems="center" gap={10} {...c.shadow}>
-      <Avatar name={me.name} userId={me.id || undefined} size={40} />
+      {/* My community profile: my posts, reposts and numbers */}
+      <TouchableOpacity activeOpacity={0.8} disabled={!me.id} accessibilityLabel="My community profile" onPress={() => navigation.navigate("UserProfileScreen", { userId: me.id, name: me.name })}>
+        <Avatar name={me.name} userId={me.id || undefined} size={40} />
+      </TouchableOpacity>
       <YStack width={1} height={26} backgroundColor={c.divider} />
       <TouchableOpacity style={{ flex: 1 }} activeOpacity={0.7} onPress={() => compose()}>
         <TText fontFamily={F.r} fontSize={14.5} color={c.sub} numberOfLines={1}>{hint}</TText>
@@ -326,7 +339,7 @@ const CommunityHubScreen = ({ navigation }: any) => {
               <TText fontFamily={F.r} fontSize={11.5} color={c.sub}>My community</TText>
               <TText fontFamily={F.b} fontSize={16} color={c.text} numberOfLines={1}>{home.name}</TText>
               <TText fontFamily={F.r} fontSize={11.5} color={c.sub} numberOfLines={1}>
-                {compactCount(home.member_count || 0)} member{home.member_count === 1 ? "" : "s"} · {TIER_LABEL[home.tier]}
+                {compactCount(home.member_count || 0)} member{home.member_count === 1 ? "" : "s"}{home.region ? ` · ${home.region}` : ""}
               </TText>
             </YStack>
             <TouchableOpacity onPress={() => findCity(true)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
@@ -406,7 +419,7 @@ const CommunityHubScreen = ({ navigation }: any) => {
           <SearchCity />
           <Title top={16} size={18} right={<SeeAll onPress={() => findCity(false)} />}>Other city communities</Title>
           {nearbyLoading && !otherCities.length ? (
-            <XStack height={58} alignItems="center"><ActivityIndicator color={GREEN} /></XStack>
+            <SkeletonGroup style={{ flexDirection: "row", gap: 10 }}><Sk w={180} h={58} r={29} /><Sk w={180} h={58} r={29} /></SkeletonGroup>
           ) : locationOff && !otherCities.length ? (
             <XStack backgroundColor={c.cardBg} borderRadius={24} paddingHorizontal={14} paddingVertical={12} alignItems="center" gap={10} {...c.shadow}>
               <MapPin size={18} color={c.accentText} weight="fill" />
@@ -472,18 +485,32 @@ const CommunityHubScreen = ({ navigation }: any) => {
 
   // Feed rows: posts, news and (in All posts) a sponsored card after the 3rd item
   type FeedItem =
-    | { kind: "post"; post: Post; at: number; score: number }
-    | { kind: "news"; news: NewsItem; at: number; score: number }
+    | { kind: "post"; post: Post; at: number; score: number; by?: RepostedBy }
+    | { kind: "news"; news: NewsItem; at: number; score: number; by?: RepostedBy }
     | { kind: "ad"; ad: (typeof ads)[number]; at: number; score: number };
   let feedItems: FeedItem[];
   if (tab === "all" || tab === "trending") {
     const items: FeedItem[] = [
-      ...posts.map((p) => ({ kind: "post" as const, post: p, at: new Date(p.created_at).getTime(), score: heat(p.like_count + 2 * p.comment_count + 3 * p.share_count, p.created_at) })),
+      ...posts.map((p) => ({ kind: "post" as const, post: p, at: new Date(p.created_at).getTime(), score: heat(p.like_count + 2 * p.comment_count + 3 * p.share_count + 3 * p.repost_count, p.created_at) })),
       ...news
         .filter((n) => tab === "all" || hoursAgo(n.published_at) < 24 * 7)
         // News gets a head start in Trending — it's mostly what Nigeria is talking about
-        .map((n) => ({ kind: "news" as const, news: n, at: new Date(n.published_at).getTime(), score: heat(2 * n.like_count + 3, n.published_at) })),
+        .map((n) => ({ kind: "news" as const, news: n, at: new Date(n.published_at).getTime(), score: heat(2 * n.like_count + 2 * n.comment_count + 3 * n.repost_count + 3, n.published_at) })),
     ];
+    if (tab === "all") {
+      // A repost brings the post or story back up, with "Taiwo reposted" above it (latest repost only)
+      const done = new Set<string>();
+      reposts.forEach((r) => {
+        const target = (r.post || r.news)!;
+        if (done.has(target.id)) return;
+        done.add(target.id);
+        const at = new Date(r.created_at).getTime();
+        const by = { id: r.user_id, name: r.user_name, isMe: r.user_id === me.id };
+        const i = items.findIndex((x) => (x.kind === "post" ? x.post.id : x.kind === "news" ? x.news.id : "") === target.id);
+        const row: FeedItem = r.post ? { kind: "post", post: r.post, at, score: 0, by } : { kind: "news", news: r.news!, at, score: 0, by };
+        if (i >= 0) items[i] = row; else items.push(row);
+      });
+    }
     feedItems = tab === "all" ? items.sort((x, y) => y.at - x.at) : items.sort((x, y) => y.score - x.score).slice(0, 40);
     if (tab === "all" && ads.length) {
       const at = Math.min(3, feedItems.length);
@@ -494,7 +521,7 @@ const CommunityHubScreen = ({ navigation }: any) => {
   }
 
   const empty = feedLoading ? (
-    <ActivityIndicator color={GREEN} style={{ marginTop: 30 }} />
+    <SkeletonFeed />
   ) : feedError ? (
     <EmptyState icon="wifi-off" title="Couldn't load posts" body={feedError} action="Try again" onAction={() => loadPosts(true)} />
   ) : tab === "communities" ? (
@@ -512,13 +539,13 @@ const CommunityHubScreen = ({ navigation }: any) => {
   );
 
   if (!fontsReady) {
-    return <YStack flex={1} backgroundColor={c.pageBg} justifyContent="center" alignItems="center"><ActivityIndicator color={GREEN} /></YStack>;
+    return <YStack flex={1} backgroundColor={c.pageBg} paddingTop={60}><SkeletonFeed /></YStack>;
   }
 
   return (
     <YStack flex={1} backgroundColor={c.pageBg}>
       <StatusBar barStyle={c.isDarkMode ? "light-content" : "dark-content"} />
-      <SafeAreaView style={{ flex: 1 }}>
+      <TabSafeArea>
         <View style={{ flex: 1, overflow: "hidden" }}>
         {topBar}
         <FlatList
@@ -528,10 +555,10 @@ const CommunityHubScreen = ({ navigation }: any) => {
           renderItem={({ item }) => (
             <YStack paddingHorizontal={18}>
               {item.kind === "news"
-                ? <NewsCard item={item.news} actions={actions} navigation={navigation} horizontalPadding={18} />
+                ? <NewsCard item={item.news} actions={actions} navigation={navigation} horizontalPadding={18} repostedBy={item.by} />
                 : item.kind === "ad"
                   ? <AdCard ad={item.ad} onHide={() => hideAd(item.ad.id)} />
-                  : <PostCard post={item.post} actions={actions} navigation={navigation} horizontalPadding={18} />}
+                  : <PostCard post={item.post} actions={actions} navigation={navigation} horizontalPadding={18} repostedBy={item.by} />}
             </YStack>
           )}
           ListEmptyComponent={empty}
@@ -541,12 +568,12 @@ const CommunityHubScreen = ({ navigation }: any) => {
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={GREEN} colors={[GREEN]} progressViewOffset={topH} />}
           contentContainerStyle={{ paddingTop: topH, paddingBottom: 140 }}
           scrollIndicatorInsets={{ top: topH }}
-          showsVerticalScrollIndicator={false}
-          onScroll={tabBarOnScroll}
+          showsVerticalScrollIndicator
+          onScroll={onTabScroll}
           scrollEventThrottle={16}
         />
         </View>
-      </SafeAreaView>
+      </TabSafeArea>
       {/* + button: always there, even when the top and the tab bar slide away */}
       <ComposeFab onPress={() => compose()} />
       {actions.sheets}

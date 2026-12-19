@@ -14,7 +14,7 @@ export const SUPABASE_URL =
   "https://evfstgmzwdhtwqogaknp.supabase.co";
 export const SUPABASE_ANON_KEY =
   process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ||
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV2ZnN0Z216d2RodHdxb2dha25wIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU5Nzk5NDEsImV4cCI6MjA5MTU1NTk0MX0.caxip8jdoqzunbZcLx6Eb5KHIWETjITbsroYEpbP59I";
+  "sb_publishable_sMYUcNoGg2xRNAhflTrckQ_kRrqCTOn";
 
 /**
  * SecureStore can only hold ~2048 bytes per value. A Supabase session is often larger,

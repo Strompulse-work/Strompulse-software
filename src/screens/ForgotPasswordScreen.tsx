@@ -6,10 +6,11 @@
  * Confirming the code signs you in; the app waits (onboarding "pending") until the new password is saved.
  */
 import React, { useEffect, useState } from "react";
-import { View, Text, TouchableOpacity, Alert } from "react-native";
+import { View, Text, TouchableOpacity, Alert, BackHandler } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { AuthStackParamList } from "../navigation/AuthNavigator";
 import AuthService from "../services/authService";
+import { useSmsCodes } from "../utils/smsCodes";
 import { setOnboardingPending } from "../utils/onboarding";
 import {
   A, AuthScreen, Label, Field, PhoneField, CodeInput, ResendTimer, PrimaryButton, TextButton, ErrorText,
@@ -21,7 +22,8 @@ type Mode = "phone" | "email";
 
 const ForgotPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
   const given = route.params?.identifier || "";
-  const [mode, setMode] = useState<Mode>(AuthService.isEmail(given) ? "email" : "phone");
+  const smsOn = useSmsCodes();
+  const [mode, setMode] = useState<Mode>(!smsOn || AuthService.isEmail(given) ? "email" : "phone");
   const [phone, setPhone] = useState(AuthService.isEmail(given) ? "" : given);
   const [email, setEmail] = useState(AuthService.isEmail(given) ? given : "");
   const [step, setStep] = useState<0 | 1 | 2>(0);
@@ -32,6 +34,20 @@ const ForgotPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
   const [sentAt, setSentAt] = useState(0);
 
   useEffect(() => () => setOnboardingPending(false), []);
+
+  // Phone's back button: code → first step; new password → ask, because they're already logged in
+  useEffect(() => {
+    if (step === 0) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (step === 1) { setStep(0); setError(null); return true; }
+      Alert.alert("Keep your old password?", "You're logged in, but your password hasn't been changed.", [
+        { text: "Set new password", style: "cancel" },
+        { text: "Keep old one", onPress: () => setOnboardingPending(false) },
+      ]);
+      return true;
+    });
+    return () => sub.remove();
+  }, [step]);
 
   const target = mode === "phone" ? prettyPhone(phone) : email.trim();
 
@@ -46,12 +62,17 @@ const ForgotPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
   };
 
   const verify = async (value = code) => {
-    if (value.length !== 6) return;
+    if (value.length !== 6 || busy) return;
     setBusy(true); setError(null);
     setOnboardingPending(true);
     const res = mode === "phone" ? await AuthService.verifyPhoneCode(phone, value) : await AuthService.verifyEmailCode(email, value);
     setBusy(false);
-    if (!res.success) { setOnboardingPending(false); setError(res.error || "That code didn't work."); return; }
+    if (!res.success) {
+      setOnboardingPending(false);
+      setError(res.error || "That code didn't work.");
+      if (!/internet/i.test(res.error || "")) setCode("");
+      return;
+    }
     setStep(2);
   };
 
@@ -72,9 +93,11 @@ const ForgotPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
         <ErrorText>{error}</ErrorText>
         <PrimaryButton title="Confirm" onPress={() => verify()} loading={busy} disabled={code.length !== 6} />
         <View style={{ marginTop: 18 }}>
-          <ResendTimer resetKey={sentAt} onResend={async () => {
+          <ResendTimer seconds={60} resetKey={sentAt} onResend={async () => {
+            setError(null);
             const r = mode === "phone" ? await AuthService.sendPhoneCode(phone, { create: false }) : await AuthService.sendEmailCode(email);
             if (!r.success) setError(r.error || "Couldn't resend the code.");
+            return r.success;
           }} />
         </View>
       </AuthScreen>
@@ -94,8 +117,8 @@ const ForgotPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
 
   return (
     <AuthScreen step={0} steps={3} onBack={() => navigation.goBack()} title="Forgot password?"
-      subtitle="No problem. We'll send a code to your phone (or your connected email) so you can set a new one.">
-      <View style={{ flexDirection: "row", backgroundColor: A.input, borderRadius: 16, padding: 4 }}>
+      subtitle={smsOn ? "No problem. We'll send a code to your phone or email so you can set a new one." : "No problem. We'll send a code to the email on your account so you can set a new one."}>
+      {smsOn && <View style={{ flexDirection: "row", backgroundColor: A.input, borderRadius: 16, padding: 4 }}>
         {(["phone", "email"] as Mode[]).map((m) => (
           <TouchableOpacity key={m} style={{ flex: 1 }} onPress={() => { setMode(m); setError(null); }}>
             <View style={{ paddingVertical: 10, borderRadius: 12, alignItems: "center", backgroundColor: mode === m ? "#FFF" : "transparent" }}>
@@ -103,7 +126,7 @@ const ForgotPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
             </View>
           </TouchableOpacity>
         ))}
-      </View>
+      </View>}
       {mode === "phone" ? (
         <>
           <Label>Phone number</Label>

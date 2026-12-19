@@ -1,12 +1,10 @@
-// src/components/AnimatedIcons.tsx — icons that animate for the first few seconds after a tab opens.
-//   <JourneyIcon />  a route that draws itself as an "S" (start dot → winding path → end pin)
-//   <ToolsIcon />    four tiles that pop in one after another
-//   <SpinningGear /> a settings gear that turns
-// Change `playKey` (e.g. a counter bumped on tab focus) to play them again.
+// src/components/AnimatedIcons.tsx — icons for the Security screen.
+//   <JourneyIcon />  a route that draws itself as an "S" for the first few seconds after the tab opens
+//   <ToolsIcon />    four tiles (still)
+// Change `playKey` (e.g. a counter bumped on tab focus) to play the journey icon again.
 import React, { useEffect, useRef } from "react";
 import { Animated, Easing, View } from "react-native";
 import Svg, { Path, Circle } from "react-native-svg";
-import { GearSix } from "phosphor-react-native";
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
@@ -60,56 +58,22 @@ export const JourneyIcon = ({ size = 34, color, playKey, durationMs = 5000 }: { 
   );
 };
 
-// ---------- Tools: four tiles pop in turn ----------
-export const ToolsIcon = ({ size = 32, color, playKey, durationMs = 5000 }: { size?: number; color: string; playKey?: any; durationMs?: number }) => {
-  const t = useRef(new Animated.Value(1)).current;
-  usePlayFor(
-    t,
-    () => Animated.sequence([
-      Animated.timing(t, { toValue: 0, duration: 0, useNativeDriver: false }),
-      Animated.timing(t, { toValue: 1, duration: 1400, easing: Easing.linear, useNativeDriver: false }),
-      Animated.delay(250),
-    ]),
-    durationMs,
-    playKey
-  );
+// ---------- Tools: four tiles (still) ----------
+export const ToolsIcon = ({ size = 32, color }: { size?: number; color: string }) => {
   const tile = Math.round(size * 0.4);
   const gap = size - tile * 2;
-  const scaleFor = (i: number) =>
-    t.interpolate({
-      inputRange: [0, i * 0.2, i * 0.2 + 0.12, i * 0.2 + 0.24, 1],
-      outputRange: [1, 1, 0.55, 1, 1],
-      extrapolate: "clamp",
-    });
   return (
     <View style={{ width: size, height: size, flexDirection: "row", flexWrap: "wrap", gap }}>
-      {[0, 1, 3, 2].map((i) => (
-        <Animated.View
+      {[true, false, false, true].map((solid, i) => (
+        <View
           key={i}
           style={{
             width: tile, height: tile, borderRadius: tile * 0.28,
-            backgroundColor: i === 0 || i === 2 ? color : "transparent",
-            borderWidth: 2.4, borderColor: color, opacity: i === 0 || i === 2 ? 0.9 : 1,
-            transform: [{ scale: scaleFor(i) }],
+            backgroundColor: solid ? color : "transparent",
+            borderWidth: 2.4, borderColor: color, opacity: solid ? 0.9 : 1,
           }}
         />
       ))}
     </View>
-  );
-};
-
-// ---------- Security settings: the gear turns ----------
-export const SpinningGear = ({ size = 24, color, playKey, durationMs = 5000 }: { size?: number; color: string; playKey?: any; durationMs?: number }) => {
-  const spin = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    spin.setValue(0);
-    const anim = Animated.timing(spin, { toValue: durationMs / 2500, duration: durationMs, easing: Easing.inOut(Easing.quad), useNativeDriver: true });
-    anim.start();
-    return () => anim.stop();
-  }, [playKey]);
-  return (
-    <Animated.View style={{ transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }] }}>
-      <GearSix size={size} color={color} weight="duotone" />
-    </Animated.View>
   );
 };

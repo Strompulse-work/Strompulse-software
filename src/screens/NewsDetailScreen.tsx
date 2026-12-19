@@ -1,15 +1,20 @@
 // src/screens/NewsDetailScreen.tsx — one STROMPULSE NEWS automated update, read inside the app:
-// full text, every photo (tap for full screen), like, save, share to chats, and a link to the source.
-// Params: { newsId: string, news?: NewsItem }
-import React, { useEffect, useState } from "react";
-import { StatusBar, SafeAreaView, Platform, ScrollView, TouchableOpacity, Image, ActivityIndicator, Dimensions, Linking, Alert } from "react-native";
+// full text, every photo (tap for full screen), like, comment, repost, save, share to chats, and the source.
+// Params: { newsId: string, news?: NewsItem, toComments?: boolean }
+import React, { useEffect, useRef, useState } from "react";
+import { StatusBar, SafeAreaView, Platform, ScrollView, TouchableOpacity, Image, Dimensions, Linking, Alert, KeyboardAvoidingView } from "react-native";
 import { XStack, YStack, Text as TText } from "tamagui";
-import { CaretLeft, Lightning, SealCheck, Heart, PaperPlaneTilt, BookmarkSimple, ArrowSquareOut, Images } from "phosphor-react-native";
+import { Lightning, SealCheck, Heart, PaperPlaneTilt, BookmarkSimple, ArrowSquareOut, Images, ChatCircle } from "phosphor-react-native";
 import { useCColors, CategoryPill, EmptyState } from "../components/community/ui";
-import { usePostActions } from "../components/community/PostCard";
+import { usePostActions, RepostButton } from "../components/community/PostCard";
+import { useComments } from "../components/community/Comments";
+import { SkeletonArticle } from "../components/Skeleton";
 import { F, useFreshFonts } from "../theme/fresh";
-import { NewsItem, getNews, onNewsChanged } from "../utils/news";
+import {
+  NewsItem, getNews, onNewsChanged, emitNewsChanged, loadNewsComments, addNewsComment, deleteNewsComment, subscribeToNewsComments,
+} from "../utils/news";
 import { compactCount } from "../utils/communities";
+import { BackButton } from "../components/BackButton";
 
 const { width: SCREEN_W } = Dimensions.get("window");
 
@@ -32,6 +37,25 @@ const NewsDetailScreen = ({ navigation, route }: any) => {
 
   useEffect(() => onNewsChanged((id, patch) => setNews((n) => (n && n.id === id ? { ...n, ...patch } : n))), []);
 
+  const newsId: string = route.params?.newsId || news?.id;
+  const section = useComments({
+    itemId: newsId,
+    actions,
+    canComment: true,
+    load: loadNewsComments,
+    add: addNewsComment,
+    remove: deleteNewsComment,
+    subscribe: subscribeToNewsComments,
+    onCount: (n) => emitNewsChanged(newsId, { comment_count: n }),
+    reportTarget: (cm) => ({ newsCommentId: cm.id, userId: cm.author_id, label: "comment" }),
+  });
+  useEffect(() => { section.refresh(); }, [newsId]);
+
+  // Opened from the comment icon → start at the comments
+  const scroller = useRef<ScrollView>(null);
+  const jump = useRef(!!route.params?.toComments);
+  const toComments = (y: number) => { if (jump.current) { jump.current = false; setTimeout(() => scroller.current?.scrollTo({ y: Math.max(0, y - 60), animated: true }), 250); } };
+
   const openSource = () => news && Linking.openURL(news.source_url).catch(() => Alert.alert("Couldn't open", "Check your internet connection and try again."));
 
   const photos = news ? (news.images?.length ? news.images : news.image_url ? [news.image_url] : []) : [];
@@ -44,20 +68,17 @@ const NewsDetailScreen = ({ navigation, route }: any) => {
       <StatusBar barStyle={c.isDarkMode ? "light-content" : "dark-content"} />
       <SafeAreaView style={{ flex: 1 }}>
         <XStack alignItems="center" paddingHorizontal={16} paddingTop={Platform.OS === "android" ? 16 : 6} paddingBottom={10} gap={10}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
-            <YStack width={42} height={42} borderRadius={21} backgroundColor={c.cardBg} justifyContent="center" alignItems="center" {...c.shadow}>
-              <CaretLeft size={20} color={c.text} weight="bold" />
-            </YStack>
-          </TouchableOpacity>
+          <BackButton onPress={() => navigation.goBack()} style={{ marginLeft: 4 }} />
           <TText flex={1} fontFamily={F.b} fontSize={16} color={c.text} numberOfLines={1}>Strompulse News</TText>
         </XStack>
 
         {loading && !news ? (
-          <ActivityIndicator color={c.accentText} style={{ marginTop: 40 }} />
+          <SkeletonArticle />
         ) : missing || !news ? (
           <EmptyState icon="file-minus" title="Update not found" body="This automated update is no longer available." />
         ) : (
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 50 }}>
+          <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+          <ScrollView ref={scroller} showsVerticalScrollIndicator keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 30 }}>
             {/* Byline */}
             <XStack alignItems="center" marginTop={6} marginBottom={14}>
               <YStack width={42} height={42} borderRadius={21} backgroundColor={c.greenSoft} justifyContent="center" alignItems="center">
@@ -114,12 +135,17 @@ const NewsDetailScreen = ({ navigation, route }: any) => {
               )}
             </YStack>
 
-            {/* Like · share · save */}
+            {/* Like · comment · repost · share · save */}
             <XStack alignItems="center" marginTop={22} paddingVertical={10} borderTopWidth={1} borderBottomWidth={1} borderColor={c.divider} gap={6}>
               <TouchableOpacity onPress={() => actions.likeNews(news)} style={{ flexDirection: "row", alignItems: "center", paddingVertical: 4, paddingRight: 16 }}>
                 <Heart size={22} color={news.liked_by_me ? "#EF4444" : c.text} weight={news.liked_by_me ? "fill" : "regular"} />
                 <TText fontFamily={F.m} fontSize={14} color={news.liked_by_me ? "#EF4444" : c.sub} marginLeft={6}>{compactCount(news.like_count)}</TText>
               </TouchableOpacity>
+              <TouchableOpacity onPress={section.focus} accessibilityLabel="Comment" style={{ flexDirection: "row", alignItems: "center", paddingVertical: 4, paddingRight: 16 }}>
+                <ChatCircle size={22} color={c.text} />
+                <TText fontFamily={F.m} fontSize={14} color={c.sub} marginLeft={6}>{compactCount(news.comment_count)}</TText>
+              </TouchableOpacity>
+              <RepostButton on={news.reposted_by_me} count={news.repost_count} size={22} onPress={() => actions.repost({ news })} />
               <TouchableOpacity onPress={() => actions.shareNews(news)} style={{ flexDirection: "row", alignItems: "center", paddingVertical: 4, paddingRight: 16 }}>
                 <PaperPlaneTilt size={21} color={c.text} />
                 <TText fontFamily={F.m} fontSize={14} color={c.sub} marginLeft={6}>Share</TText>
@@ -127,7 +153,6 @@ const NewsDetailScreen = ({ navigation, route }: any) => {
               <YStack flex={1} />
               <TouchableOpacity onPress={() => actions.saveNews(news)} style={{ flexDirection: "row", alignItems: "center", paddingVertical: 4 }}>
                 <BookmarkSimple size={22} color={news.saved_by_me ? c.accentText : c.text} weight={news.saved_by_me ? "fill" : "regular"} />
-                <TText fontFamily={F.m} fontSize={14} color={news.saved_by_me ? c.accentText : c.sub} marginLeft={6}>{news.saved_by_me ? "Saved" : "Save"}</TText>
               </TouchableOpacity>
             </XStack>
 
@@ -138,9 +163,22 @@ const NewsDetailScreen = ({ navigation, route }: any) => {
               </XStack>
             </TouchableOpacity>
             <TText fontFamily={F.r} fontSize={11.5} color={c.sub} textAlign="center" marginTop={10} lineHeight={16}>
-              Collected automatically by StromPulse from public news sources about electricity, security and safety.
+              Collected automatically by Strompulse from public news sources about electricity, security and safety.
             </TText>
+
+            {/* Comments */}
+            <YStack marginTop={26} onLayout={(e: any) => toComments(e.nativeEvent.layout.y)}>
+              <TText fontFamily={F.b} fontSize={17} color={c.text} marginBottom={14}>Comments{section.count ? ` (${section.count})` : ""}</TText>
+              {section.threads.length ? section.threads.map(section.renderThread) : (
+                <YStack alignItems="center" paddingVertical={20}>
+                  <ChatCircle size={26} color={c.sub} />
+                  <TText fontFamily={F.r} fontSize={13} color={c.sub} marginTop={8}>No comments yet. Start the conversation.</TText>
+                </YStack>
+              )}
+            </YStack>
           </ScrollView>
+          {section.composer}
+          </KeyboardAvoidingView>
         )}
       </SafeAreaView>
       {actions.sheets}

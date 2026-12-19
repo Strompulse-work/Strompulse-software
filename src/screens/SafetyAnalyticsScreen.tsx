@@ -2,7 +2,7 @@
 // alerts received) for today / this week / this month.
 // Save as: src/screens/SafetyAnalyticsScreen.tsx  (route name: "SafetyAnalyticsScreen")
 import React, { useCallback, useMemo, useState } from "react";
-import { StatusBar, SafeAreaView, Platform, ScrollView, TouchableOpacity, ActivityIndicator, Dimensions, RefreshControl } from "react-native";
+import { StatusBar, SafeAreaView, Platform, ScrollView, TouchableOpacity, Dimensions, RefreshControl } from "react-native";
 import { GradientFill } from "../components/GreenGradient";
 import { XStack, YStack, Text as TText } from "tamagui";
 import { Feather } from "@expo/vector-icons";
@@ -15,6 +15,8 @@ import { CONTACTS_KEY } from "../utils/securityConfig";
 import { getMyIdentity, isAlertForMe, phoneKey } from "../utils/myIdentity";
 import { getSafetyHistory, SafetyEvent } from "../utils/safetyHistory";
 import { loadGroups } from "../utils/safetyGroups";
+import { SkeletonCards } from "../components/Skeleton";
+import { BackButton } from "../components/BackButton";
 
 type Range = "Today" | "This Week" | "This Month";
 type Kind = "sos" | "journey" | "arrived" | "location" | "delay" | "received";
@@ -186,16 +188,14 @@ const SafetyAnalyticsScreen = ({ navigation }: any) => {
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
       <SafeAreaView style={{ flex: 1 }}>
         <XStack alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={16}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: cardBg, borderRadius: 12, borderWidth: 1, borderColor: divider }}>
-            <Feather name="chevron-left" size={20} color={theme.textPrimary} />
-          </TouchableOpacity>
+          <BackButton onPress={() => navigation.goBack()} style={{ marginLeft: -4 }} />
           <YStack marginLeft={16} flex={1}>
             <TText fontFamily="Chirp-Heavy" fontSize={18} color={theme.textPrimary}>Safety Analytics</TText>
             <TText fontFamily="Chirp-Medium" fontSize={10} color={theme.textSecondary} marginTop={2} letterSpacing={1}>YOUR SAFETY ACTIVITY AT A GLANCE</TText>
           </YStack>
         </XStack>
 
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}
+        <ScrollView showsVerticalScrollIndicator contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#10BE7E" />}>
           <XStack backgroundColor={soft} borderRadius={14} padding={4} marginBottom={16}>
             {(["Today", "This Week", "This Month"] as Range[]).map((r) => (
@@ -215,7 +215,7 @@ const SafetyAnalyticsScreen = ({ navigation }: any) => {
           )}
 
           {loading ? (
-            <YStack paddingVertical={60} alignItems="center"><ActivityIndicator color="#10BE7E" /></YStack>
+            <YStack paddingVertical={10}><SkeletonCards count={4} height={120} /></YStack>
           ) : (
             <>
               <XStack flexWrap="wrap" justifyContent="space-between">

@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, ScrollView, Pla
 import { GradientFill } from "../components/GreenGradient";
 import { MaterialCommunityIcons, Feather } from "@expo/vector-icons";
 import { useTheme } from "../theme/ThemeContext";
+import { BackButton } from "../components/BackButton";
 
 const HelpSupportScreen = ({ navigation }: any) => {
   const { theme, isDarkMode } = useTheme();
@@ -19,9 +20,7 @@ const HelpSupportScreen = ({ navigation }: any) => {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: isDarkMode ? "#0E110F" : theme.pageBg }}>
       <View style={styles.header}>
-        <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.goBack()}>
-          <MaterialCommunityIcons name="arrow-left" size={24} color={theme.textPrimary} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>Help & Support</Text>
         <View style={styles.iconBtn} />
       </View>
@@ -34,7 +33,7 @@ const HelpSupportScreen = ({ navigation }: any) => {
             <MaterialCommunityIcons name="chat-question" size={28} color="#10BE7E" />
           </View>
           <Text style={[styles.title, { color: theme.textPrimary }]}>Need immediate help?</Text>
-          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>Our support team is available 24/7 to assist you with your devices and app issues.</Text>
+          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>Our support team is available 24/7 to help with the app and your account.</Text>
           
           <TouchableOpacity style={[styles.chatBtn, { backgroundColor: "#10BE7E" }]} onPress={handleSupport}><GradientFill radius={16} />
             <Feather name="message-circle" size={18} color="#FFF" style={{ marginRight: 8 }} />

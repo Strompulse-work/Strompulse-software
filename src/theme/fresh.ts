@@ -1,5 +1,5 @@
-// src/theme/fresh.ts — StromPulse "Fresh" look: warm cream background, big bold DM Sans type,
-// soft rounded cards, green pill buttons and StromPulse green as the accent.
+// src/theme/fresh.ts — Strompulse "Fresh" look: warm cream background, big bold DM Sans type,
+// soft rounded cards, green pill buttons and Strompulse green as the accent.
 //
 // Install once:
 //   npx expo install @expo-google-fonts/dm-sans expo-font expo-linear-gradient
@@ -37,9 +37,9 @@ export const useFresh = () => {
     sub: dark ? "#8F9A94" : "#8B8984",
     line: dark ? "#252C28" : "#E8E5DE",
     soft: dark ? "#1F2622" : "#E8E6DF",             // the reference's soft "+" bar / inactive fills
-    primary: GREEN,                                  // big pill buttons — StromPulse green in every theme
+    primary: GREEN,                                  // big pill buttons — Strompulse green in every theme
     onPrimary: "#FFFFFF",
-    accent: GREEN,                                   // StromPulse green — active states, highlights
+    accent: GREEN,                                   // Strompulse green — active states, highlights
     accentText: dark ? "#3BE0A8" : "#079A63",        // green that is readable as text on light cards
     accentSoft: dark ? "rgba(16,190,126,0.18)" : "#DAF6EA",
     danger: "#EF4444",

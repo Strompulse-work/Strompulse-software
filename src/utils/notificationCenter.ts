@@ -13,6 +13,7 @@ import { supabase } from "../config/supabase";
 import { parseStromTimestamp } from "../hooks/useDeviceData";
 import { getMyIdentity, isAlertForMe } from "./myIdentity";
 import { loadFeed, loadComments, onCommunitiesChanged, Post, PostComment } from "./communities";
+import { loadEmergencies } from "./news";
 import { getMyUserId } from "./chat";
 import { getHomeDeviceId } from "./homePower";
 
@@ -151,7 +152,7 @@ export function useUnreadNotificationCount(devices: any[]) {
 // ---------------------------------------------------------------------------------------------
 // Stromers activity (communities) for the Notifications tab
 // ---------------------------------------------------------------------------------------------
-export type CommunityActivityKind = "post_new" | "post_alert" | "post_comment" | "post_reply" | "post_like" | "community";
+export type CommunityActivityKind = "post_new" | "post_alert" | "post_comment" | "post_reply" | "post_like" | "community" | "emergency";
 
 export type CommunityActivity = {
   id: string;
@@ -160,6 +161,7 @@ export type CommunityActivity = {
   body: string;
   createdAt: string;          // ISO
   postId?: string | null;
+  newsId?: string | null;
   communityId?: string | null;
   communityName?: string | null;
   actorName?: string | null;
@@ -174,12 +176,12 @@ const POSTS_WINDOW_MS = 7 * 24 * 3600 * 1000;
 const COMMENTS_WINDOW_MS = 14 * 24 * 3600 * 1000;
 
 const isStromerPushType = (type: string, kind?: string) =>
-  kind !== "community_added" && (type.startsWith("post_") || type.startsWith("community") || type.startsWith("stromer"));
+  kind !== "community_added" && (type.startsWith("post_") || type.startsWith("community") || type.startsWith("stromer") || type === "news_comment");
 
 const kindFromPushType = (type: string): CommunityActivityKind => {
   if (type === "post_alert") return "post_alert";
   if (type === "post_comment") return "post_comment";
-  if (type === "post_reply" || type === "comment_reply") return "post_reply";
+  if (type === "post_reply" || type === "comment_reply" || type === "news_comment") return "post_reply";
   if (type === "post_like") return "post_like";
   if (type === "post_new") return "post_new";
   return "community";
@@ -209,6 +211,7 @@ export async function recordCommunityPush(n: Notifications.Notification | null |
       body: content?.body || "",
       createdAt: when,
       postId: data.postId || null,
+      newsId: data.newsId || null,
       communityId: data.communityId || null,
       communityName: data.communityName || null,
       actorName: data.senderName || data.authorName || null,
@@ -229,6 +232,18 @@ async function activityFromServer(): Promise<CommunityActivity[]> {
   if (!me) return [];
   const now = Date.now();
   const out: CommunityActivity[] = [];
+
+  // 0) Emergencies in Nigeria from the last 2 days
+  (await loadEmergencies(48)).forEach((n) => out.push({
+    id: `emergency-${n.id}`,
+    kind: "emergency",
+    title: `🚨 Emergency${n.emergency_place ? ` in ${n.emergency_place}` : ""}`,
+    body: n.title,
+    createdAt: n.emergency_at!,
+    newsId: n.id,
+    actorName: "Strompulse News",
+    source: "feed",
+  }));
 
   // 1) New posts in communities I follow (not mine)
   const feed = await loadFeed({ mode: "joined", sort: "new", limit: 30 });

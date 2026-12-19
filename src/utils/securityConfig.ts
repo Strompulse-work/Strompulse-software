@@ -14,9 +14,9 @@ export type AutoShareFrequency = 0 | 1 | 2 | 3;
 
 export interface SecuritySettings {
   locationSharing: boolean;
-  notifyInApp: boolean;     // StromPulse in-app alert to contacts registered on StromPulse
-  notifyWhatsApp: boolean;  // WhatsApp when internet is available
-  notifySms: boolean;       // SMS when offline (max 5 SOS per month)
+  notifyInApp: boolean;     // Strompulse in-app alert to contacts registered on Strompulse
+  notifyWhatsApp: boolean;  // coming soon: always off for now
+  notifySms: boolean;       // SMS: sent by our server when online, the phone's SMS app when offline (max 5 SOS per month)
   customMessage: string;
   fakeCallName: string;
   policeNumber: string;
@@ -34,7 +34,7 @@ export interface SecuritySettings {
 export const DEFAULT_SECURITY_SETTINGS: SecuritySettings = {
   locationSharing: true,
   notifyInApp: true,
-  notifyWhatsApp: true,
+  notifyWhatsApp: false,
   notifySms: true,
   customMessage: "",
   fakeCallName: "Mum",
@@ -57,6 +57,7 @@ export const loadSecuritySettings = async (): Promise<SecuritySettings> => {
     return {
       ...DEFAULT_SECURITY_SETTINGS,
       ...p,
+      notifyWhatsApp: false, // coming soon
       // migrate older keys
       notifySms: p.notifySms ?? p.sendSms ?? true,
       autoAlertEnabled: p.autoAlertEnabled ?? p.autoAlert ?? true,
@@ -82,8 +83,8 @@ export const saveSecuritySettings = async (patch: Partial<SecuritySettings>): Pr
 };
 
 // ---------- SMS SOS monthly quota (resets automatically each calendar month) ----------
-// NOTE: This is the on-device counter used for display and gating. For a tamper-proof
-// limit, mirror it on the backend (see notes).
+// NOTE: This is the on-device counter used for display and for the phone's own SMS app. The server keeps
+// its own count for the texts it sends (supabase/sos_sms.sql).
 const currentMonthKey = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;

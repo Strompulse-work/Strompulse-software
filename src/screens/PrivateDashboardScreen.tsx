@@ -94,7 +94,7 @@ const PrivateDashboardScreen = ({ navigation }: any) => {
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
       <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
         <YStack flex={1} backgroundColor={isDarkMode ? "#0E110F" : theme.pageBg}>
-          <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} backgroundColor={isDarkMode ? "#0E110F" : theme.pageBg} />
+          <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
 
           <SafeAreaView style={{ flex: 1 }}>
             
@@ -108,7 +108,7 @@ const PrivateDashboardScreen = ({ navigation }: any) => {
               </TouchableOpacity>
             </XStack>
 
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+            <ScrollView showsVerticalScrollIndicator contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
               
               <YStack backgroundColor={isDarkMode ? "#171C19" : "#FFFFFF"} borderRadius={28} padding={32} alignItems="center" width="100%" marginBottom={24} borderWidth={1} borderColor={isDarkMode ? "#047857" : "#A7F3D0"} shadowColor="#10BE7E" shadowOffset={{ width: 0, height: 8 }} shadowOpacity={0.08} shadowRadius={20} elevation={6}>
                 
@@ -117,7 +117,7 @@ const PrivateDashboardScreen = ({ navigation }: any) => {
                 </YStack>
 
                 <TText fontSize={22} fontFamily="Chirp-Heavy" marginBottom={12} color={theme.textPrimary}>Welcome, Stromer</TText>
-                 <TText fontSize={13} fontFamily="Chirp-Medium" textAlign="center" lineHeight={20} marginBottom={32} color={theme.textSecondary} paddingHorizontal={8}>Stromers are customers who own a personal StromPulse device.</TText>
+                 <TText fontSize={13} fontFamily="Chirp-Medium" textAlign="center" lineHeight={20} marginBottom={32} color={theme.textSecondary} paddingHorizontal={8}>Stromers are customers who own a personal Strompulse device.</TText>
                 <TText fontSize={13} fontFamily="Chirp-Medium" textAlign="center" lineHeight={20} marginBottom={32} color={theme.textSecondary} paddingHorizontal={8}>Enter your personal access pin that came with your delivered private device </TText>
 
                 <TouchableOpacity activeOpacity={1} onPress={() => pinInputRef.current?.focus()} style={{ width: "100%", alignItems: "center" }}>
@@ -152,7 +152,7 @@ const PrivateDashboardScreen = ({ navigation }: any) => {
         <YStack position="absolute" top={0} left={0} right={0} bottom={0} zIndex={99999}>
           <TouchableOpacity style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)" }} activeOpacity={1} onPress={() => toggleSidebar(false)} />
           <Animated.View style={{ position: "absolute", top: 0, bottom: 0, right: 0, width: width * 0.78, backgroundColor: isDarkMode ? "#171C19" : "#FFFFFF", transform: [{ translateX: sidebarAnim }], paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight || 24 : 50, paddingHorizontal: 20, borderLeftWidth: 1, borderLeftColor: isDarkMode ? "#252C28" : theme.divider, elevation: 20, shadowColor: "#000", shadowOffset: { width: -5, height: 0 }, shadowOpacity: 0.3, shadowRadius: 15 }}>
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+            <ScrollView showsVerticalScrollIndicator contentContainerStyle={{ paddingBottom: 40 }}>
               <TouchableOpacity onPress={() => toggleSidebar(false)} style={{ alignSelf: "flex-end", padding: 8, marginBottom: 12 }}>
                 <Feather name="x" size={24} color={theme.textPrimary} />
               </TouchableOpacity>

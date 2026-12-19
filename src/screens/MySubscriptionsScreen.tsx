@@ -2,6 +2,7 @@ import React from "react";
 import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, ScrollView, Platform } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useTheme } from "../theme/ThemeContext";
+import { BackButton } from "../components/BackButton";
 
 const MySubscriptionsScreen = ({ navigation }: any) => {
   const { theme, isDarkMode } = useTheme();
@@ -9,9 +10,7 @@ const MySubscriptionsScreen = ({ navigation }: any) => {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: isDarkMode ? "#0E110F" : theme.pageBg }}>
       <View style={styles.header}>
-        <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.goBack()}>
-          <MaterialCommunityIcons name="arrow-left" size={24} color={theme.textPrimary} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>My Subscriptions</Text>
         <View style={styles.iconBtn} />
       </View>

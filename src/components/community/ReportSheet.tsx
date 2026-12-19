@@ -1,12 +1,13 @@
 // src/components/community/ReportSheet.tsx — report a post, comment or person
 import React, { useEffect, useState } from "react";
 import { Modal, TouchableOpacity, TextInput, Alert, ActivityIndicator, ScrollView, KeyboardAvoidingView, Platform } from "react-native";
+import { ScrollBox } from "../ScrollList";
 import { XStack, YStack, Text as TText } from "tamagui";
 import { Feather } from "@expo/vector-icons";
 import { REPORT_REASONS, ReportReason, reportContent, communityErrorMessage } from "../../utils/communities";
 import { useCColors, GREEN } from "./ui";
 
-export type ReportTarget = { postId?: string; commentId?: string; userId?: string; label: string } | null;
+export type ReportTarget = { postId?: string; commentId?: string; newsCommentId?: string; userId?: string; label: string } | null;
 
 const ReportSheet = ({ target, onClose }: { target: ReportTarget; onClose: () => void }) => {
   const c = useCColors();
@@ -20,9 +21,9 @@ const ReportSheet = ({ target, onClose }: { target: ReportTarget; onClose: () =>
     if (!target || !reason) return;
     setSending(true);
     try {
-      await reportContent({ postId: target.postId, commentId: target.commentId, userId: target.userId, reason, details });
+      await reportContent({ postId: target.postId, commentId: target.commentId, newsCommentId: target.newsCommentId, userId: target.userId, reason, details });
       onClose();
-      Alert.alert("Thanks for reporting", "STROMPULSE will review it. Content reported by several members is hidden automatically.");
+      Alert.alert("Thanks for reporting", "Strompulse will review it. Content reported by several members is hidden automatically.");
     } catch (e) {
       Alert.alert("Couldn't send report", communityErrorMessage(e));
     } finally {
@@ -41,7 +42,7 @@ const ReportSheet = ({ target, onClose }: { target: ReportTarget; onClose: () =>
             <TouchableOpacity onPress={onClose}><Feather name="x" size={21} color={c.text} /></TouchableOpacity>
           </XStack>
           <TText fontFamily="Chirp-Medium" fontSize={12} color={c.sub} marginBottom={14}>Why are you reporting this? Your report is anonymous.</TText>
-          <ScrollView keyboardShouldPersistTaps="handled">
+          <ScrollBox keyboardShouldPersistTaps="handled">
             <YStack backgroundColor={c.cardBg} borderRadius={18} borderWidth={1} borderColor={c.divider} overflow="hidden" marginBottom={12}>
               {REPORT_REASONS.map((r, i) => (
                 <TouchableOpacity key={r.id} onPress={() => setReason(r.id)}>
@@ -63,7 +64,7 @@ const ReportSheet = ({ target, onClose }: { target: ReportTarget; onClose: () =>
               maxLength={500}
               style={{ minHeight: 70, backgroundColor: c.cardBg, borderWidth: 1, borderColor: c.divider, borderRadius: 14, padding: 12, fontFamily: "Chirp-Medium", fontSize: 13, color: c.text, textAlignVertical: "top" }}
             />
-          </ScrollView>
+          </ScrollBox>
           <TouchableOpacity disabled={!reason || sending} onPress={submit} style={{ marginTop: 14 }}>
             <XStack backgroundColor={reason ? "#EF4444" : c.divider} borderRadius={16} paddingVertical={14} justifyContent="center" alignItems="center" gap={8}>
               {sending ? <ActivityIndicator color="#FFF" /> : <Feather name="flag" size={15} color="#FFF" />}

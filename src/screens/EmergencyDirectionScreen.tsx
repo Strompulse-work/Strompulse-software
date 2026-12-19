@@ -1,12 +1,14 @@
 import React, { useState, useEffect, useRef } from "react";
 import { StatusBar, TouchableOpacity, SafeAreaView, Platform, ActivityIndicator, ScrollView, Linking } from "react-native";
+import { ScrollBox } from "../components/ScrollList";
 import { XStack, YStack, Text as TText } from "tamagui";
 import { Feather } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import { useTheme } from "../theme/ThemeContext";
-import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from "react-native-maps";
+import MapView, { Marker, Polyline } from "../components/maps";
 import UserPulseMarker from "../components/UserPulseMarker";
 import { getDrivingRoute } from "../utils/routing";
+import { BackButton } from "../components/BackButton";
 
 const ROUTE_REFRESH_MS = 45 * 1000;
 
@@ -89,9 +91,7 @@ const EmergencyDirectionScreen = ({ navigation, route }: any) => {
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
       <SafeAreaView style={{ flex: 1 }}>
         <XStack alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={16} zIndex={100}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: isDarkMode ? "#1F2622" : "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: isDarkMode ? "#252C28" : theme.divider }}>
-            <Feather name="chevron-left" size={20} color={theme.textPrimary} />
-          </TouchableOpacity>
+          <BackButton onPress={() => navigation.goBack()} style={{ marginLeft: -4 }} />
           <YStack marginLeft={16} flex={1}>
             <TText fontFamily="Chirp-Heavy" fontSize={18} color={theme.textPrimary} numberOfLines={1}>{destinationName}</TText>
             <TText fontFamily="Chirp-Medium" fontSize={10} color={theme.textSecondary} marginTop={2} letterSpacing={1}>LIVE DIRECTIONS</TText>
@@ -110,15 +110,13 @@ const EmergencyDirectionScreen = ({ navigation, route }: any) => {
             <MapView
               ref={mapRef}
               style={{ flex: 1 }}
-              provider={PROVIDER_GOOGLE}
               initialRegion={{ latitude: userPos.lat, longitude: userPos.lng, latitudeDelta: 0.05, longitudeDelta: 0.05 }}
-              showsUserLocation
               followsUserLocation={false}
               showsMyLocationButton={false}
               userInterfaceStyle={isDarkMode ? "dark" : "light"}
             >
               {destLat && destLng && (
-                <Marker coordinate={{ latitude: destLat, longitude: destLng }} title={destinationName}>
+                <Marker coordinate={{ latitude: destLat, longitude: destLng }} title={destinationName} pin={{ size: 28, color: "#EF4444", icon: "map-pin" }}>
                   <YStack width={28} height={28} borderRadius={14} backgroundColor="#EF4444" justifyContent="center" alignItems="center" borderWidth={3} borderColor="#FFF">
                     <Feather name="map-pin" size={14} color="#FFF" />
                   </YStack>
@@ -170,7 +168,7 @@ const EmergencyDirectionScreen = ({ navigation, route }: any) => {
                   <TText fontFamily="Chirp-Bold" fontSize={13} color={theme.textPrimary} numberOfLines={1} marginBottom={4}>{steps[0].text}</TText>
                 )}
                 {showSteps && (
-                  <ScrollView style={{ maxHeight: 200 }} showsVerticalScrollIndicator nestedScrollEnabled>
+                  <ScrollBox style={{ maxHeight: 200 }} showsVerticalScrollIndicator nestedScrollEnabled>
                     {steps.map((s, i) => (
                       <XStack key={i} paddingVertical={8} borderTopWidth={1} borderColor={isDarkMode ? "#1F2E27" : theme.soft}>
                         <TText width={22} fontFamily="Chirp-Bold" fontSize={12} color="#10BE7E">{i + 1}</TText>
@@ -178,7 +176,7 @@ const EmergencyDirectionScreen = ({ navigation, route }: any) => {
                         <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary} marginLeft={8}>{s.distance}</TText>
                       </XStack>
                     ))}
-                  </ScrollView>
+                  </ScrollBox>
                 )}
               </>
             )}

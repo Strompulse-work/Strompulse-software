@@ -13,6 +13,15 @@
 //          (the same string goes in the webhook's x-webhook-secret header)
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+// The new secret key (Settings → API Keys); falls back to the old service_role key until that's turned off
+const serverKey = (): string => {
+  try {
+    const key = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}").default;
+    if (key) return key;
+  } catch { /* use the old key */ }
+  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+};
+
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 const CHUNK = 100; // Expo accepts up to 100 messages per request
 
@@ -38,7 +47,7 @@ Deno.serve(async (req: Request) => {
     if (payload?.type && payload.type !== "INSERT") return json({ skipped: "not an insert" });
     if (!record) return json({ skipped: "no record" });
 
-    const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+    const db = createClient(Deno.env.get("SUPABASE_URL")!, serverKey(), {
       auth: { persistSession: false },
     });
 

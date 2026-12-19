@@ -1,6 +1,6 @@
 // supabase/functions/power-watcher/index.ts
 //
-// Records the EXACT time each StromPulse device lost power.
+// Records the EXACT time each Strompulse device lost power.
 //
 // Why: the hardware only writes a history entry when power COMES BACK (the key = restore time).
 // When power goes off the device dies, so nothing records the outage. The only clue is
@@ -20,6 +20,15 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
+// The new secret key (Settings → API Keys); falls back to the old service_role key until that's turned off
+const serverKey = (): string => {
+  try {
+    const key = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}").default;
+    if (key) return key;
+  } catch { /* use the old key */ }
+  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+};
+
 const DB_URL = (Deno.env.get("FIREBASE_DB_URL") ?? "https://hardwarecode-default-rtdb.firebaseio.com").replace(/\/$/, "");
 // Settings come from Edge Function secrets if you can set them, otherwise from the private
 // table public.watcher_config (see power_watcher.sql) — only the service role can read it.
@@ -31,7 +40,7 @@ const ROOT = "PowerMonitor";
 const STALE_MS = 65 * 1000;
 const WAT_OFFSET_MS = 60 * 60 * 1000; // device clocks are WAT (UTC+1)
 
-const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+const sb = createClient(Deno.env.get("SUPABASE_URL")!, serverKey(), {
   auth: { persistSession: false },
 });
 

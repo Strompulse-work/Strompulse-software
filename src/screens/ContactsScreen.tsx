@@ -3,11 +3,12 @@ import {
   StatusBar, ScrollView, TouchableOpacity, Platform, Alert, SafeAreaView, Switch,
   FlatList, TextInput, ActivityIndicator, Share
 } from "react-native";
+import { ScrollFlatList, ScrollBox } from "../components/ScrollList";
 import { XStack, YStack, Text as TText } from "tamagui";
 import { GXStack, GYStack, GradientFill } from "../components/GreenGradient";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useTheme } from "../theme/ThemeContext";
-import * as Contacts from "expo-contacts";
+import * as Contacts from "expo-contacts/legacy";
 import * as Linking from "expo-linking";
 import * as Clipboard from "expo-clipboard";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -15,8 +16,10 @@ import AuthService from "../services/authService";
 import { supabase } from "../config/supabase";
 import { useFocusEffect } from "@react-navigation/native";
 import { CONTACTS_KEY, normalizePhone } from "../utils/securityConfig";
+import { SkeletonList } from "../components/Skeleton";
+import { BackButton } from "../components/BackButton";
 
-// ---- Where StromPulse users' phone numbers live in Supabase. Change these two lines if your table/column differ. ----
+// ---- Where Strompulse users' phone numbers live in Supabase. Change these two lines if your table/column differ. ----
 const STROMPULSE_USERS_TABLE = "profiles";
 const STROMPULSE_PHONE_COLUMN = "phone";
 const MAX_EMERGENCY = 5;
@@ -35,7 +38,7 @@ const phoneVariants = (phone: string) => {
   return Array.from(out);
 };
 
-/** Returns a map of normalized phone -> StromPulse user id for the numbers that are registered. */
+/** Returns a map of normalized phone -> Strompulse user id for the numbers that are registered. */
 const lookupStrompulseUsers = async (phones: string[]): Promise<Record<string, string>> => {
   const found: Record<string, string> = {};
   const variants = Array.from(new Set(phones.flatMap(phoneVariants)));
@@ -74,7 +77,7 @@ const ContactsScreen = ({ navigation }: any) => {
     await AsyncStorage.setItem(CONTACTS_KEY, JSON.stringify(list));
   };
 
-  // Mark saved contacts that are on StromPulse (and keep their StromPulse user id for in-app alerts)
+  // Mark saved contacts that are on Strompulse (and keep their Strompulse user id for in-app alerts)
   const applyRegistered = (list: any[], reg: Record<string, string>) =>
     list.map((c) => {
       const uid = reg[phoneKey(c.phone)];
@@ -178,7 +181,7 @@ const ContactsScreen = ({ navigation }: any) => {
         Alert.alert("Already added", `${name} is already in your network.`);
         return;
       }
-      // Check if they're on StromPulse before saving
+      // Check if they're on Strompulse before saving
       let reg = registered;
       if (!reg[phoneKey(number)]) {
         const found = await lookupStrompulseUsers([number]);
@@ -211,8 +214,8 @@ const ContactsScreen = ({ navigation }: any) => {
   // ---------- invite ----------
   const userName = user?.full_name?.split(" ")[0]?.toLowerCase() || user?.user_metadata?.username || "stromer";
   const uniqueId = user?.id?.substring(0, 4) || "join";
-  const inviteLink = `https://strompulse.com/invite/${userName}-${uniqueId}`;
-  const inviteMessage = `Join me on StromPulse — live electricity updates and safety alerts for your area. ${inviteLink}`;
+  const inviteLink = `https://strompulse.com/?invite=${userName}-${uniqueId}`;
+  const inviteMessage = `Join me on Strompulse — live electricity updates and safety alerts for your area. ${inviteLink}`;
 
   const copyInvite = async () => {
     await Clipboard.setStringAsync(inviteLink);
@@ -252,7 +255,7 @@ const ContactsScreen = ({ navigation }: any) => {
   const filteredPhone = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = q ? phoneContacts.filter((c) => c.name.toLowerCase().includes(q) || c.phone.replace(/\s/g, "").includes(q.replace(/\s/g, ""))) : phoneContacts;
-    // StromPulse users first
+    // Strompulse users first
     return [...list].sort((a, b) => Number(!!registered[phoneKey(b.phone)]) - Number(!!registered[phoneKey(a.phone)]));
   }, [phoneContacts, search, registered]);
 
@@ -274,7 +277,7 @@ const ContactsScreen = ({ navigation }: any) => {
         <TText fontSize={12} fontFamily="Chirp-Medium" color={theme.textSecondary}>{contact.phone}</TText>
         {contact.isOnStrompulse ? <StrompulseBadge /> : (
           <TouchableOpacity onPress={() => whatsappInvite(contact.phone)}>
-            <TText fontSize={10} fontFamily="Chirp-Bold" color="#3B82F6" marginTop={4}>Not on StromPulse · Invite</TText>
+            <TText fontSize={10} fontFamily="Chirp-Bold" color="#3B82F6" marginTop={4}>Not on Strompulse · Invite</TText>
           </TouchableOpacity>
         )}
       </YStack>
@@ -291,9 +294,7 @@ const ContactsScreen = ({ navigation }: any) => {
   const Header = (
     <>
       <XStack alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={20}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: isDarkMode ? "#1F2622" : "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: divider }}>
-          <Feather name="chevron-left" size={20} color={theme.textPrimary} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} style={{ marginLeft: -4 }} />
         <YStack marginLeft={16}>
           <TText fontFamily="Chirp-Heavy" fontSize={18} color={theme.textPrimary}>Emergency Contacts</TText>
           <TText fontFamily="Chirp-Medium" fontSize={10} color={theme.textSecondary} marginTop={2} letterSpacing={1}>{emergencyCount} OF {MAX_EMERGENCY} SOS SLOTS USED</TText>
@@ -337,7 +338,7 @@ const ContactsScreen = ({ navigation }: any) => {
             </XStack>
             <XStack marginHorizontal={24} marginBottom={12} alignItems="center" gap={6}>
               <Feather name="zap" size={11} color="#10BE7E" />
-              <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary}>Contacts already on StromPulse are shown first.</TText>
+              <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary}>Contacts already on Strompulse are shown first.</TText>
             </XStack>
 
             {permissionDenied ? (
@@ -351,14 +352,14 @@ const ContactsScreen = ({ navigation }: any) => {
                 </TouchableOpacity>
               </YStack>
             ) : (
-              <FlatList
+              <ScrollFlatList
                 data={filteredPhone}
                 keyExtractor={(item, i) => `${item.id}-${i}`}
                 contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}
                 keyboardShouldPersistTaps="handled"
                 initialNumToRender={20}
                 ListEmptyComponent={phoneLoading ? (
-                  <YStack alignItems="center" marginTop={24}><ActivityIndicator color="#10BE7E" /><TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary} marginTop={8}>Loading your contacts...</TText></YStack>
+                  <SkeletonList padding={0} avatar={40} />
                 ) : (
                   <TText fontFamily="Chirp-Medium" fontSize={13} color={theme.textSecondary} textAlign="center" marginTop={24}>{search ? "No contacts match your search." : "No contacts to show. Use \"Add from Phonebook\" above."}</TText>
                 )}
@@ -400,7 +401,7 @@ const ContactsScreen = ({ navigation }: any) => {
             )}
           </YStack>
         ) : (
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}>
+          <ScrollBox showsVerticalScrollIndicator contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}>
             <TText fontSize={11} fontFamily="Chirp-Bold" color={theme.textSecondary} letterSpacing={1.5} marginBottom={12} marginLeft={4}>EMERGENCY CONTACTS ({emergencyCount}/{MAX_EMERGENCY})</TText>
             {emergencyList.length > 0 ? emergencyList.map(renderSavedRow) : (
               <YStack backgroundColor={cardBg} padding={20} borderRadius={20} alignItems="center" borderWidth={1} borderColor={divider} borderStyle="dashed" marginBottom={12}>
@@ -411,7 +412,7 @@ const ContactsScreen = ({ navigation }: any) => {
             <XStack backgroundColor={isDarkMode ? "rgba(59,130,246,0.08)" : "#EFF6FF"} borderRadius={16} padding={14} gap={10} marginBottom={28} alignItems="flex-start">
               <Feather name="info" size={14} color="#3B82F6" style={{ marginTop: 2 }} />
               <TText flex={1} fontSize={12} fontFamily="Chirp-Medium" color={theme.textSecondary} lineHeight={18}>
-                Emergency contacts get your SOS and journey alerts. Contacts marked "On StromPulse" receive an instant in-app alert. Everyone else gets WhatsApp when you're online, or SMS when you're offline.
+                Emergency contacts get your SOS and journey alerts. Contacts marked "On Strompulse" receive an instant in-app alert. With internet, we also text your SOS to them. With no internet, your SMS app opens with the SOS ready to send.
               </TText>
             </XStack>
 
@@ -447,7 +448,7 @@ const ContactsScreen = ({ navigation }: any) => {
                 <TText fontSize={11} fontFamily="Chirp-Bold" color={theme.textPrimary} marginTop={8}>Share</TText>
               </TouchableOpacity>
             </XStack>
-          </ScrollView>
+          </ScrollBox>
         )}
       </SafeAreaView>
     </YStack>

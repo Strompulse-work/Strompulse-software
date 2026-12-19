@@ -10,8 +10,7 @@ import {
   Switch,
   Image,
   Alert,
-  SafeAreaView,
-  ActivityIndicator
+  SafeAreaView
 } from "react-native";
 import { MaterialCommunityIcons, Feather } from "@expo/vector-icons";
 import * as Location from "expo-location";
@@ -23,6 +22,8 @@ import { User } from "../types";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "@react-navigation/native";
 import { loadSecuritySettings } from "../utils/securityConfig";
+import { SkeletonGroup, SkeletonList, Sk } from "../components/Skeleton";
+import { BackButton } from "../components/BackButton";
 
 const ProfileScreen = ({ navigation, route }: any) => {
   const { theme, isDarkMode } = useTheme();
@@ -36,6 +37,7 @@ const ProfileScreen = ({ navigation, route }: any) => {
   const [contactCount, setContactCount] = useState<number>(0);
   const [deviceCount, setDeviceCount] = useState<number>(0);
   const [favoriteName, setFavoriteName] = useState<string>("");
+  const [email, setEmail] = useState<string>("");
 
   // Real-time updates from Settings Screen
   useEffect(() => {
@@ -115,6 +117,7 @@ const ProfileScreen = ({ navigation, route }: any) => {
           ]);
           if (localName) setFullName(localName);
           if (localAvatar) setAvatarUri(localAvatar);
+          setEmail((await supabase.auth.getSession()).data.session?.user?.email || "");
           const contacts = contactsRaw ? JSON.parse(contactsRaw) : [];
           setContactCount(Array.isArray(contacts) ? contacts.length : 0);
           const devices = devicesRaw ? JSON.parse(devicesRaw) : [];
@@ -187,8 +190,9 @@ const ProfileScreen = ({ navigation, route }: any) => {
 
   if (loading) {
     return (
-      <View style={[styles.container, styles.center]}>
-        <ActivityIndicator size="large" color="#10BE7E" />
+      <View style={[styles.container, { paddingTop: 70, backgroundColor: theme.background }]}>
+        <SkeletonGroup style={{ alignItems: "center", gap: 12, marginBottom: 24 }}><Sk w={92} h={92} r={46} /><Sk w={160} h={18} /><Sk w={110} /></SkeletonGroup>
+        <SkeletonList count={7} padding={24} avatar={40} />
       </View>
     );
   }
@@ -223,21 +227,19 @@ const ProfileScreen = ({ navigation, route }: any) => {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} backgroundColor={theme.background} />
+      <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
 
       {/* Clean Header */}
       <View style={styles.header}>
         {/* Profile now opens from the side menu (the Messages tab replaced it) */}
-        <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.goBack()}>
-          <Feather name="chevron-left" size={24} color={theme.textPrimary} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>Profile</Text>
-        <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.navigate("MainTabs", { screen: "Notifications" })}>
+        <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.navigate("MainTabs", { screen: "Notifications" }, { pop: true })}>
           <MaterialCommunityIcons name="bell" size={22} color={theme.textPrimary} />
         </TouchableOpacity>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <ScrollView showsVerticalScrollIndicator contentContainerStyle={styles.scrollContent}>
 
         {/* Centered Avatar Section (No Edit Button) */}
         <View style={styles.profileSection}>
@@ -260,8 +262,8 @@ const ProfileScreen = ({ navigation, route }: any) => {
           <Text style={styles.userLocation}>{currentLocation}</Text>
         </View>
 
-        {/* Safety & devices */}
-        <Text style={styles.groupLabel}>SAFETY & DEVICES</Text>
+        {/* Safety */}
+        <Text style={styles.groupLabel}>SAFETY</Text>
         <MenuGroup>
           <MenuCard
             icon="account-group"
@@ -275,6 +277,14 @@ const ProfileScreen = ({ navigation, route }: any) => {
         {/* Menu Groups */}
         <Text style={styles.groupLabel}>ACCOUNT</Text>
         <MenuGroup>
+          {/* Email is optional: it's where log-in and password-reset codes go */}
+          <MenuCard
+            icon="email"
+            title="Email"
+            subtitle={email || "Add one to get log-in and password codes"}
+            onPress={email ? undefined : () => navigation.navigate("LinkEmail")}
+            rightElement={email ? <Feather name="check-circle" size={18} color="#10BE7E" /> : undefined}
+          />
           <MenuCard icon="clock-time-four" title="My Activity" onPress={() => navigation.navigate("MyActivityScreen")} />
           <MenuCard icon="bookmark" title="My Subscriptions" isLast={true} onPress={() => navigation.navigate("MySubscriptionsScreen")} />
         </MenuGroup>

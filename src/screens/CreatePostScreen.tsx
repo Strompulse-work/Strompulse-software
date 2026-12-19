@@ -1,6 +1,6 @@
 // src/screens/CreatePostScreen.tsx — "What's on your mind?" (new post or edit), like Threads / X.
 // Write anything — sports, music, politics, power, security… Pick a topic if you like (General by default).
-// Posts go to everyone in Nigeria, or to one of your city communities.
+// Posts go to everyone, or to one of your city communities.
 // Params: { communityId?: string } to create, or { editPost: Post } to edit
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -32,7 +32,7 @@ const CreatePostScreen = ({ navigation, route }: any) => {
   const editing: Post | undefined = route.params?.editPost;
 
   const [communities, setCommunities] = useState<Community[]>([]);
-  // Where it goes: everyone in Nigeria (default) or one of my city communities
+  // Where it goes: everyone (default) or one of my city communities
   const [target, setTarget] = useState<string>(editing?.community_id || route.params?.communityId || NIGERIA);
   const [category, setCategory] = useState<PostCategory>(editing?.category || route.params?.category || "general");
   const [text, setText] = useState(editing ? [editing.title, editing.body || ""].filter(Boolean).join("\n") : "");
@@ -43,6 +43,7 @@ const CreatePostScreen = ({ navigation, route }: any) => {
   const [posting, setPosting] = useState(false);
   const [progress, setProgress] = useState("");
   const [me, setMe] = useState<{ id: string | null; name: string }>({ id: null, name: "You" });
+  const [focused, setFocused] = useState(false);
   const inputRef = useRef<TextInput>(null);
 
   useEffect(() => {
@@ -152,6 +153,9 @@ const CreatePostScreen = ({ navigation, route }: any) => {
     }
   };
 
+  const label = (s: string) => <TText fontFamily="Chirp-Bold" fontSize={11} color={c.sub} letterSpacing={1.2} marginTop={22} marginBottom={8} marginLeft={2}>{s}</TText>;
+  const box = { backgroundColor: c.cardBg, borderWidth: 1, borderColor: c.divider, borderRadius: 20 } as const;
+
   const Chip = ({ on, label, icon, color, onPress }: { on: boolean; label: string; icon?: string; color?: string; onPress: () => void }) => (
     <TouchableOpacity onPress={onPress} activeOpacity={0.85}>
       <XStack height={34} paddingHorizontal={12} borderRadius={17} alignItems="center" gap={6} overflow="hidden"
@@ -162,6 +166,11 @@ const CreatePostScreen = ({ navigation, route }: any) => {
       </XStack>
     </TouchableOpacity>
   );
+
+  // Topics in rows of three, in a fixed order
+  const topicRows = Array.from({ length: Math.ceil(CATEGORIES.length / 3) }, (_, i) => CATEGORIES.slice(i * 3, i * 3 + 3));
+  const targetCity = communities.find((m) => m.id === target)?.name || (editing?.community_tier === "city" ? editing.community_name : null);
+  const audience = targetCity ? `Posting in ${targetCity}` : "Posting to everyone";
 
   return (
     <YStack flex={1} backgroundColor={c.pageBg}>
@@ -188,10 +197,14 @@ const CreatePostScreen = ({ navigation, route }: any) => {
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
           <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 30 }} keyboardShouldPersistTaps="handled">
             {/* Me + what's on my mind */}
-            <XStack gap={12} alignItems="flex-start">
-              <Avatar name={me.name} userId={me.id || undefined} size={44} />
-              <YStack flex={1}>
-                <TText fontFamily="Chirp-Bold" fontSize={15} color={c.text}>{me.name}</TText>
+            <YStack {...box} borderWidth={1.5} borderColor={focused ? GREEN : c.divider} overflow="hidden">
+              <XStack gap={10} alignItems="center" paddingHorizontal={14} paddingTop={14} paddingBottom={10}>
+                <Avatar name={me.name} userId={me.id || undefined} size={40} />
+                <YStack flex={1}>
+                  <TText fontFamily="Chirp-Bold" fontSize={15} color={c.text} numberOfLines={1}>{me.name}</TText>
+                  <TText fontFamily="Chirp-Medium" fontSize={12} color={c.sub}>{audience}</TText>
+                </YStack>
+              </XStack>
                 <TextInput
                   ref={inputRef}
                   value={text}
@@ -199,16 +212,16 @@ const CreatePostScreen = ({ navigation, route }: any) => {
                   autoFocus={!editing}
                   maxLength={5000}
                   multiline
+                  onFocus={() => setFocused(true)}
+                  onBlur={() => setFocused(false)}
                   placeholder="What's on your mind?"
                   placeholderTextColor={c.sub}
-                  style={{ minHeight: 110, marginTop: 4, fontFamily: "Chirp-Regular", fontSize: 16.5, lineHeight: 23, color: c.text, textAlignVertical: "top", padding: 0 }}
+                  style={{ minHeight: 130, marginHorizontal: 14, marginBottom: 12, fontFamily: "Chirp-Regular", fontSize: 16.5, lineHeight: 23, color: c.text, textAlignVertical: "top", padding: 0 }}
                 />
-              </YStack>
-            </XStack>
 
             {/* Photos / video */}
             {attachments.length > 0 && (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingLeft: 56, marginTop: 8 }}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 14, paddingBottom: 12 }}>
                 {attachments.map((a) => (
                   <YStack key={a.key} width={120} height={150} borderRadius={14} overflow="hidden" backgroundColor={a.type === "video" ? "#0E110F" : c.soft}>
                     {a.type === "image" ? (
@@ -227,7 +240,7 @@ const CreatePostScreen = ({ navigation, route }: any) => {
             )}
 
             {/* Add photo / video */}
-            <XStack gap={18} paddingLeft={56} marginTop={12} alignItems="center">
+            <XStack gap={20} paddingHorizontal={14} height={50} alignItems="center" borderTopWidth={1} borderColor={c.divider}>
               <TouchableOpacity onPress={pickImages} disabled={posting || hasVideo} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
                 <Feather name="image" size={21} color={hasVideo ? c.divider : GREEN} />
               </TouchableOpacity>
@@ -240,22 +253,38 @@ const CreatePostScreen = ({ navigation, route }: any) => {
                   <TText fontFamily="Chirp-Medium" fontSize={12} color={c.sub}>{commentsEnabled ? "Comments on" : "Comments off"}</TText>
                 </XStack>
               </TouchableOpacity>
+              <YStack flex={1} />
+              <TText fontFamily="Chirp-Medium" fontSize={11} color={text.length > 4800 ? "#EF4444" : c.sub}>{text.length}/5000</TText>
             </XStack>
+            </YStack>
 
             {/* Topic (optional) */}
-            <TText fontFamily="Chirp-Bold" fontSize={11} color={c.sub} letterSpacing={1.2} marginTop={24} marginBottom={8}>TOPIC</TText>
-            <XStack flexWrap="wrap" gap={8}>
-              {CATEGORIES.map((x) => (
-                <Chip key={x.id} on={category === x.id} label={x.label} icon={x.icon} color={x.color} onPress={() => setCategory(x.id)} />
+            {label("TOPIC")}
+            <YStack {...box} padding={10} gap={8}>
+              {topicRows.map((row, i) => (
+                <XStack key={i} gap={8}>
+                  {row.map((x) => {
+                    const on = category === x.id;
+                    return (
+                      <TouchableOpacity key={x.id} style={{ flex: 1 }} activeOpacity={0.85} onPress={() => setCategory(x.id)} accessibilityState={{ selected: on }}>
+                        <YStack height={62} borderRadius={14} alignItems="center" justifyContent="center" gap={5} overflow="hidden" borderWidth={1} borderColor={on ? GREEN : c.divider} backgroundColor={on ? GREEN : c.pageBg}>
+                          {on && <GradientFill radius={13} />}
+                          <Feather name={x.icon as any} size={17} color={on ? "#FFF" : x.color} />
+                          <TText fontFamily="Chirp-Bold" fontSize={12} color={on ? "#FFF" : c.text} numberOfLines={1}>{x.label}</TText>
+                        </YStack>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </XStack>
               ))}
-            </XStack>
+            </YStack>
 
             {/* Where */}
             {!editing && (
               <>
-                <TText fontFamily="Chirp-Bold" fontSize={11} color={c.sub} letterSpacing={1.2} marginTop={20} marginBottom={8}>WHO CAN SEE IT</TText>
-                <XStack flexWrap="wrap" gap={8}>
-                  <Chip on={target === NIGERIA} label="Everyone in Nigeria" icon="globe" onPress={() => setTarget(NIGERIA)} />
+                {label("WHO CAN SEE IT")}
+                <XStack {...box} padding={12} flexWrap="wrap" gap={8}>
+                  <Chip on={target === NIGERIA} label="Everyone" icon="globe" onPress={() => setTarget(NIGERIA)} />
                   {communities.map((m) => (
                     <Chip key={m.id} on={target === m.id} label={m.name} icon="map-pin" onPress={() => setTarget(m.id!)} />
                   ))}

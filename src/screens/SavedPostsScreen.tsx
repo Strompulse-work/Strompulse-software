@@ -1,13 +1,15 @@
 // src/screens/SavedPostsScreen.tsx — saved posts and Strompulse News updates + people you've blocked
 import React, { useCallback, useEffect, useState } from "react";
-import { StatusBar, SafeAreaView, Platform, FlatList, TouchableOpacity, ActivityIndicator, Alert, RefreshControl } from "react-native";
+import { StatusBar, SafeAreaView, Platform, FlatList, TouchableOpacity, Alert, RefreshControl } from "react-native";
+import { ScrollFlatList } from "../components/ScrollList";
 import { GradientFill } from "../components/GreenGradient";
 import { XStack, YStack, Text as TText } from "tamagui";
-import { Feather } from "@expo/vector-icons";
 import { Post, loadFeed, getBlockedUsers, unblockUser, communityErrorMessage } from "../utils/communities";
 import { useCColors, GREEN, Avatar, EmptyState } from "../components/community/ui";
 import PostCard, { usePostActions, usePostSync, NewsCard } from "../components/community/PostCard";
 import { NewsItem, loadSavedNews, onNewsChanged, patchNewsList } from "../utils/news";
+import { SkeletonFeed } from "../components/Skeleton";
+import { BackButton } from "../components/BackButton";
 
 const SavedPostsScreen = ({ navigation, route }: any) => {
   const c = useCColors();
@@ -54,9 +56,7 @@ const SavedPostsScreen = ({ navigation, route }: any) => {
       <StatusBar barStyle={c.isDarkMode ? "light-content" : "dark-content"} />
       <SafeAreaView style={{ flex: 1 }}>
         <XStack alignItems="center" paddingHorizontal={16} paddingTop={Platform.OS === "android" ? 18 : 6} paddingBottom={10}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: c.cardBg, borderRadius: 12, borderWidth: 1, borderColor: c.divider }}>
-            <Feather name="chevron-left" size={20} color={c.text} />
-          </TouchableOpacity>
+          <BackButton onPress={() => navigation.goBack()} style={{ marginLeft: 4 }} />
           <TText flex={1} fontFamily="Chirp-Heavy" fontSize={16} color={c.text} marginLeft={12}>Saved & blocked</TText>
         </XStack>
         <XStack marginHorizontal={16} backgroundColor={c.cardBg} borderRadius={14} borderWidth={1} borderColor={c.divider} padding={3} marginBottom={12}>
@@ -70,7 +70,7 @@ const SavedPostsScreen = ({ navigation, route }: any) => {
         </XStack>
 
         {loading ? (
-          <ActivityIndicator color={GREEN} style={{ marginTop: 40 }} />
+          <SkeletonFeed />
         ) : tab === "saved" ? (
           <FlatList
             data={[
@@ -90,7 +90,7 @@ const SavedPostsScreen = ({ navigation, route }: any) => {
             contentContainerStyle={{ paddingBottom: 40 }}
           />
         ) : (
-          <FlatList
+          <ScrollFlatList
             data={blocked}
             keyExtractor={(b) => b.user_id}
             contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40 }}

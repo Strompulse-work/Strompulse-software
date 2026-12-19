@@ -1,4 +1,4 @@
-// Every StromPulse device, keyed by its exact node name under PowerMonitor in Firebase.
+// Every Strompulse device, keyed by its exact node name under PowerMonitor in Firebase.
 // The devices report 0,0 as their location, so lat/lng are each area's Google Maps pin (Ibadan).
 // Every device has its own area name, so no two devices share a name.
 export const DEVICE_LOCATIONS: Record<string, { name: string; type: string; lat: number; lng: number; roads: string[] }> = {

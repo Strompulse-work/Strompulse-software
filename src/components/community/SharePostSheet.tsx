@@ -7,13 +7,9 @@ import { XStack, YStack, Text as TText } from "tamagui";
 import { GXStack, GYStack } from "../GreenGradient";
 import { Feather } from "@expo/vector-icons";
 import { ChatSummary, listChats, sendPostMessage, SharedPostMeta, avatarColor, chatErrorMessage } from "../../utils/chat";
-import { Post, recordShare, shareTextFor } from "../../utils/communities";
-import { NewsItem, newsShareText } from "../../utils/news";
+import { Post, postLink, recordShare, shareTextFor } from "../../utils/communities";
+import { NewsItem, newsLink, newsShareText } from "../../utils/news";
 import { useCColors, GREEN, Avatar } from "./ui";
-
-// Web link for a post / news story (opens Strompulse, or the download page)
-const linkFor = (post: Post | null, news?: NewsItem | null) =>
-  post ? `https://strompulse.com/post/${post.id}` : news?.source_url || "https://strompulse.com";
 
 const metaFor = (p: Post): SharedPostMeta => {
   const firstImage = p.media.find((m) => m.type === "image");
@@ -92,12 +88,12 @@ const SharePostSheet = ({ post, news, onClose, navigation }: { post: Post | null
   const shareOutside = async () => {
     if (!item) return;
     try {
-      const res = await Share.share({ message: post ? shareTextFor(post) : newsShareText(news!) });
+      const res = await Share.share({ message: shareText() });
       if (post && res.action === Share.sharedAction) recordShare(post);
     } catch {}
   };
 
-  const shareText = () => (post ? `${shareTextFor(post)}\n${linkFor(post)}` : newsShareText(news!));
+  const shareText = () => (post ? shareTextFor(post) : newsShareText(news!));
   const whatsapp = () => {
     if (!item) return;
     Linking.openURL(`whatsapp://send?text=${encodeURIComponent(shareText())}`)
@@ -110,7 +106,7 @@ const SharePostSheet = ({ post, news, onClose, navigation }: { post: Post | null
   };
   const copyLink = async () => {
     if (!item) return;
-    await Clipboard.setStringAsync(linkFor(post, news));
+    await Clipboard.setStringAsync(post ? postLink(post.id) : newsLink(news!.id));
     Alert.alert("Link copied", "Paste it anywhere to share.");
   };
 

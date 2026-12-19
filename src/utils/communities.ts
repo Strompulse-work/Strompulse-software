@@ -1,7 +1,6 @@
 // src/utils/communities.ts
-// StromPulse Communities — worldwide communities, posts, comments, media, safety tools.
-// Database setup: communities_v1.sql. Place lookups use the same Google Places key as the rest of the app.
-import { Platform } from "react-native";
+// Strompulse Communities — worldwide communities, posts, comments, media, safety tools.
+// Database setup: communities_v1.sql. City list, news comments and reposts: information_v2.sql.
 import * as Location from "expo-location";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { supabase } from "../config/supabase";
@@ -39,6 +38,7 @@ export type Community = {
   is_member: boolean;
   distance_km?: number | null;
   notify_alerts?: boolean;
+  aliases?: string | null;     // other spellings of a city, e.g. Ile-Ife
 };
 
 export type PostMedia = { type: "image" | "video"; url: string; path?: string; width?: number; height?: number; duration?: number };
@@ -60,10 +60,12 @@ export type Post = {
   like_count: number;
   comment_count: number;
   share_count: number;
+  repost_count: number;
   created_at: string;
   edited_at: string | null;
   liked_by_me: boolean;
   saved_by_me: boolean;
+  reposted_by_me: boolean;
   is_member: boolean;
   is_mine: boolean;
 };
@@ -81,12 +83,13 @@ export type PostComment = {
   can_delete: boolean;
 };
 
-export type PlaceSuggestion = { placeId: string; title: string; subtitle: string; tier: CommunityTier };
-
 export type UserCard = {
   user_id: string; display_name: string; member_since: string; post_count: number;
   community_count: number; blocked_by_me: boolean; is_me: boolean;
 };
+
+/** Numbers on a community profile. likes = received on their posts. */
+export type UserStats = { posts: number; likes: number; comments: number; reposts: number; cities: number };
 
 export type ReportReason = "off_topic" | "abusive" | "false_info" | "spam" | "violence" | "other";
 
@@ -95,7 +98,7 @@ export type ReportReason = "off_topic" | "abusive" | "false_info" | "spam" | "vi
 // ---------------------------------------------------------------------------------------------
 export const TIER_LABEL: Record<CommunityTier, string> = {
   region: "State · Region",
-  city: "City · LGA",
+  city: "City",
   district: "District",
   neighbourhood: "Neighbourhood · Estate · Campus",
   street: "Street · Landmark",
@@ -130,7 +133,7 @@ export const TAGS: { id: PostTag; label: string; icon: string; hint: string }[] 
 export const tagMeta = (t: PostTag) => TAGS.find((x) => x.id === t) || TAGS[0];
 
 export const REPORT_REASONS: { id: ReportReason; label: string }[] = [
-  { id: "off_topic", label: "Not about electricity, security or safety" },
+  { id: "off_topic", label: "Not suitable for Strompulse" },
   { id: "abusive", label: "Abusive, hateful or harassment" },
   { id: "false_info", label: "False or misleading information" },
   { id: "spam", label: "Spam, scam or advertising" },
@@ -145,14 +148,14 @@ export const GUIDELINES_VERSION = 1;
 const GUIDELINES_KEY = "strompulse_guidelines_v";
 
 export const GUIDELINES: { icon: string; title: string; body: string }[] = [
-  { icon: "target", title: "Stay on topic", body: "Communities are only for Electricity, Security and Safety. Power outages and restorations, voltage problems, billing and prepaid meters, crime alerts, suspicious activity, road and fire safety, emergencies and tips that keep people safe." },
-  { icon: "slash", title: "No unrelated posts", body: "No adverts, politics, religion, entertainment, chain messages, jokes or selling. Unrelated posts are removed and repeated offenders lose access." },
+  { icon: "target", title: "Pick the right topic", body: "Talk about anything happening in Nigeria and choose the topic that fits. Electricity, Security and Safety matter most here: power outages and restorations, voltage problems, billing and prepaid meters, crime alerts, suspicious activity, road and fire safety, emergencies and tips that keep people safe." },
+  { icon: "slash", title: "No spam", body: "No adverts, selling, scams or chain messages. Spam is removed and repeated offenders lose access." },
   { icon: "heart", title: "Be respectful", body: "No insults, hate speech, threats, bullying or harassment of anyone — including staff of electricity companies, security agencies or other members." },
   { icon: "check-square", title: "Share what is true", body: "Only post what you have seen or confirmed. Say clearly when something is unconfirmed. False alarms put people in danger." },
   { icon: "eye-off", title: "Protect privacy", body: "Do not post people's phone numbers, home addresses, faces of victims or children, or accuse named people of crimes. Report crimes to the police." },
   { icon: "alert-triangle", title: "Use ⚠️ Alert responsibly", body: "Every post notifies the community's members, and Alerts are marked urgent. Use Alerts only for real situations happening now." },
   { icon: "phone-call", title: "Emergencies first", body: "In danger? Use the SOS button or call emergency services (112 in Nigeria) before posting." },
-  { icon: "flag", title: "Report and block", body: "Use ••• on any post or comment to report it or block the person. Posts reported by several members are hidden automatically and reviewed by STROMPULSE." },
+  { icon: "flag", title: "Report and block", body: "Use ••• on any post or comment to report it or block the person. Posts reported by several members are hidden automatically and reviewed by Strompulse." },
 ];
 
 export async function hasAcceptedGuidelines(): Promise<boolean> {
@@ -189,8 +192,9 @@ export const looksAbusive = (text: string) => ABUSIVE.test(text || "");
 export function communityErrorMessage(e: any): string {
   const msg = String(e?.message || e || "");
   if (/guidelines_required/.test(msg)) return "Couldn't post right now. Please try again.";
+  if (/cities_only/.test(msg)) return "Communities are cities only. Join your city instead.";
   if (/not_a_member/.test(msg)) return "Join this community first.";
-  if (/inappropriate_content/.test(msg)) return "Your post contains words that aren't allowed in StromPulse communities. Please edit it.";
+  if (/inappropriate_content/.test(msg)) return "Your post contains words that aren't allowed in Strompulse communities. Please edit it.";
   if (/slow_down/.test(msg)) return "You're posting too fast. Wait a few minutes and try again.";
   if (/comments_off/.test(msg)) return "The author turned off comments on this post.";
   if (/blocked/.test(msg)) return "You can't interact with this person.";
@@ -216,7 +220,7 @@ export const emitPostChanged = (postId: string, patch: Partial<Post> | null) => 
 type CommunityListener = () => void;
 const communityListeners = new Set<CommunityListener>();
 export const onCommunitiesChanged = (fn: CommunityListener) => { communityListeners.add(fn); return () => { communityListeners.delete(fn); }; };
-export const emitCommunitiesChanged = () => communityListeners.forEach((fn) => { try { fn(); } catch {} });
+export const emitCommunitiesChanged = () => { citiesMemo = null; communityListeners.forEach((fn) => { try { fn(); } catch {} }); };
 
 // ---------------------------------------------------------------------------------------------
 // Location
@@ -262,212 +266,42 @@ export const distanceLabel = (km?: number | null) => {
 };
 
 // ---------------------------------------------------------------------------------------------
-// Community keys — the same place found by GPS or by search ends up as the same community
+// Communities are the cities of Nigeria (Ibadan, Ife, Osogbo, Lagos, Abuja…). The list lives in the
+// database (supabase/information_v2.sql); nobody can add or join streets, estates or other areas.
 // ---------------------------------------------------------------------------------------------
-const hash = (s: string) => {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
-  return Math.abs(h).toString(36);
-};
-export const slugify = (s?: string | null) => {
-  const raw = String(s || "");
-  const out = raw
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/\b(state|province|region|county|local government area|lga|municipality)\b/g, " ")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  return out || (raw.trim() ? `x${hash(raw.trim().toLowerCase())}` : "");
-};
-const makeKey = (cc: string | null | undefined, parent: string | null | undefined, name: string) =>
-  [slugify(cc) || "xx", slugify(parent) || "_", slugify(name)].join(":");
+let citiesMemo: { at: number; list: Community[] } | null = null;
 
-// ---------------------------------------------------------------------------------------------
-// Google Places (same key + app restrictions as the Security / Electricity screens)
-// ---------------------------------------------------------------------------------------------
-const GOOGLE_API_KEY = Platform.OS === "ios" ? "AIzaSyCeWigeIvMAGJ_X-qj8UqY6CoGTbzBSHfA" : "AIzaSyB76SNOlgP1dkPZXhlPPIU_650y45Cd1Mo";
-const placesHeaders = (fieldMask?: string) => {
-  const h: any = { "Content-Type": "application/json", "X-Goog-Api-Key": GOOGLE_API_KEY };
-  if (fieldMask) h["X-Goog-FieldMask"] = fieldMask;
-  if (Platform.OS === "ios") h["X-Ios-Bundle-Identifier"] = "com.strompulse.app";
-  if (Platform.OS === "android") h["X-Android-Package"] = "com.strompulse.app";
-  return h;
-};
-
-export const newSessionToken = () =>
-  "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
-  });
-
-/** Which tier a Google place belongs to (null = too big, e.g. a country). */
-export function tierFromTypes(types: string[] = []): CommunityTier | null {
-  const t = new Set(types);
-  if (t.has("country")) return null;
-  if (t.has("administrative_area_level_1")) return "region";
-  if (t.has("locality") || t.has("administrative_area_level_2") || t.has("administrative_area_level_3") || t.has("postal_town") || t.has("colloquial_area")) return "city";
-  if ([...t].some((x) => x.startsWith("sublocality"))) return "district";
-  if (t.has("neighborhood") || t.has("university") || t.has("housing_complex") || t.has("apartment_complex") || t.has("campground")) return "neighbourhood";
-  if (t.has("route") || t.has("intersection") || t.has("street_address") || t.has("landmark") || t.has("tourist_attraction") ||
-      t.has("park") || t.has("transit_station") || t.has("bus_station") || t.has("train_station") || t.has("airport") || t.has("market")) return "street";
-  return "place";
-}
-
-/** Search any place worldwide (biased towards where the user is). */
-export async function searchPlaces(input: string, near: Coords | null, sessionToken: string): Promise<PlaceSuggestion[]> {
-  const q = input.trim();
-  if (q.length < 2) return [];
-  const body: any = { input: q, sessionToken };
-  if (near) body.locationBias = { circle: { center: { latitude: near.lat, longitude: near.lng }, radius: 50000 } };
-  try {
-    const res = await fetch("https://places.googleapis.com/v1/places:autocomplete", { method: "POST", headers: placesHeaders(), body: JSON.stringify(body) });
-    const data = await res.json();
-    if (data.error) {
-      console.warn("[Communities search]", data.error.status, data.error.message);
-      return [];
-    }
-    return (data.suggestions || [])
-      .filter((s: any) => s.placePrediction)
-      .map((s: any) => {
-        const p = s.placePrediction;
-        const tier = tierFromTypes(p.types || []);
-        return tier
-          ? {
-              placeId: p.placeId,
-              title: p.structuredFormat?.mainText?.text || p.text?.text || "",
-              subtitle: p.structuredFormat?.secondaryText?.text || "",
-              tier,
-            }
-          : null;
-      })
-      .filter(Boolean) as PlaceSuggestion[];
-  } catch {
-    return [];
-  }
-}
-
-/** Turns a search result into a community (not saved until it's opened/joined). */
-export async function resolvePlace(placeId: string, sessionToken?: string): Promise<Community | null> {
-  try {
-    const url = `https://places.googleapis.com/v1/places/${placeId}${sessionToken ? `?sessionToken=${sessionToken}` : ""}`;
-    const res = await fetch(url, { headers: placesHeaders("id,displayName,formattedAddress,location,addressComponents,types") });
-    const d = await res.json();
-    if (!d?.location) return null;
-    const comps: any[] = d.addressComponents || [];
-    const find = (type: string, short = false) => {
-      const c = comps.find((x) => (x.types || []).includes(type));
-      return c ? (short ? c.shortText : c.longText) : null;
-    };
-    const tier = tierFromTypes(d.types || []) || "city";
-    const name = d.displayName?.text || find("locality") || "Community";
-    const cc = find("country", true);
-    const region = find("administrative_area_level_1");
-    const city = find("locality") || find("postal_town") || find("administrative_area_level_2") || region;
-    const parent = tier === "city" || tier === "region" ? region : city;
-    const key = tier === "place" ? `pl:${String(d.id || placeId).toLowerCase().replace(/[^a-z0-9_-]/g, "")}` : makeKey(cc, parent, name);
-    return {
-      key, name, tier, place_id: d.id || placeId,
-      address: d.formattedAddress || null, city, region, country: find("country"), country_code: cc,
-      lat: d.location.latitude, lng: d.location.longitude,
-      member_count: 0, post_count: 0, is_member: false,
-    };
-  } catch {
-    return null;
-  }
-}
-
-// ---------------------------------------------------------------------------------------------
-// Communities near me
-// ---------------------------------------------------------------------------------------------
-const NEARBY_CACHE = "strompulse_nearby_communities_v1";
-const TIER_PRIORITY: Record<CommunityTier, number> = { neighbourhood: 3.2, district: 3, city: 2.4, street: 1.6, place: 1.2, region: 0.6 };
-
-const offsetPoint = (c: Coords, km: number, bearingDeg: number): Coords => {
-  const b = (bearingDeg * Math.PI) / 180;
-  return { lat: c.lat + (km / 111) * Math.cos(b), lng: c.lng + (km / (111 * Math.max(Math.cos((c.lat * Math.PI) / 180), 0.05))) * Math.sin(b) };
-};
-
-const reverse = async (p: Coords) => {
-  try {
-    const r = await Location.reverseGeocodeAsync({ latitude: p.lat, longitude: p.lng });
-    return r[0] || null;
-  } catch {
-    return null;
-  }
-};
-
-/** Areas around me from the phone's own geocoder (free, works worldwide). */
-async function areasAroundMe(me: Coords): Promise<Community[]> {
-  const out = new Map<string, Community>();
-  const add = (name: string | null | undefined, tier: CommunityTier, parent: string | null | undefined, at: Coords, r: any, approxKm: number) => {
-    const n = (name || "").trim();
-    if (n.length < 2 || /^\d/.test(n)) return;
-    const key = makeKey(r.isoCountryCode, parent, n);
-    if (out.has(key)) return;
-    out.set(key, {
-      key, name: n, tier, lat: at.lat, lng: at.lng,
-      address: [r.city, r.region, r.country].filter(Boolean).filter((x: string) => x !== n).join(", ") || null,
-      city: r.city || r.subregion || null, region: r.region || null, country: r.country || null,
-      country_code: r.isoCountryCode || null, member_count: 0, post_count: 0, is_member: false, distance_km: approxKm,
-    });
-  };
-
-  const here = await reverse(me);
-  if (here) {
-    add(here.district, "district", here.city || here.subregion, me, here, 0.5);
-    if (here.street && here.street !== here.district) add(here.street, "street", here.city || here.subregion, me, here, 0.2);
-    if (here.name && here.name !== here.street && here.name !== here.district && here.name !== here.city && !(here.street && here.name.includes(here.street))) {
-      add(here.name, "place", here.city || here.subregion, me, here, 0.1);
-    }
-    add(here.city, "city", here.region, me, here, 2);
-    if (here.subregion && here.subregion !== here.city) add(here.subregion, "city", here.region, me, here, 3);
-  }
-
-  // Neighbouring districts in a ring around me (a few at a time — phones throttle geocoding)
-  const ring = [0, 60, 120, 180, 240, 300].map((deg) => offsetPoint(me, 3.5, deg));
-  for (let i = 0; i < ring.length; i += 3) {
-    const batch = await Promise.all(ring.slice(i, i + 3).map((p) => reverse(p).then((r) => ({ p, r }))));
-    for (const { p, r } of batch) {
-      if (!r) continue;
-      add(r.district, "district", r.city || r.subregion, p, r, 3.5);
-      if (r.subregion && r.subregion !== r.city) add(r.subregion, "city", r.region, p, r, 3.5);
-      if (r.city) add(r.city, "city", r.region, p, r, 4);
-    }
-  }
-  return [...out.values()];
-}
-
-/** Major communities near the user: existing ones (by members) + the areas they're in. */
-export async function getNearbyCommunities(me: Coords, force = false): Promise<Community[]> {
-  const cell = `${me.lat.toFixed(2)},${me.lng.toFixed(2)}`;
-  let areas: Community[] | null = null;
-  if (!force) {
-    try {
-      const cached = JSON.parse((await AsyncStorage.getItem(NEARBY_CACHE)) || "null");
-      if (cached?.cell === cell && Date.now() - cached.at < 12 * 3600 * 1000) areas = cached.areas;
-    } catch {}
-  }
-  if (!areas) {
-    areas = await areasAroundMe(me);
-    AsyncStorage.setItem(NEARBY_CACHE, JSON.stringify({ cell, at: Date.now(), areas })).catch(() => {});
-  }
-
-  let existing: Community[] = [];
-  try {
+/** Every city I can join, by name. With `near`, each one also gets its distance from me. */
+export async function listCities(near?: Coords | null, force = false): Promise<Community[]> {
+  if (force || !citiesMemo || Date.now() - citiesMemo.at > 5 * 60 * 1000) {
     await ensureSupabaseSession();
-    const { data, error } = await supabase.rpc("communities_near", { p_lat: me.lat, p_lng: me.lng, p_radius_km: 30, p_limit: 40 });
+    const { data, error } = await supabase.rpc("city_communities");
     if (error) throw error;
-    existing = (data || []) as Community[];
-  } catch {}
+    citiesMemo = { at: Date.now(), list: (data || []) as Community[] };
+  }
+  return citiesMemo.list.map((c) => ({ ...c, distance_km: near ? kmBetween(near, c) : null }));
+}
 
-  const byKey = new Map<string, Community>();
-  for (const a of areas) byKey.set(a.key, { ...a, distance_km: a.distance_km ?? kmBetween(me, a) });
-  for (const c of existing) byKey.set(c.key, { ...(byKey.get(c.key) || {}), ...c }); // the saved community wins
+const plain = (s?: string | null) => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
-  const score = (c: Community) =>
-    Math.log10(1 + (c.member_count || 0)) * 2.2 + TIER_PRIORITY[c.tier] - Math.min(c.distance_km ?? 10, 30) * 0.15;
-  return [...byKey.values()].sort((a, b) => score(b) - score(a)).slice(0, 25);
+/** Cities matching what was typed: name, other spellings (Ile-Ife, Oshogbo…) or state. */
+export function filterCities(cities: Community[], text: string): Community[] {
+  const q = plain(text);
+  if (!q) return cities;
+  const rank = (c: Community) => {
+    const names = [plain(c.name), ...(c.aliases || "").split(",").map(plain)].filter(Boolean);
+    if (names.some((n) => n === q)) return 0;
+    if (names.some((n) => n.startsWith(q))) return 1;
+    if (names.some((n) => n.includes(q))) return 2;
+    return plain(c.region).startsWith(q) ? 3 : -1;
+  };
+  return cities.map((c) => ({ c, r: rank(c) })).filter((x) => x.r >= 0).sort((a, b) => a.r - b.r || a.c.name.localeCompare(b.c.name)).map((x) => x.c);
+}
+
+/** The cities closest to me. */
+export async function getNearbyCommunities(me: Coords, force = false): Promise<Community[]> {
+  const list = await listCities(me, force);
+  return list.sort((a, b) => a.distance_km! - b.distance_km!).slice(0, 12);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -497,17 +331,6 @@ export async function myCommunities(near?: Coords | null): Promise<Community[]> 
   const { data, error } = await supabase.rpc("my_communities", { p_lat: near?.lat ?? null, p_lng: near?.lng ?? null });
   if (error) throw error;
   return (data || []) as Community[];
-}
-
-export async function searchSavedCommunities(q: string, near?: Coords | null): Promise<Community[]> {
-  if (q.trim().length < 2) return [];
-  try {
-    const { data, error } = await supabase.rpc("search_communities", { p_q: q.trim(), p_lat: near?.lat ?? null, p_lng: near?.lng ?? null });
-    if (error) throw error;
-    return (data || []) as Community[];
-  } catch {
-    return [];
-  }
 }
 
 export async function joinCommunity(c: Community): Promise<{ id: string; member_count: number }> {
@@ -559,7 +382,7 @@ export async function setCommunityAlerts(id: string, on: boolean) {
 // ---------------------------------------------------------------------------------------------
 // Posts
 // ---------------------------------------------------------------------------------------------
-const normalizePost = (p: any): Post => ({ ...p, media: Array.isArray(p.media) ? p.media : [] });
+const normalizePost = (p: any): Post => ({ ...p, repost_count: p.repost_count || 0, reposted_by_me: !!p.reposted_by_me, media: Array.isArray(p.media) ? p.media : [] });
 
 export async function loadFeed(opts: {
   mode: FeedMode; communityId?: string; userId?: string; category?: PostCategory | null;
@@ -680,11 +503,25 @@ export function subscribeToComments(postId: string, onChange: () => void) {
   return () => { supabase.removeChannel(channel); };
 }
 
+/** Posts by id, in the order asked for (used for reposts). */
+export async function getPostsByIds(ids: string[]): Promise<Post[]> {
+  if (!ids.length) return [];
+  const { data, error } = await supabase.rpc("posts_by_ids", { p_ids: ids });
+  if (error) throw error;
+  const rows = (data || []).map(normalizePost) as Post[];
+  return ids.map((id) => rows.find((p) => p.id === id)).filter(Boolean) as Post[];
+}
+
 // ---------------------------------------------------------------------------------------------
 // Report / block / people
 // ---------------------------------------------------------------------------------------------
-export async function reportContent(opts: { postId?: string; commentId?: string; userId?: string; reason: ReportReason; details?: string }) {
+export async function reportContent(opts: { postId?: string; commentId?: string; userId?: string; newsCommentId?: string; reason: ReportReason; details?: string }) {
   await ensureSupabaseSession();
+  if (opts.newsCommentId) {
+    const { error } = await supabase.rpc("report_news_comment", { p_comment: opts.newsCommentId, p_reason: opts.reason, p_details: opts.details || null });
+    if (error) throw error;
+    return;
+  }
   const { error } = await supabase.rpc("report_content", {
     p_post: opts.postId || null, p_comment: opts.commentId || null, p_user: opts.userId || null,
     p_reason: opts.reason, p_details: opts.details || null,
@@ -786,9 +623,19 @@ export const compactCount = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).
 export const initialsOf = (name: string) =>
   (name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
 
+export async function getUserStats(userId: string): Promise<UserStats | null> {
+  const { data, error } = await supabase.rpc("strom_user_stats", { p_user: userId });
+  if (error) throw error;
+  return ((data || [])[0] as UserStats) || null;
+}
+
+// Links shared outside the app always go to strompulse.com, where people can get the app.
+// The id rides along after "?" because the website only has a home page for now.
+export const postLink = (id: string) => `https://strompulse.com/?post=${id}`;
+
 /** Text used when sharing a post outside the app. */
 export const shareTextFor = (p: Post) =>
-  `${p.title}\n\n${(p.body || "").slice(0, 280)}${(p.body || "").length > 280 ? "…" : ""}\n\n— ${p.author_name} in ${p.community_name} on StromPulse`;
+  `${p.title}\n\n${(p.body || "").slice(0, 280)}${(p.body || "").length > 280 ? "…" : ""}\n\n— ${p.author_name} on Strompulse\nSee it and get the app: ${postLink(p.id)}`;
 
 // ---------------------------------------------------------------------------------------------
 // My community — the one community where I live right now. I can change it any time (e.g. when I
@@ -801,7 +648,13 @@ export async function getHomeCommunity(): Promise<Community | null> {
     const me = await getMyUserId();
     const raw = await AsyncStorage.getItem(`${HOME_COMMUNITY_KEY}:${me || "anon"}`);
     const c = raw ? (JSON.parse(raw) as Community) : null;
-    return c?.key ? c : null;
+    if (!c?.key) return null;
+    // An estate or area picked before communities became cities only doesn't count any more
+    const cities = await listCities().catch(() => [] as Community[]);
+    if (!cities.length) return c;
+    const city = cities.find((x) => x.key === c.key);
+    if (!city) { AsyncStorage.removeItem(`${HOME_COMMUNITY_KEY}:${me || "anon"}`).catch(() => {}); return null; }
+    return city;
   } catch {
     return null;
   }
@@ -821,7 +674,7 @@ export async function setHomeCommunity(c: Community): Promise<Community> {
   return saved;
 }
 
-/** Best guess for "where I live": the closest estate/neighbourhood, else district, else city. */
+/** Best guess for "where I live": the closest city. */
 export function suggestHomeCommunity(nearby: Community[]): Community | null {
   // Communities are cities only
   const order: CommunityTier[] = ["city"];
@@ -830,55 +683,4 @@ export function suggestHomeCommunity(nearby: Community[]): Community | null {
     if (list.length) return list[0];
   }
   return null;
-}
-
-// ---------------------------------------------------------------------------------------------
-// Tiers on the Stromers tab
-//  • Top tiers — what you can see and join first: Cities & LGAs, Districts & sub-localities,
-//    Neighbourhoods / Estates / Campuses.
-//  • Sub tiers — Streets, roads & landmarks, and Buildings & businesses — are listed inside
-//    their upline (the area they sit in) once you've joined it.
-// ---------------------------------------------------------------------------------------------
-export const TOP_TIERS: CommunityTier[] = ["city", "district", "neighbourhood"];
-export const SUB_TIERS: CommunityTier[] = ["street", "place"];
-export const isTopTier = (t: CommunityTier) => TOP_TIERS.includes(t);
-export const isSubTier = (t: CommunityTier) => SUB_TIERS.includes(t);
-
-/** How far a street or building can be from an area's centre and still count as inside it. */
-const UPLINE_RADIUS_KM: Partial<Record<CommunityTier, number>> = { neighbourhood: 2.5, district: 6, city: 20 };
-
-/** The area (top tier) a street / building belongs to — the closest, most local one that contains it. */
-export function uplineOf(child: Community, candidates: Community[]): Community | null {
-  const order: CommunityTier[] = ["neighbourhood", "district", "city"];
-  for (const t of order) {
-    const r = UPLINE_RADIUS_KM[t]!;
-    const best = candidates
-      .filter((p) => p.tier === t && p.key !== child.key)
-      .map((p) => ({ p, d: kmBetween(child, p) }))
-      .filter((x) => x.d <= r)
-      .sort((a, b) => a.d - b.d)[0];
-    if (best) return best.p;
-  }
-  return null;
-}
-
-/** Streets, landmarks, buildings and businesses inside an area. */
-export async function getSubCommunities(parent: Community, me?: Coords | null): Promise<Community[]> {
-  const radius = UPLINE_RADIUS_KM[parent.tier] ?? 3;
-  const byKey = new Map<string, Community>();
-  try {
-    await ensureSupabaseSession();
-    const { data, error } = await supabase.rpc("communities_near", { p_lat: parent.lat, p_lng: parent.lng, p_radius_km: radius, p_limit: 60 });
-    if (error) throw error;
-    ((data || []) as Community[]).filter((c) => isSubTier(c.tier)).forEach((c) => byKey.set(c.key, c));
-  } catch {}
-  // The street / building I'm at right now, if I'm inside this area
-  if (me && kmBetween(me, parent) <= radius) {
-    try {
-      const around = await getNearbyCommunities(me);
-      around.filter((c) => isSubTier(c.tier) && !byKey.has(c.key)).forEach((c) => byKey.set(c.key, c));
-    } catch {}
-  }
-  return [...byKey.values()].sort((a, b) =>
-    Number(b.is_member) - Number(a.is_member) || (b.member_count || 0) - (a.member_count || 0) || kmBetween(parent, a) - kmBetween(parent, b));
 }

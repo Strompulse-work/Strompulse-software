@@ -1,4 +1,4 @@
-// src/components/modern.tsx — shared pieces of the new StromPulse look
+// src/components/modern.tsx — shared pieces of the new Strompulse look
 // (Poppins, white cards on a light page, dark-green primary). Colours/fonts: src/theme/modern.ts
 import React from "react";
 import { TouchableOpacity, Image, Platform, StatusBar, ScrollView, Animated, Dimensions, ActivityIndicator } from "react-native";
@@ -104,7 +104,7 @@ export const ModernSidebar = ({ anim, onClose, navigation, fullName, avatar, onL
             </TouchableOpacity>
           </XStack>
         </YStack>
-        <ScrollView showsVerticalScrollIndicator={false} style={{ marginTop: -30 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40 }}>
+        <ScrollView showsVerticalScrollIndicator style={{ marginTop: -30 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40 }}>
           <TouchableOpacity activeOpacity={0.85} onPress={() => go(() => navigation.navigate("Profile"))}>
             <YStack backgroundColor={T.card} borderRadius={16} overflow="hidden" {...T.shadow}>
               <XStack alignItems="center" padding={14} gap={12}>

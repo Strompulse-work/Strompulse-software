@@ -17,6 +17,7 @@ import * as ImagePicker from "expo-image-picker";
 import { publishMyProfilePhoto } from "../utils/profilePhoto";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useTheme } from "../theme/ThemeContext";
+import { BackButton } from "../components/BackButton";
 
 const EditProfileScreen = ({ navigation, route }: any) => {
   const { theme, isDarkMode } = useTheme();
@@ -62,26 +63,24 @@ const EditProfileScreen = ({ navigation, route }: any) => {
       navigation.navigate("Profile", {
         updatedName: fullName,
         updatedImage: profileImage,
-      });
+      }, { pop: true });
     }, 800);
   };
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} backgroundColor={theme.background} />
+      <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
 
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.goBack()}>
-          <MaterialCommunityIcons name="arrow-left" size={24} color={theme.textPrimary} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>Edit Profile</Text>
         <TouchableOpacity style={styles.iconBtn}>
           <MaterialCommunityIcons name="bell" size={22} color={theme.textPrimary} />
         </TouchableOpacity>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <ScrollView showsVerticalScrollIndicator contentContainerStyle={styles.scrollContent}>
         
         {/* Avatar Section */}
         <View style={styles.avatarSection}>

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
-import { Platform, Alert, StyleSheet } from "react-native";
-import { GradientFill } from "../components/GreenGradient";
+import { Platform, Alert, StyleSheet, Modal } from "react-native";
+import TabFillIcon, { TabShape } from "../components/TabFillIcon";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { createStackNavigator } from "@react-navigation/stack";
 import { XStack, YStack, Text as TText } from "tamagui";
@@ -11,12 +11,13 @@ import * as Notifications from "expo-notifications";
 import { useNavigation } from "@react-navigation/native";
 import { useAllGridDevices } from "../hooks/useDeviceData";
 import { useUnreadNotificationCount, recordCommunityPush } from "../utils/notificationCenter";
+import { showEmergencyAlert } from "../utils/emergencyAlert";
 import { useChatUnreadTotal } from "../utils/chat";
 import { ensureSupabaseSession } from "../utils/sessionGuard";
 import { syncHomePowerSubscription } from "../utils/homePower";
 import { publishSavedProfilePhotoIfNeeded } from "../utils/profilePhoto";
 import AuthService from "../services/authService";
-import { tabBarHidden, showTabBar } from "../utils/tabBarScroll";
+import { tabBarHidden, onTabFocus } from "../utils/tabBarScroll";
 
 import AuthNavigator from "./AuthNavigator";
 
@@ -40,6 +41,8 @@ import AboutScreen from "../screens/AboutScreen";
 import RequestDeviceScreen from "../screens/RequestDeviceScreen";
 import CommunityZonesScreen from "../screens/CommunityZonesScreen";
 import LinkPhoneScreen from "../screens/LinkPhoneScreen";
+import LinkEmailScreen from "../screens/LinkEmailScreen";
+import { accountNeedsPhone } from "../utils/myIdentity";
 import LiveTrackingScreen from "../screens/LiveTrackingScreen";
 import EmergencyMapScreen from "../screens/EmergencyMapScreen";
 import EmergencyDirectionScreen from "../screens/EmergencyDirectionScreen";
@@ -75,20 +78,18 @@ import HelpSupportScreen from "../screens/HelpSupportScreen";
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
 
-// Tab item: icon with its name underneath. The active tab is a green gradient circle with a white icon.
-const TabIcon = ({ focused, Icon, label, badgeCount }: { focused: boolean; Icon: any; label: string; badgeCount?: number }) => {
+// Tab item: icon with its name underneath. The active tab's icon is filled with the green gradient.
+const TabIcon = ({ focused, Icon, shape, label, badgeCount }: { focused: boolean; Icon: any; shape: TabShape; label: string; badgeCount?: number }) => {
   const dark = useTheme().isDarkMode;
-  const idle = dark ? "#9AA39E" : "#6F7873";
+  const idle = dark ? "#D5DBD8" : "#0B0F0D";
   const formattedBadge = badgeCount && badgeCount > 99 ? "99+" : `${badgeCount}`;
   return (
     <YStack alignItems="center" justifyContent="center" width={66} height="100%" paddingTop={2}>
-      <YStack width={50} height={50} borderRadius={25} justifyContent="center" alignItems="center"
-        shadowColor={GREEN} shadowOpacity={focused ? 0.4 : 0} shadowRadius={8} shadowOffset={{ width: 0, height: 3 }}>
-        {focused && <GradientFill radius={25} />}
-        <Icon size={24} color={focused ? "#FFFFFF" : idle} weight={focused ? "fill" : "regular"} />
+      <YStack width={44} height={36} justifyContent="center" alignItems="center">
+        {focused ? <TabFillIcon shape={shape} size={29} /> : <Icon size={27} color={idle} weight="regular" />}
         {badgeCount !== undefined && badgeCount > 0 && (
           <YStack
-            position="absolute" top={0} right={-2} minWidth={17} height={17} borderRadius={9}
+            position="absolute" top={-3} right={0} minWidth={17} height={17} borderRadius={9}
             backgroundColor="#EF4444" justifyContent="center" alignItems="center" paddingHorizontal={3}
             borderWidth={2} borderColor={dark ? "#1E2220" : "#FFFFFF"}
           >
@@ -96,8 +97,8 @@ const TabIcon = ({ focused, Icon, label, badgeCount }: { focused: boolean; Icon:
           </YStack>
         )}
       </YStack>
-      <TText marginTop={3} fontSize={9} fontFamily={focused ? F.b : F.m} color={focused ? GREEN : idle}
-        numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{label}</TText>
+      <TText marginTop={4} fontSize={10.5} fontFamily={focused ? F.b : F.m} color={focused ? GREEN : idle}
+        numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</TText>
     </YStack>
   );
 };
@@ -154,7 +155,7 @@ const MainTabs = () => {
       }).catch(() => {});
     }
 
-    const openFromPush = (data: any) => {
+    const openFromPush = (data: any, body?: string | null) => {
       if (!data) return;
       const id = data.alertId || data.messageId || `${data.type}-${data.createdAt}`;
       if (handledPushIds.has(id)) return;
@@ -175,6 +176,16 @@ const MainTabs = () => {
         navigation.navigate("PostDetailScreen", { postId: data.postId });
         return;
       }
+      // Major emergency in Nigeria → the app opens with the big red banner
+      if (type === "news_emergency" && data.newsId) {
+        showEmergencyAlert({ newsId: data.newsId, title: body || "Emergency reported in Nigeria", kind: data.kind, place: data.place, at: data.createdAt, tapped: true });
+        return;
+      }
+      // A reply to my comment on a Strompulse News story → open the story
+      if (type.startsWith("news_") && data.newsId) {
+        navigation.navigate("NewsDetailScreen", { newsId: data.newsId, toComments: type === "news_comment" });
+        return;
+      }
       // "Taiwo added you to Family" → open the safety groups
       if (data.kind === "community_added") {
         navigation.navigate("CommunitiesScreen");
@@ -183,7 +194,7 @@ const MainTabs = () => {
       // Anything else about a Stromers community → its page, or the Stromers tab
       if (type.startsWith("community") || type.startsWith("post_") || type.startsWith("stromer")) {
         if (data.communityId) navigation.navigate("CommunityDetailScreen", { communityId: data.communityId, name: data.communityName });
-        else navigation.navigate("MainTabs", { screen: "Information" });
+        else navigation.navigate("MainTabs", { screen: "Information" }, { pop: true });
         return;
       }
       const mode =
@@ -192,7 +203,7 @@ const MainTabs = () => {
         : type.includes("location") ? "location"
         : null;
       if (!mode || !data.senderId) {
-        navigation.navigate("MainTabs", { screen: "Notifications" });
+        navigation.navigate("MainTabs", { screen: "Notifications" }, { pop: true });
         return;
       }
       navigation.navigate("LiveTrackingScreen", {
@@ -207,15 +218,20 @@ const MainTabs = () => {
     };
 
     Notifications.getLastNotificationResponseAsync()
-      .then((res) => { if (res) openFromPush(res.notification.request.content.data); })
+      .then((res) => { if (res) openFromPush(res.notification.request.content.data, res.notification.request.content.body); })
       .catch(() => {});
     const sub = Notifications.addNotificationResponseReceivedListener((res) => {
       recordCommunityPush(res.notification);
-      openFromPush(res.notification.request.content.data);
+      openFromPush(res.notification.request.content.data, res.notification.request.content.body);
     });
     // Every Stromers push (new post in my community, comment on my post, reply, like…) is also
     // kept in the Notifications tab, even if it was never tapped
-    const received = Notifications.addNotificationReceivedListener((n) => recordCommunityPush(n));
+    const received = Notifications.addNotificationReceivedListener((n) => {
+      recordCommunityPush(n);
+      // The app is already open → show the banner now
+      const d: any = n.request.content.data;
+      if (d?.type === "news_emergency" && d.newsId) showEmergencyAlert({ newsId: d.newsId, title: n.request.content.body || "" });
+    });
     Notifications.getPresentedNotificationsAsync()
       .then((list) => list.forEach((n) => recordCommunityPush(n)))
       .catch(() => {});
@@ -226,17 +242,17 @@ const MainTabs = () => {
     <Tab.Navigator
       initialRouteName="Electricity"
       // Switching tabs always brings the bar back
-      screenListeners={{ focus: () => showTabBar() }}
+      screenListeners={({ route }) => ({ focus: () => onTabFocus(route.name) })}
       screenOptions={{
         headerShown: false,
         tabBarShowLabel: false, 
-        // See-through floating bar (like Threads / Instagram). It slides away while scrolling down
-        // a list and comes back when scrolling up.
+        // Floating rounded bar. On Information, Notifications and Chats it
+        // slides away while scrolling down and comes back when scrolling up.
         tabBarStyle: {
           position: "absolute",
           bottom: Platform.OS === "ios" ? 30 : 18,
-          left: 16,
-          right: 16,
+          start: 16,
+          end: 16,
           backgroundColor: isDarkMode ? "rgba(24,28,26,0.78)" : "rgba(255,255,255,0.78)",
           borderRadius: 36,
           height: 80,
@@ -254,6 +270,7 @@ const MainTabs = () => {
           transform: [{ translateY: tabBarHidden.interpolate({ inputRange: [0, 1], outputRange: [0, 150] }) }],
           opacity: tabBarHidden.interpolate({ inputRange: [0, 0.8, 1], outputRange: [1, 0.4, 0] }),
         } as any,
+        tabBarIconStyle: { width: 66, height: 64 },
         tabBarItemStyle: {
           justifyContent: "center",
           alignItems: "center", 
@@ -265,29 +282,44 @@ const MainTabs = () => {
       <Tab.Screen
         name="Electricity"
         component={ElectricityScreen}
-        options={{ tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={Lightning} label="Electricity" /> }}
+        options={{ tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={Lightning} shape="lightning" label="Electricity" /> }}
       />
       <Tab.Screen
         name="Safety"
         component={SafetyScreen}
-        options={{ tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={ShieldCheck} label="Security" /> }}
+        options={{ tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={ShieldCheck} shape="shield" label="Security" /> }}
       />
       <Tab.Screen
         name="Information"
         component={CommunityHubScreen}
-        options={{ tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={Newspaper} label="Information" /> }}
+        options={{ tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={Newspaper} shape="news" label="Information" /> }}
       />
       <Tab.Screen
         name="Notifications"
         component={NotificationsScreen}
-        options={{ tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={Bell} label="Notifications" badgeCount={unreadCount} /> }}
+        options={{ tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={Bell} shape="bell" label="Notifications" badgeCount={unreadCount} /> }}
       />
       <Tab.Screen
         name="Messages"
         component={ChatListScreen}
-        options={{ tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={ChatCircleDots} label="Chats" badgeCount={unreadChats} /> }}
+        options={{ tabBarIcon: ({ focused }) => <TabIcon focused={focused} Icon={ChatCircleDots} shape="chat" label="Chats" badgeCount={unreadChats} /> }}
       />
     </Tab.Navigator>
+  );
+};
+
+/** Covers the app until an account without a phone number adds one (older and Google accounts). */
+const RequirePhone = () => {
+  const [needed, setNeeded] = React.useState(false);
+  React.useEffect(() => {
+    let alive = true;
+    accountNeedsPhone().then((n) => { if (alive) setNeeded(n); });
+    return () => { alive = false; };
+  }, []);
+  return (
+    <Modal visible={needed} animationType="slide" onRequestClose={() => {}}>
+      <LinkPhoneScreen required onDone={() => setNeeded(false)} />
+    </Modal>
   );
 };
 
@@ -297,6 +329,7 @@ const RootNavigator = ({ isSignedIn }: { isSignedIn: boolean }) => {
   }
 
   return (
+    <>
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="MainTabs" component={MainTabs} />
       {/* Profile opens from the side menu now that Messages took its tab */}
@@ -323,6 +356,7 @@ const RootNavigator = ({ isSignedIn }: { isSignedIn: boolean }) => {
       <Stack.Screen name="AboutScreen" component={AboutScreen} />
       <Stack.Screen name="RequestDeviceScreen" component={RequestDeviceScreen} />
       <Stack.Screen name="LinkPhone" component={LinkPhoneScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="LinkEmail" component={LinkEmailScreen} />
       <Stack.Screen name="PlaceDetailScreen" component={PlaceDetailScreen} />
       <Stack.Screen name="CommunityZonesScreen" component={CommunityZonesScreen} />
       <Stack.Screen name="LiveTrackingScreen" component={LiveTrackingScreen} />
@@ -338,6 +372,8 @@ const RootNavigator = ({ isSignedIn }: { isSignedIn: boolean }) => {
       <Stack.Screen name="PrivacySecurityScreen" component={PrivacySecurityScreen} />
       <Stack.Screen name="HelpSupportScreen" component={HelpSupportScreen} />
     </Stack.Navigator>
+    <RequirePhone />
+    </>
   );
 };
 

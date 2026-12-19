@@ -1,5 +1,5 @@
 // src/utils/chat.ts
-// StromPulse Chat — 1-to-1, community and group chats (Supabase, realtime).
+// Strompulse Chat — 1-to-1, community and group chats (Supabase, realtime).
 // Database setup: chat_v1.sql + chat_v2.sql. Only members of a conversation can read or send in it.
 // Messages disappear 48 hours after they are sent. Ticks: ✓ sent · ✓✓ delivered · blue ✓✓ read.
 import { useEffect, useState } from "react";
@@ -43,6 +43,8 @@ export type ChatMessage = {
   created_at: string;
   // when everyone else had read it (set by the database) — it disappears 1 hour later
   seen_at?: string | null;
+  // emoji reactions: { userId: "❤️" } (see supabase/chat_reactions.sql)
+  reactions?: Record<string, string> | null;
   // local-only states for messages still sending
   pending?: boolean;
   failed?: boolean;
@@ -123,7 +125,7 @@ export async function syncMyChatProfile(displayName: string) {
 // ---------- friendly errors ----------
 export function chatErrorMessage(e: any): string {
   const msg = String(e?.message || e || "");
-  if (/not_on_strompulse/.test(msg)) return "This number isn't on StromPulse yet, or hasn't verified their phone number.";
+  if (/not_on_strompulse/.test(msg)) return "This number isn't on Strompulse yet, or hasn't verified their phone number.";
   if (/invalid_phone/.test(msg)) return "Enter a full phone number, e.g. 08031234567.";
   if (/cannot_chat_with_self/.test(msg)) return "That's your own number.";
   if (/not_a_member/.test(msg)) return "You're no longer in this community.";
@@ -409,7 +411,7 @@ export const isExpired = (m: ChatMessage, seenLocally?: number) => {
 
 // ---------- people you can chat with ----------
 /**
- * Everyone you've interacted with on StromPulse who is on the app:
+ * Everyone you've interacted with on Strompulse who is on the app:
  * emergency contacts, community members (and community creators),
  * people who sent you alerts and people you sent alerts to.
  */
@@ -429,7 +431,7 @@ export async function getChatSuggestions(): Promise<ChatSuggestion[]> {
     if (!userId || userId === me.userId) return;
     const cur = byUser.get(userId);
     if (cur) { if (!cur.sources.includes(source)) cur.sources.push(source); }
-    else byUser.set(userId, { user_id: userId, name: name || "StromPulse user", sources: [source] });
+    else byUser.set(userId, { user_id: userId, name: name || "Strompulse user", sources: [source] });
   };
 
   // 1) Contacts saved in the app
@@ -465,7 +467,7 @@ export async function getChatSuggestions(): Promise<ChatSuggestion[]> {
     }
   } catch {}
 
-  // Which of those phone numbers are on StromPulse?
+  // Which of those phone numbers are on Strompulse?
   const phones = [...byPhone.values()].map((p) => p.phone);
   if (phones.length) {
     try {
@@ -508,6 +510,29 @@ export function subscribeToAllMessages(onMessage: (m: ChatMessage) => void) {
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_messages" }, (payload) => {
       onMessage(payload.new as ChatMessage);
     })
+    .subscribe();
+  return () => { supabase.removeChannel(channel); };
+}
+
+/** Reacts to a message with an emoji; null takes my reaction back. Returns everyone's reactions. */
+export async function reactToMessage(messageId: string, emoji: string | null): Promise<Record<string, string>> {
+  const { data, error } = await supabase.rpc("react_to_message", { p_message: messageId, p_emoji: emoji });
+  if (error) throw error;
+  return (data || {}) as Record<string, string>;
+}
+
+/** Reactions added or removed in one conversation. Returns an unsubscribe function. */
+export function subscribeToReactions(conversationId: string, onChange: (messageId: string, reactions: Record<string, string>) => void) {
+  const channel = supabase
+    .channel(`chat-reactions-${conversationId}-${Math.random().toString(36).slice(2)}`)
+    .on(
+      "postgres_changes",
+      { event: "UPDATE", schema: "public", table: "chat_messages", filter: `conversation_id=eq.${conversationId}` },
+      (payload) => {
+        const n: any = payload.new;
+        if (n?.id && n.reactions) onChange(n.id, n.reactions);
+      }
+    )
     .subscribe();
   return () => { supabase.removeChannel(channel); };
 }

@@ -11,6 +11,7 @@ import { Feather } from "@expo/vector-icons";
 import AuthService from "../services/authService";
 import { useUserDevices } from "../hooks/useDeviceData";
 import { useTheme } from "../theme/ThemeContext";
+import { BackButton } from "../components/BackButton";
 
 const EstateDetailsScreen = ({ route, navigation }: any) => {
   const { community } = route.params;
@@ -85,12 +86,7 @@ const EstateDetailsScreen = ({ route, navigation }: any) => {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          style={styles.backButton}
-        >
-          <Feather name="arrow-left" size={24} color={theme.textPrimary} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} style={styles.backButton} />
         <Text style={styles.headerTitle} numberOfLines={1}>
           {community.name.split(" ")[0]}
         </Text>
@@ -101,7 +97,7 @@ const EstateDetailsScreen = ({ route, navigation }: any) => {
 
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}
-        showsVerticalScrollIndicator={false}
+        showsVerticalScrollIndicator
       >
         <Text style={styles.estateHeroName}>{community.name}</Text>
         <Text style={styles.estateHeroSub}>

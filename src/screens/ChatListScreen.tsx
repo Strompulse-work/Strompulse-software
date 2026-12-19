@@ -1,17 +1,23 @@
 // src/screens/ChatListScreen.tsx — all my chats. Used as the "Messages" tab and as the "ChatListScreen" route.
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { StatusBar, SafeAreaView, Platform, FlatList, TouchableOpacity, TextInput, RefreshControl, ActivityIndicator } from "react-native";
+import { StatusBar, Platform, FlatList, TouchableOpacity, TextInput, RefreshControl } from "react-native";
+import { ScrollFlatList } from "../components/ScrollList";
+import { showTabBar, tabBarScrollFor } from "../utils/tabBarScroll";
+
 import { XStack, YStack, Text as TText } from "tamagui";
 import { GXStack, GYStack } from "../components/GreenGradient";
-import { Feather } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
+import TabSafeArea from "../components/TabSafeArea";
 import { useTheme } from "../theme/ThemeContext";
 import { F, useFresh, useFreshFonts } from "../theme/fresh";
 import { FreshHeader, Title, useFreshMenu } from "../components/fresh";
 import { MagnifyingGlass, X, PencilSimpleLine, ChatCircleDots, WifiSlash, BellSlash } from "phosphor-react-native";
 import { Avatar } from "../components/community/ui";
-import { tabBarOnScroll } from "../utils/tabBarScroll";
 import { ChatSummary, listChats, onChatChanged, getMyUserId, chatTimeLabel, avatarColor, DISAPPEAR_HOURS } from "../utils/chat";
+import { SkeletonList } from "../components/Skeleton";
+import { BackButton } from "../components/BackButton";
+
+const onTabScroll = tabBarScrollFor("Messages");
 
 const ChatListScreen = ({ navigation, route }: any) => {
   const { isDarkMode } = useTheme();
@@ -51,6 +57,9 @@ const ChatListScreen = ({ navigation, route }: any) => {
     await refresh();
     setRefreshing(false);
   };
+
+  // A shorter list may not scroll at all, so searching always brings the tab bar back
+  useEffect(() => { if (isTab) showTabBar(); }, [query, isTab]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -114,16 +123,12 @@ const ChatListScreen = ({ navigation, route }: any) => {
   return (
     <YStack flex={1} backgroundColor={pageBg}>
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
-      <SafeAreaView style={{ flex: 1 }}>
+      <TabSafeArea>
         {isTab ? (
           <FreshHeader onMenu={menu.open} />
         ) : (
           <XStack alignItems="center" paddingHorizontal={18} paddingTop={Platform.OS === "android" ? 16 : 6} paddingBottom={6}>
-            <TouchableOpacity onPress={() => navigation.goBack()}>
-              <YStack width={44} height={44} borderRadius={22} backgroundColor={T.card} justifyContent="center" alignItems="center" {...T.shadow}>
-                <Feather name="chevron-left" size={22} color={T.ink} />
-              </YStack>
-            </TouchableOpacity>
+            <BackButton onPress={() => navigation.goBack()} style={{ marginLeft: 2 }} />
           </XStack>
         )}
 
@@ -169,16 +174,17 @@ const ChatListScreen = ({ navigation, route }: any) => {
         )}
 
         {loading ? (
-          <YStack flex={1} justifyContent="center" alignItems="center"><ActivityIndicator color="#10BE7E" /></YStack>
+          <YStack flex={1}><SkeletonList /></YStack>
         ) : (
-          <FlatList
+          <ScrollFlatList
             data={filtered}
+            onScroll={isTab ? onTabScroll : undefined}
+            scrollEventThrottle={16}
+            scrollIndicatorInsets={{ top: 6, bottom: isTab ? 124 : 6 }}
             keyExtractor={(c) => c.id}
             renderItem={renderItem}
             contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: isTab ? 130 : 40, flexGrow: 1 }}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#10BE7E" />}
-            onScroll={isTab ? tabBarOnScroll : undefined}
-            scrollEventThrottle={16}
             keyboardShouldPersistTaps="handled"
             ListEmptyComponent={
               <YStack flex={1} alignItems="center" justifyContent="center" paddingHorizontal={30} paddingTop={60}>
@@ -187,7 +193,7 @@ const ChatListScreen = ({ navigation, route }: any) => {
                 </YStack>
                 <TText fontFamily={F.b} fontSize={17} color={theme.textPrimary} marginBottom={6}>{query ? "No matching chats" : "No chats yet"}</TText>
                 <TText fontFamily={F.r} fontSize={13} color={theme.textSecondary} textAlign="center" lineHeight={19} marginBottom={20}>
-                  Chat with your emergency contacts, community members and anyone on StromPulse.
+                  Chat with your emergency contacts, community members and anyone on Strompulse.
                 </TText>
                 {!query && (
                   <TouchableOpacity onPress={() => navigation.navigate("NewChatScreen")}>
@@ -201,7 +207,7 @@ const ChatListScreen = ({ navigation, route }: any) => {
             }
           />
         )}
-      </SafeAreaView>
+      </TabSafeArea>
       {menu.element}
     </YStack>
   );

@@ -72,6 +72,27 @@ export async function getMyIdentity(force = false): Promise<{ userId: string | n
   return memo;
 }
 
+/**
+ * Does the signed-in account definitely have no phone number? Only true when the server says so:
+ * offline or on any error it returns false, so a bad network never blocks anyone from using SOS.
+ */
+export async function accountNeedsPhone(): Promise<boolean> {
+  try {
+    const { data, error } = await supabase.auth.getUser();
+    const user = data?.user;
+    if (error || !user) return false;
+    const meta: any = user.user_metadata || {};
+    if (meta.country && meta.country !== "NG") return false; // lives abroad: a number is optional
+    if (phoneKey(user.phone || meta.phone || meta.phone_number || meta.phoneNumber)) return false;
+    const prof = await supabase.from(PROFILE_TABLE).select(PROFILE_PHONE_COLUMN).eq(PROFILE_ID_COLUMN, user.id).maybeSingle();
+    // No profiles table at all (it isn't in the database today) means there's no number there either
+    if (prof.error) return prof.error.code === "PGRST205" || prof.error.code === "42P01";
+    return !phoneKey((prof.data as any)?.[PROFILE_PHONE_COLUMN]);
+  } catch {
+    return false;
+  }
+}
+
 /** Is this alert row meant for me? (I'm a recipient, and I'm not the sender.) */
 export const isAlertForMe = (row: any, me: { userId: string | null; phoneKey: string }) => {
   if (!row || !me.phoneKey) return false;

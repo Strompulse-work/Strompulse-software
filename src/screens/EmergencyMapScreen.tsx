@@ -1,12 +1,15 @@
 import React, { useState, useEffect, useRef } from "react";
-import { StatusBar, TouchableOpacity, SafeAreaView, Platform, ActivityIndicator, ScrollView } from "react-native";
+import { StatusBar, TouchableOpacity, SafeAreaView, Platform, ScrollView } from "react-native";
+import { ScrollBox } from "../components/ScrollList";
 import { XStack, YStack, Text as TText } from "tamagui";
 import { GXStack, GYStack } from "../components/GreenGradient";
 import { Feather } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import { useTheme } from "../theme/ThemeContext";
-import MapView, { Marker, PROVIDER_GOOGLE } from "react-native-maps";
+import MapView, { Marker } from "../components/maps";
 import UserPulseMarker from "../components/UserPulseMarker";
+import { SkeletonGroup, SkeletonList, Sk } from "../components/Skeleton";
+import { BackButton } from "../components/BackButton";
 
 const GOOGLE_API_KEY = Platform.OS === "ios" ? "AIzaSyCeWigeIvMAGJ_X-qj8UqY6CoGTbzBSHfA" : "AIzaSyB76SNOlgP1dkPZXhlPPIU_650y45Cd1Mo";
 const RANK_LABELS = ["Closest", "Second closest", "Third closest"];
@@ -174,9 +177,7 @@ const EmergencyMapScreen = ({ navigation, route }: any) => {
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
       <SafeAreaView style={{ flex: 1 }}>
         <XStack alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={16}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: isDarkMode ? "#1F2622" : "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: isDarkMode ? "#252C28" : theme.divider }}>
-            <Feather name="chevron-left" size={20} color={theme.textPrimary} />
-          </TouchableOpacity>
+          <BackButton onPress={() => navigation.goBack()} style={{ marginLeft: -4 }} />
           <YStack marginLeft={16}>
             <TText fontFamily="Chirp-Heavy" fontSize={18} color={theme.textPrimary}>Nearby Help</TText>
             <TText fontFamily="Chirp-Medium" fontSize={10} color={theme.textSecondary} marginTop={2} letterSpacing={1}>HOSPITALS, PHARMACIES & POLICE</TText>
@@ -200,19 +201,18 @@ const EmergencyMapScreen = ({ navigation, route }: any) => {
 
         <YStack height={240} marginHorizontal={24} borderRadius={24} overflow="hidden" borderWidth={1} borderColor={isDarkMode ? "#252C28" : theme.divider} marginBottom={20}>
           {!coords ? (
-            <YStack flex={1} justifyContent="center" alignItems="center"><ActivityIndicator color="#10BE7E" /></YStack>
+            <SkeletonGroup><Sk h={240} r={0} /></SkeletonGroup>
           ) : (
             <MapView
               ref={mapRef}
               style={{ flex: 1 }}
-              provider={PROVIDER_GOOGLE}
               initialRegion={{ latitude: coords.lat, longitude: coords.lng, latitudeDelta: 0.08, longitudeDelta: 0.08 }}
-              showsUserLocation
               showsMyLocationButton={false}
               userInterfaceStyle={isDarkMode ? "dark" : "light"}
             >
               {visiblePlaces.map((p) => (
-                <Marker key={p.id} coordinate={{ latitude: p.lat, longitude: p.lng }} onPress={() => setSelectedId(p.id)} title={p.name}>
+                <Marker key={p.id} coordinate={{ latitude: p.lat, longitude: p.lng }} onPress={() => setSelectedId(p.id)} title={p.name}
+                  pin={{ size: selectedId === p.id ? 40 : 32, color: TYPE_STYLE[p.type as PlaceType].color, icon: TYPE_STYLE[p.type as PlaceType].icon, iconSize: 14 }}>
                   <YStack width={selectedId === p.id ? 40 : 32} height={selectedId === p.id ? 40 : 32} borderRadius={20} backgroundColor={TYPE_STYLE[p.type as PlaceType].color} justifyContent="center" alignItems="center" borderWidth={3} borderColor="#FFF">
                     <Feather name={TYPE_STYLE[p.type as PlaceType].icon} size={14} color="#FFF" />
                   </YStack>
@@ -224,12 +224,9 @@ const EmergencyMapScreen = ({ navigation, route }: any) => {
           )}
         </YStack>
 
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}>
+        <ScrollBox showsVerticalScrollIndicator contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}>
           {loading ? (
-            <YStack alignItems="center" marginTop={24}>
-              <ActivityIndicator color="#10BE7E" />
-              <TText fontFamily="Chirp-Medium" fontSize={13} color={theme.textSecondary} marginTop={12}>Finding nearest facilities...</TText>
-            </YStack>
+            <SkeletonList count={5} padding={0} />
           ) : error ? (
             <TText fontFamily="Chirp-Medium" fontSize={13} color={theme.textSecondary} textAlign="center" marginTop={24}>{error}</TText>
           ) : (
@@ -240,7 +237,7 @@ const EmergencyMapScreen = ({ navigation, route }: any) => {
               <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary} textAlign="center">Travel times are estimates. Directions shows live routing.</TText>
             </>
           )}
-        </ScrollView>
+        </ScrollBox>
       </SafeAreaView>
     </YStack>
   );

@@ -3,15 +3,18 @@ import { v4 as uuidv4 } from "uuid";
 import React, { useState, useEffect, useRef } from "react";
 import {
   Platform, StatusBar, RefreshControl, View, Animated, Keyboard,
-  TextInput, ActivityIndicator, Image, SafeAreaView, Dimensions,
+  TextInput, ActivityIndicator, Image, Dimensions,
   Modal, TouchableOpacity, ScrollView, Alert, Switch, KeyboardAvoidingView, Linking
 } from "react-native";
-import PulseRings from "../components/PulseRings";
+import { ScrollBox } from "../components/ScrollList";
+import ActionSheet, { SheetConfig } from "../components/community/ActionSheet";
+import { SkeletonHome } from "../components/Skeleton";
 import { XStack, YStack, Text as TText } from "tamagui";
 import { Feather, Ionicons } from "@expo/vector-icons";
 import Svg, { Rect, Text as SvgText, Line } from "react-native-svg";
+import TabSafeArea from "../components/TabSafeArea";
 import { useTheme } from "../theme/ThemeContext";
-import { F, useFreshFonts, useFresh, FreshTokens } from "../theme/fresh";
+import { F, useFreshFonts, useFresh } from "../theme/fresh";
 import { FreshHeader, Title, SeeAll, GlowCard, PillButton, Segmented, Pill, Radio, StatRow, Bubble, FreshSidebar } from "../components/fresh";
 import {
   MapPin, CaretDown, CaretUp, CaretRight, House, SquaresFour, ChartBar, Lightning, LightningSlash, MagnifyingGlass, X, Clock, Trash,
@@ -29,12 +32,12 @@ import { useFocusEffect } from "@react-navigation/native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import NetInfo from "@react-native-community/netinfo";
 import { notifyNotificationsChanged } from "../utils/notificationCenter";
-import { syncHomePowerSubscription } from "../utils/homePower";
+import { homeDeviceIdFor, syncHomePowerSubscription } from "../utils/homePower";
 
 const { height, width } = Dimensions.get("window");
 // The Electricity tab fits on one screen: the map takes whatever room is left above the tab bar.
 // Room kept at the bottom so nothing hides behind the floating tab bar.
-const TAB_BAR_SPACE = Platform.OS === "ios" ? 84 : 106;
+const TAB_BAR_SPACE = Platform.OS === "ios" ? 118 : 106;
 // On short screens the search-result card on the map uses a tighter layout
 const COMPACT_RESULT_CARD = height < 800;
 // A searched place further than this from every sensor is "out of Strompulse coverage"
@@ -295,18 +298,6 @@ const calculateIntervalUptime = (device: any, startMs: number, endMs: number, no
   return Math.max(0, Math.min(100, Math.round((sumOverlapMs(intervals, startMs, clampedEnd) / durationMs) * 100)));
 };
 
-const SyncNotice = ({ visible, T }: { visible: boolean; T: FreshTokens }) => {
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  useEffect(() => { Animated.timing(fadeAnim, { toValue: visible ? 1 : 0, duration: 250, useNativeDriver: true }).start(); }, [visible]);
-  if (!visible) return null;
-  return (
-    <Animated.View pointerEvents="none" style={{ position: "absolute", top: 120, alignSelf: "center", zIndex: 200, opacity: fadeAnim, backgroundColor: T.nav, paddingVertical: 11, paddingHorizontal: 18, borderRadius: 20, flexDirection: "row", alignItems: "center" }}>
-      <ActivityIndicator size="small" color={T.accent} style={{ marginRight: 10 }} />
-      <TText fontFamily={F.m} fontSize={12.5} color="#FFFFFF">Updating live power…</TText>
-    </Animated.View>
-  );
-};
-
 type Range = "Today" | "This Week" | "This Month";
 
 const ElectricityScreen = ({ navigation }: any) => {
@@ -314,7 +305,7 @@ const ElectricityScreen = ({ navigation }: any) => {
   const T = useFresh();
   const fontsReady = useFreshFonts();
 
-  // Home (your home + explore the map) · Communities (every StromPulse area in the city)
+  // Home (your home + explore the map) · Communities (every Strompulse area in the city)
   const [activeTab, setActiveTab] = useState<"map" | "areas">("map");
   const [areaSearchQuery, setAreaSearchQuery] = useState("");
   const [communityFilter, setCommunityFilter] = useState<"all" | "estate" | "campus" | "hostel">("all");
@@ -324,6 +315,7 @@ const ElectricityScreen = ({ navigation }: any) => {
   const [focusCount, setFocusCount] = useState(0);
   useFocusEffect(React.useCallback(() => { setFocusCount((n) => n + 1); }, []));
   const scrollRef = useRef<ScrollView>(null);
+  const [deviceSheet, setDeviceSheet] = useState<SheetConfig>(null);
   const searchYRef = useRef(0);
   const mapTabYRef = useRef(0);
   const [selectedCity, setSelectedCity] = useState("Ibadan");
@@ -352,7 +344,6 @@ const ElectricityScreen = ({ navigation }: any) => {
   const [isSearchingApi, setIsSearchingApi] = useState(false);
   const [sessionToken, setSessionToken] = useState(uuidv4());
 
-  const [showSyncNotice, setShowSyncNotice] = useState(true);
   const [isConnected, setIsConnected] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -370,7 +361,6 @@ const ElectricityScreen = ({ navigation }: any) => {
     setSelectedSearchItem(null);
   }, [selectedCity]);
 
-  useEffect(() => { const t = setTimeout(() => setShowSyncNotice(false), 4000); return () => clearTimeout(t); }, []);
   // 30s tick is enough for live status/charts and keeps the screen smooth
   useEffect(() => { const t = setInterval(() => setCurrentTime(Date.now()), 30000); return () => clearInterval(t); }, []);
   useEffect(() => {
@@ -448,7 +438,9 @@ const ElectricityScreen = ({ navigation }: any) => {
 
   let defaultLocStatus: any = null;
   if (defaultLocation && gridItems.length > 0) {
-    defaultLocStatus = defaultLocation.isCustom ? getNearestNode(defaultLocation.lat, defaultLocation.lng, gridItems) : gridItems.find((g) => g.id === defaultLocation.id);
+    // Same rule as the power alerts (utils/homePower): the chosen area, or the nearest one if it isn't listed
+    const homeId = homeDeviceIdFor(defaultLocation);
+    defaultLocStatus = gridItems.find((g) => g.id === homeId) || null;
   }
   const homeDevice = defaultLocStatus?.fullDeviceData || null;
 
@@ -609,8 +601,8 @@ const ElectricityScreen = ({ navigation }: any) => {
 
   if (!fontsReady || (devicesLoading && devices.length === 0)) {
     return (
-      <YStack flex={1} backgroundColor={T.page} justifyContent="center" alignItems="center">
-        <ActivityIndicator size="large" color={T.accent} />
+      <YStack flex={1} backgroundColor={T.page}>
+        <TabSafeArea><SkeletonHome /></TabSafeArea>
       </YStack>
     );
   }
@@ -641,9 +633,9 @@ const ElectricityScreen = ({ navigation }: any) => {
 
   const openHomeAnalytics = () => { setHomeModalTab("analytics"); setIsLocModalVisible(true); };
 
-  // ---------- out of coverage (place too far from any StromPulse sensor, or outside the city) ----------
+  // ---------- out of coverage (place too far from any area we cover, or outside the city) ----------
   const coverageText = (place: string) =>
-    `Hello Strompulse, I'd like electricity monitoring in my area: ${place}, ${selectedCity}. Please can I request a device?`;
+    `Hello Strompulse, I'd like to see live electricity status for my area: ${place}, ${selectedCity}. Please can you add it?`;
   const messageStrompulse = (place: string) => {
     const text = encodeURIComponent(coverageText(place));
     Linking.openURL(`whatsapp://send?phone=${STROMPULSE_WHATSAPP}&text=${text}`)
@@ -651,15 +643,40 @@ const ElectricityScreen = ({ navigation }: any) => {
       .catch(() => {});
   };
   const emailStrompulse = (place: string) =>
-    Linking.openURL(`mailto:${STROMPULSE_EMAIL}?subject=${encodeURIComponent(`Device request: ${place}`)}&body=${encodeURIComponent(coverageText(place))}`).catch(() =>
+    Linking.openURL(`mailto:${STROMPULSE_EMAIL}?subject=${encodeURIComponent(`Please add my area: ${place}`)}&body=${encodeURIComponent(coverageText(place))}`).catch(() =>
       Alert.alert("No email app", `Email us at ${STROMPULSE_EMAIL}`)
     );
+  // ---------- request a personal device (for your own home or shop) ----------
+  const DEVICE_REQUEST = "Hello Strompulse,\n\nI want to request a personal Strompulse device. Please guide me through the process.\n\nThank you.";
+  const askForDevice = () => setDeviceSheet({
+    title: "Request a personal device",
+    subtitle: "How would you like to send your request?",
+    options: [
+      {
+        label: "Email", icon: "mail", hint: STROMPULSE_EMAIL,
+        onPress: () => {
+          Linking.openURL(`mailto:${STROMPULSE_EMAIL}?subject=${encodeURIComponent("Personal device request")}&body=${encodeURIComponent(DEVICE_REQUEST)}`)
+            .catch(() => Alert.alert("No email app", `Email us at ${STROMPULSE_EMAIL}`));
+        },
+      },
+      {
+        label: "WhatsApp", icon: "message-circle", hint: "Chat with Strompulse",
+        onPress: () => {
+          const text = encodeURIComponent(DEVICE_REQUEST);
+          Linking.openURL(`whatsapp://send?phone=${STROMPULSE_WHATSAPP}&text=${text}`)
+            .catch(() => Linking.openURL(`https://wa.me/${STROMPULSE_WHATSAPP}?text=${text}`))
+            .catch(() => Alert.alert("WhatsApp not found", `Email us at ${STROMPULSE_EMAIL} instead.`));
+        },
+      },
+    ],
+  });
+
   const CoverageCard = ({ place, compact }: { place: string; compact?: boolean }) => (
     <YStack alignItems="center" paddingHorizontal={16} paddingVertical={compact ? 12 : 16}>
       <Bubble size={compact ? 38 : 44} bg={T.accentSoft}><MapPin size={compact ? 18 : 21} color={T.accentText} weight="fill" /></Bubble>
       <TText marginTop={8} fontFamily={F.b} fontSize={15} color={T.ink} textAlign="center">Out of Strompulse coverage</TText>
       <TText marginTop={3} fontFamily={F.r} fontSize={12.5} color={T.sub} textAlign="center" lineHeight={17}>
-        Message Strompulse or send an email to request a device.
+        Message or email Strompulse and ask us to add your area.
       </TText>
       <XStack marginTop={12} gap={8} justifyContent="center">
         <TouchableOpacity activeOpacity={0.85} onPress={() => messageStrompulse(place)}>
@@ -693,13 +710,12 @@ const ElectricityScreen = ({ navigation }: any) => {
   return (
     <YStack flex={1} backgroundColor={T.page}>
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
-      <SyncNotice visible={showSyncNotice} T={T} />
 
-      <SafeAreaView style={{ flex: 1 }}>
+      <TabSafeArea>
         <FreshHeader onMenu={() => toggleSidebar(true)} />
 
-        {/* Everything fits on one screen — no page scrolling. Only the communities box scrolls inside itself. */}
-        <YStack flex={1} paddingHorizontal={18} paddingBottom={TAB_BAR_SPACE}>
+        {/* City and tabs stay put. Home scrolls under them; the communities box scrolls inside itself. */}
+        <YStack flex={1} paddingHorizontal={18} paddingBottom={activeTab === "map" ? 0 : TAB_BAR_SPACE}>
           {/* City — outlined box with "SELECT YOUR CITY" sitting on the border (hidden while searching) */}
           {!isMapSearchFocused && (
             <YStack zIndex={10000} marginTop={12}>
@@ -745,17 +761,24 @@ const ElectricityScreen = ({ navigation }: any) => {
           </YStack>
 
           {activeTab === "map" && (
-            <YStack flex={1} zIndex={9000}>
+            <ScrollView
+              ref={scrollRef}
+              style={{ flex: 1, marginHorizontal: -18, marginTop: 4, zIndex: 9000 }}
+              contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 18, paddingBottom: TAB_BAR_SPACE + 10 }}
+              showsVerticalScrollIndicator
+              keyboardShouldPersistTaps="handled"
+              nestedScrollEnabled
+            >
               {/* Home — colour follows the power status. Tap anywhere → analytics; the pen → change address. */}
               {!isMapSearchFocused && (
                 <>
-                  <TText marginTop={14} marginBottom={8} fontFamily={F.b} fontSize={18} color={T.ink} letterSpacing={-0.3}>Your home address</TText>
+                  <TText marginTop={10} marginBottom={16} fontFamily={F.b} fontSize={18} color={T.ink} letterSpacing={-0.3}>Your home address</TText>
+                  <YStack>
                   {defaultLocation ? (
                     <TouchableOpacity activeOpacity={0.9} onPress={openHomeAnalytics}>
                       <GlowCard padding={14} radius={26} colors={[T.card, homeTint]} style={{ borderWidth: 1.5, borderColor: homeColor }}>
                         <XStack alignItems="center" gap={12}>
                           <View style={{ width: 52, height: 52 }}>
-                            <PulseRings size={52} color={homeColor} playKey={focusCount} />
                             <YStack width={52} height={52} borderRadius={26} backgroundColor={homeColor} justifyContent="center" alignItems="center">
                               {defaultLocStatus?.isChecking ? <ActivityIndicator color="#FFF" /> : defaultLocStatus?.isOnline ? <Lightning size={25} color="#FFF" weight="fill" /> : <LightningSlash size={25} color="#FFF" weight="fill" />}
                             </YStack>
@@ -783,12 +806,17 @@ const ElectricityScreen = ({ navigation }: any) => {
                     </TouchableOpacity>
                   ) : (
                     <TouchableOpacity activeOpacity={0.85} onPress={() => { setHomeModalTab("address"); setIsLocModalVisible(true); }}>
-                      <XStack height={58} borderRadius={22} backgroundColor={T.soft} alignItems="center" justifyContent="center" gap={10}>
+                      <XStack height={64} borderRadius={22} borderWidth={1.5} borderColor={T.accent} backgroundColor={T.card} alignItems="center" justifyContent="center" gap={10}>
                         <Plus size={21} color={T.ink} weight="bold" />
                         <TText fontFamily={F.m} fontSize={14.5} color={T.ink}>Add your home address</TText>
                       </XStack>
                     </TouchableOpacity>
                   )}
+                    {/* Sits on the card's border, like "SELECT YOUR CITY" */}
+                    <YStack position="absolute" top={-8} left={18} paddingHorizontal={7} borderRadius={5} backgroundColor={T.page} zIndex={5} pointerEvents="none" style={{ elevation: 5, shadowColor: "transparent" }}>
+                      <TText fontFamily={F.m} fontSize={11} color={T.ink} letterSpacing={0.6}>LIVE ELECTRICITY STATUS</TText>
+                    </YStack>
+                  </YStack>
 
                   {/* Explore other areas */}
                   <XStack alignItems="center" gap={8} marginTop={16} marginBottom={10}>
@@ -799,8 +827,8 @@ const ElectricityScreen = ({ navigation }: any) => {
                 </>
               )}
 
-              {/* Search + map fill the rest of the screen */}
-              <YStack flex={1} marginTop={isMapSearchFocused ? 12 : 0}>
+              {/* Search + map fill the rest of the screen (the page scrolls when there isn't room) */}
+              <YStack flexGrow={1} marginTop={isMapSearchFocused ? 12 : 0}>
                 <XStack backgroundColor={T.card} borderRadius={22} paddingHorizontal={16} height={48} alignItems="center" borderWidth={1.5} borderColor={isMapSearchFocused ? T.accent : T.line} {...T.shadow}>
                   <MagnifyingGlass size={18} color={isMapSearchFocused ? T.accentText : T.sub} weight="bold" />
                   <TextInput
@@ -823,7 +851,7 @@ const ElectricityScreen = ({ navigation }: any) => {
                 </XStack>
 
                 {/* Live map — double-tap it (or the expand button) to see the whole city full screen */}
-                <YStack flex={1} marginTop={10} borderRadius={26} overflow="hidden" backgroundColor={T.card} {...T.shadow}>
+                <YStack flexGrow={1} height={260} marginTop={10} borderRadius={26} overflow="hidden" backgroundColor={T.card} {...T.shadow}>
                   <CustomMapView
                     showCoverage={!searchCardVisible}
                     region={mapRegion}
@@ -849,7 +877,7 @@ const ElectricityScreen = ({ navigation }: any) => {
                         <Bubble size={32} bg={T.soft}><X size={15} color={T.ink} weight="bold" /></Bubble>
                       </TouchableOpacity>
                       {/* Scrolls if the map is short, so the buttons are never cut off */}
-                      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }} showsVerticalScrollIndicator={false}>
+                      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }} showsVerticalScrollIndicator>
                         <CoverageCard place={selectedSearchItem.displayTitle} compact={COMPACT_RESULT_CARD} />
                       </ScrollView>
                     </YStack>
@@ -917,7 +945,7 @@ const ElectricityScreen = ({ navigation }: any) => {
                 {/* Results drop down over the map, right under the search bar */}
                 {showSearchDropdown && (
                   <YStack position="absolute" top={54} left={0} right={0} zIndex={500} backgroundColor={T.card} borderRadius={22} maxHeight={300} overflow="hidden" borderWidth={1} borderColor={T.line} {...T.shadow}>
-                    <ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled>
+                    <ScrollBox scrollIndicatorInsets={{ top: 14, bottom: 14 }} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
                       {mapSearchQuery.length === 0 && recentMapSearch ? (
                         <YStack paddingHorizontal={14}>
                           <TText paddingTop={12} paddingBottom={4} fontSize={12} fontFamily={F.m} color={T.sub}>Recent search</TText>
@@ -961,11 +989,30 @@ const ElectricityScreen = ({ navigation }: any) => {
                           </TouchableOpacity>
                         ))
                       )}
-                    </ScrollView>
+                    </ScrollBox>
                   </YStack>
                 )}
               </YStack>
-            </YStack>
+
+              {/* Request a personal device */}
+              {!isMapSearchFocused && (
+                <TouchableOpacity activeOpacity={0.88} onPress={askForDevice} style={{ marginTop: 14 }} accessibilityRole="button" accessibilityLabel="Request a personal device">
+                  <XStack backgroundColor={T.card} borderRadius={24} borderWidth={1.5} borderColor={T.line} padding={12} alignItems="center" gap={14} {...T.shadow}>
+                    <YStack width={54} height={72} borderRadius={14} backgroundColor="#FFFFFF" overflow="hidden" alignItems="center" justifyContent="center">
+                      <Image source={require("../../assets/images/stromdevice.png")} style={{ width: 54, height: 72 }} resizeMode="contain" />
+                    </YStack>
+                    <YStack flex={1}>
+                      <TText fontFamily={F.b} fontSize={16.5} color={T.ink} letterSpacing={-0.3}>Request a personal device</TText>
+                      <TText marginTop={2} fontFamily={F.r} fontSize={12.5} color={T.sub} lineHeight={17}>Get one for your own home or shop</TText>
+                    </YStack>
+                    <YStack width={42} height={42} borderRadius={21} justifyContent="center" alignItems="center">
+                      <GradientFill radius={21} />
+                      <ArrowRight size={19} color="#FFFFFF" weight="bold" />
+                    </YStack>
+                  </XStack>
+                </TouchableOpacity>
+              )}
+            </ScrollView>
           )}
 
           {activeTab === "areas" && (
@@ -1006,7 +1053,7 @@ const ElectricityScreen = ({ navigation }: any) => {
                       {communityFilter === "all" ? `No communities found in ${selectedCity}.` : `No ${COMMUNITY_FILTERS.find((f) => f.key === communityFilter)?.label.toLowerCase()} covered in ${selectedCity} yet.`}
                     </TText>
                   ) : (
-                    <ScrollView style={{ flexGrow: 0 }} showsVerticalScrollIndicator={false} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+                    <ScrollBox style={{ flexGrow: 0 }} scrollIndicatorInsets={{ top: 14, bottom: 14 }} showsVerticalScrollIndicator persistentScrollbar nestedScrollEnabled keyboardShouldPersistTaps="handled">
                       {communityList.map((item, idx) => {
                         const color = statusColor(item);
                         const big = item.isChecking ? "…" : item.outOfCoverage ? "N/A" : item.isOnline ? "ON" : "OFF";
@@ -1029,14 +1076,16 @@ const ElectricityScreen = ({ navigation }: any) => {
                           </TouchableOpacity>
                         );
                       })}
-                    </ScrollView>
+                    </ScrollBox>
                   )}
                 </YStack>
               </YStack>
             </YStack>
           )}
         </YStack>
-      </SafeAreaView>
+      </TabSafeArea>
+
+      <ActionSheet config={deviceSheet} onClose={() => setDeviceSheet(null)} />
 
       {/* ---------- FULL-SCREEN MAP (double-tap the map) ---------- */}
       <Modal visible={isFullMapVisible} animationType="fade" statusBarTranslucent onRequestClose={() => setIsFullMapVisible(false)}>
@@ -1045,7 +1094,7 @@ const ElectricityScreen = ({ navigation }: any) => {
             showCoverage
             region={mapRegion}
             minZoomLevel={10}
-            // Drag only — no zooming in on where the sensors are (same as the small map)
+            // Drag only — no zooming in (same as the small map)
             zoomEnabled={false}
             scrollEnabled
             mapBoundaries={CITY_DATA[selectedCity]}
@@ -1094,7 +1143,7 @@ const ElectricityScreen = ({ navigation }: any) => {
             </YStack>
 
             {homeModalTab === "analytics" && defaultLocation && defaultLocStatus ? (
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 18, paddingBottom: 40 }}>
+              <ScrollView showsVerticalScrollIndicator contentContainerStyle={{ padding: 18, paddingBottom: 40 }}>
                 {/* Same as the area screen: status & vote, Today / This week / Streak, charts, prediction */}
                 <ZoneAnalytics areaId={defaultLocStatus.id} areaName={defaultLocStatus.name} showRegister={false} />
               </ScrollView>
@@ -1113,7 +1162,7 @@ const ElectricityScreen = ({ navigation }: any) => {
                   </XStack>
                 </YStack>
 
-                <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 20 }}>
+                <ScrollBox style={{ flex: 1 }} showsVerticalScrollIndicator keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 20 }}>
                   {locSearchQuery.trim().length > 2 && !isLocSearching && locSearchResults.length === 0 && (
                     <TText marginTop={16} fontFamily={F.r} fontSize={13} color={T.sub} textAlign="center">No street or road in {selectedCity} matches “{locSearchQuery.trim()}”.</TText>
                   )}
@@ -1139,7 +1188,7 @@ const ElectricityScreen = ({ navigation }: any) => {
                     </YStack>
                   )}
 
-                  <Title size={17} top={18}>StromPulse coverage areas</Title>
+                  <Title size={17} top={18}>Strompulse coverage areas</Title>
                   <YStack backgroundColor={T.card} borderRadius={24} paddingHorizontal={14} {...T.shadow}>
                     {(() => {
                       const list = cityGridItems.filter((i) => i.name.toLowerCase().includes(locSearchQuery.toLowerCase()));
@@ -1158,7 +1207,7 @@ const ElectricityScreen = ({ navigation }: any) => {
                       });
                     })()}
                   </YStack>
-                </ScrollView>
+                </ScrollBox>
 
                 {/* Pinned button */}
                 <YStack paddingHorizontal={18} paddingTop={10} paddingBottom={Platform.OS === "ios" ? 34 : 18} backgroundColor={T.page}>

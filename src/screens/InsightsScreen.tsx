@@ -66,12 +66,12 @@ const InsightsScreen: React.FC = () => {
   return (
     <ScrollView
       style={styles.container}
-      showsVerticalScrollIndicator={false}
+      showsVerticalScrollIndicator
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.success} />
       }
     >
-      <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} backgroundColor={theme.background} />
+      <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
 
       <View style={styles.headerContainer}>
         <Text style={styles.headerTitle}>Power Insights</Text>

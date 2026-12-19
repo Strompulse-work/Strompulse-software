@@ -10,11 +10,11 @@ import { Feather } from "@expo/vector-icons";
 import {
   Community, Coords, Post, PostCategory, FeedSort, CATEGORIES, ensureCommunity, getCommunity, joinCommunity, leaveCommunity,
   setCommunityAlerts, loadFeed, getMyCoords, onCommunitiesChanged, communityErrorMessage, distanceLabel, compactCount, TIER_LABEL,
-  isTopTier,
 } from "../utils/communities";
-import SubCommunities from "../components/community/SubCommunities";
+import { SkeletonCards, SkeletonFeed } from "../components/Skeleton";
 import { useCColors, GREEN, CommunityIcon, Chip, ComposeFab, EmptyState, Skyline } from "../components/community/ui";
 import PostCard, { usePostActions, usePostSync } from "../components/community/PostCard";
+import { BackButton } from "../components/BackButton";
 
 const PAGE = 15;
 const SORTS: { id: FeedSort; label: string; icon: string }[] = [
@@ -138,7 +138,7 @@ const CommunityDetailScreen = ({ navigation, route }: any) => {
               { label: comm.notify_alerts ? "Turn off post notifications" : "Turn on post notifications", icon: comm.notify_alerts ? "bell-off" : "bell", hint: comm.notify_alerts ? "You get a notification for every new post here" : "You won't be notified about new posts here", onPress: toggleAlerts },
             ]
           : []),
-        { label: "Invite people", icon: "user-plus", hint: "Share this community", onPress: () => Share.share({ message: `Join the ${comm.name} community on StromPulse to discuss electricity, security and safety in the area.` }).catch(() => {}) },
+        { label: "Invite people", icon: "user-plus", hint: "Share this community", onPress: () => Share.share({ message: `Join the ${comm.name} community on Strompulse — what's happening in the city, power, security and safety. Get the app: https://strompulse.com/?community=${id}` }).catch(() => {}) },
         { label: "STROMER guidelines", icon: "book-open", onPress: () => navigation.navigate("StromerGuidelinesScreen") },
         ...(comm.is_member ? [{ label: "Leave community", icon: "log-out", destructive: true, onPress: onLeave }] : []),
       ],
@@ -186,18 +186,15 @@ const CommunityDetailScreen = ({ navigation, route }: any) => {
           </TText>
           <XStack alignItems="center" gap={6} marginTop={8}>
             <YStack backgroundColor={c.soft} paddingHorizontal={8} paddingVertical={3} borderRadius={8}>
-              <TText fontFamily="Chirp-Bold" fontSize={10} color={c.sub}>{TIER_LABEL[comm.tier]}</TText>
+              <TText fontFamily="Chirp-Bold" fontSize={10} color={c.sub}>{comm.region || TIER_LABEL[comm.tier]}</TText>
             </YStack>
             {!!comm.country && <TText fontFamily="Chirp-Medium" fontSize={11} color={c.sub} numberOfLines={1} flex={1}>{[comm.city !== comm.name ? comm.city : null, comm.country].filter(Boolean).join(", ")}</TText>}
           </XStack>
           <TText fontFamily="Chirp-Medium" fontSize={12.5} color={c.text} marginTop={10} lineHeight={18}>
-            A community for people in and around {comm.name} to discuss electricity, security and neighbourhood safety.
+            A community for people in and around {comm.name} to talk about what's happening: electricity, security, safety and everything else.
           </TText>
         </YStack>
       </YStack>
-
-      {/* Streets & buildings live under their area once you've joined it */}
-      {comm.is_member && isTopTier(comm.tier) && <SubCommunities parent={comm} me={coords} navigation={navigation} />}
 
       {comm.is_member ? (
         <>
@@ -219,7 +216,7 @@ const CommunityDetailScreen = ({ navigation, route }: any) => {
               <YStack flex={1}>
                 <XStack alignItems="center" gap={5} marginBottom={3}>
                   <Feather name="bookmark" size={11} color={GREEN} />
-                  <TText fontFamily="Chirp-Bold" fontSize={10.5} color={GREEN}>Pinned by STROMPULSE</TText>
+                  <TText fontFamily="Chirp-Bold" fontSize={10.5} color={GREEN}>Pinned by Strompulse</TText>
                 </XStack>
                 <TText fontFamily="Chirp-Heavy" fontSize={14} color={c.text}>{comm.name} Community Guidelines</TText>
                 <TText fontFamily="Chirp-Medium" fontSize={12} color={c.sub} marginTop={2}>Read this before posting. Keep discussions respectful, relevant and helpful.</TText>
@@ -235,7 +232,7 @@ const CommunityDetailScreen = ({ navigation, route }: any) => {
           </YStack>
           <TText fontFamily="Chirp-Heavy" fontSize={16} color={c.text} textAlign="center">Join to see what's happening</TText>
           <TText fontFamily="Chirp-Medium" fontSize={13} color={c.sub} textAlign="center" marginTop={4} lineHeight={19}>
-            {comm.post_count ? `${comm.post_count} post${comm.post_count === 1 ? "" : "s"} about` : "Posts about"} electricity, security and safety in {comm.name} are visible to members. Joining is free.{isTopTier(comm.tier) ? " Once you join, you'll also see its streets, landmarks, buildings and businesses." : ""}
+            {comm.post_count ? `${comm.post_count} post${comm.post_count === 1 ? "" : "s"}` : "Posts"} in {comm.name} are visible to members. Joining is free.
           </TText>
           <TouchableOpacity onPress={onJoin} disabled={busy} style={{ marginTop: 16, alignSelf: "stretch" }}>
             <GXStack backgroundColor={GREEN} borderRadius={14} paddingVertical={13} justifyContent="center" alignItems="center" gap={8}>
@@ -253,9 +250,7 @@ const CommunityDetailScreen = ({ navigation, route }: any) => {
       <StatusBar barStyle={c.isDarkMode ? "light-content" : "dark-content"} />
       <SafeAreaView style={{ flex: 1 }}>
         <XStack alignItems="center" paddingHorizontal={16} paddingTop={Platform.OS === "android" ? 18 : 6} paddingBottom={10}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: c.cardBg, borderRadius: 12, borderWidth: 1, borderColor: c.divider }}>
-            <Feather name="chevron-left" size={20} color={c.text} />
-          </TouchableOpacity>
+          <BackButton onPress={() => navigation.goBack()} style={{ marginLeft: 4 }} />
           <TText flex={1} fontFamily="Chirp-Heavy" fontSize={16} color={c.text} numberOfLines={1} marginHorizontal={12}>{title}</TText>
           <TouchableOpacity onPress={openMenu} disabled={!comm} style={{ padding: 8, backgroundColor: c.cardBg, borderRadius: 12, borderWidth: 1, borderColor: c.divider }}>
             <Feather name="more-horizontal" size={20} color={c.text} />
@@ -263,7 +258,7 @@ const CommunityDetailScreen = ({ navigation, route }: any) => {
         </XStack>
 
         {loading ? (
-          <ActivityIndicator color={GREEN} style={{ marginTop: 40 }} />
+          <YStack><SkeletonCards count={1} height={210} /><SkeletonFeed count={2} /></YStack>
         ) : error && !comm ? (
           <EmptyState icon="wifi-off" title="Couldn't open this community" body={error} action="Try again" onAction={() => { setLoading(true); load(); }} />
         ) : (
@@ -278,7 +273,7 @@ const CommunityDetailScreen = ({ navigation, route }: any) => {
             )}
             ListEmptyComponent={
               comm?.is_member ? (
-                feedLoading ? <ActivityIndicator color={GREEN} style={{ marginTop: 20 }} /> : (
+                feedLoading ? <SkeletonFeed count={2} /> : (
                   <EmptyState icon="edit-3" title={category ? "No posts in this category yet" : "No posts yet"} body={`Start the conversation in ${comm.name}.`} action="Create a post" onAction={() => navigation.navigate("CreatePostScreen", { communityId: id })} />
                 )
               ) : null
@@ -288,7 +283,7 @@ const CommunityDetailScreen = ({ navigation, route }: any) => {
             onEndReachedThreshold={0.4}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={GREEN} colors={[GREEN]} />}
             contentContainerStyle={{ paddingBottom: 120 }}
-            showsVerticalScrollIndicator={false}
+            showsVerticalScrollIndicator
           />
         )}
       </SafeAreaView>

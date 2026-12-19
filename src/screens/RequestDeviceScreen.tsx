@@ -14,10 +14,11 @@ import {
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useTheme } from "../theme/ThemeContext";
+import { BackButton } from "../components/BackButton";
 
 const RequestDeviceScreen = ({ navigation }: any) => {
-  const { theme, isDarkMode, isStromer } = useTheme();
-  const styles = getStyles(theme, isDarkMode, isStromer);
+  const { theme, isDarkMode } = useTheme();
+  const styles = getStyles(theme, isDarkMode);
 
   // Forced Green Action Color
   const solidActionBg = "#10BE7E";
@@ -34,7 +35,7 @@ const RequestDeviceScreen = ({ navigation }: any) => {
     { icon: "flash", title: "Restoration Notifications", desc: "Get alerted the moment electricity comes back." },
     { icon: "chart-bar", title: "Daily Usage History", desc: "Track hours of power received per day or week." },
     { icon: "currency-usd", title: "Cost Estimator", desc: "Estimate spending based on real uptime data." },
-    { icon: "earth", title: "Monitor From Anywhere", desc: "Check all your nodes remotely without phone calls." },
+    { icon: "earth", title: "Monitor From Anywhere", desc: "Check your own places remotely without phone calls." },
     { icon: "power-plug", title: "Zero Installation", desc: "Plug into any socket and connect in 60 seconds." },
   ];
 
@@ -49,20 +50,20 @@ const RequestDeviceScreen = ({ navigation }: any) => {
 
   const handleRequestNode = () => {
     Alert.alert(
-      "Request Node",
+      "Request a personal device",
       "How would you like to contact us?",
       [
         {
           text: "WhatsApp",
           onPress: () => {
-            Linking.openURL(`whatsapp://send?phone=2348136334468&text=${encodeURIComponent("Hello Strompulse,\n\nI want to request a personal hardware node and become a Stromer. Please guide me through the process.")}`)
-              .catch(() => Alert.alert("WhatsApp not found", "Please install WhatsApp to complete your node request."));
+            Linking.openURL(`whatsapp://send?phone=2348136334468&text=${encodeURIComponent("Hello Strompulse,\n\nI want to request a personal Strompulse device and become a Stromer. Please guide me through the process.")}`)
+              .catch(() => Alert.alert("WhatsApp not found", "Please install WhatsApp to complete your request."));
           }
         },
         {
           text: "Email",
           onPress: () => {
-            Linking.openURL(`mailto:strompulse.de@gmail.com?subject=Request for Strompulse Node&body=${encodeURIComponent("Hello Strompulse,\n\nI want to request a personal hardware node and become a Stromer. Please guide me through the process.\n\nThank you.")}`)
+            Linking.openURL(`mailto:strompulse.de@gmail.com?subject=Personal device request&body=${encodeURIComponent("Hello Strompulse,\n\nI want to request a personal Strompulse device and become a Stromer. Please guide me through the process.\n\nThank you.")}`)
               .catch(() => Alert.alert("Email App not found", "Could not open your default email client."));
           }
         },
@@ -73,19 +74,19 @@ const RequestDeviceScreen = ({ navigation }: any) => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} backgroundColor="transparent" translucent />
+      <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
       
-      {/* 1. Floating Top Header */}
-      <SafeAreaView style={styles.floatingHeader}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <MaterialCommunityIcons name="arrow-left" size={22} color={theme.textPrimary} />
-        </TouchableOpacity>
+      {/* 1. Top header: stays above the page, so the back button is always easy to see */}
+      <SafeAreaView>
+        <View style={styles.header}>
+          <BackButton onPress={() => navigation.goBack()} />
+        </View>
       </SafeAreaView>
 
       {/* 2. The Scrollable Bottom Sheet */}
       <ScrollView 
-        showsVerticalScrollIndicator={false} 
-        contentContainerStyle={{ flexGrow: 1, paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight || 24 : 80 }}
+        showsVerticalScrollIndicator 
+        contentContainerStyle={{ flexGrow: 1 }}
         bounces={false}
       >
 
@@ -142,7 +143,7 @@ const RequestDeviceScreen = ({ navigation }: any) => {
           </View>
 
           {/* Why Get a Node (Grouped Features List Style) */}
-          <Text style={styles.sectionTravelHeader}>Hardware Capabilities</Text>
+          <Text style={styles.sectionTravelHeader}>What You Get</Text>
           <View style={styles.listContainer}>
             {features.map((item, index) => (
               <View 
@@ -179,7 +180,7 @@ const RequestDeviceScreen = ({ navigation }: any) => {
       {/* Sticky Bottom CTA */}
       <View style={styles.footer}>
         <TouchableOpacity activeOpacity={0.8} onPress={handleRequestNode} style={[styles.footerBtn, { backgroundColor: solidActionBg }]}>
-          <Text style={[styles.footerBtnText, { color: solidActionIcon }]}>Request Node • ₦50,000</Text>
+          <Text style={[styles.footerBtnText, { color: solidActionIcon }]}>Request Device • ₦50,000</Text>
           <MaterialCommunityIcons name="arrow-right" size={18} color={solidActionIcon} style={{ marginLeft: 8 }} />
         </TouchableOpacity>
       </View>
@@ -187,35 +188,16 @@ const RequestDeviceScreen = ({ navigation }: any) => {
   );
 };
 
-const getStyles = (theme: any, isDarkMode: boolean, isStromer = false) => StyleSheet.create({
+const getStyles = (theme: any, isDarkMode: boolean) => StyleSheet.create({
   container: { 
     flex: 1, 
-    backgroundColor: isDarkMode ? "#0E110F" : isStromer ? theme.pageBg : "#1E293B",
+    backgroundColor: isDarkMode ? "#0E110F" : theme.pageBg,
   },
-  floatingHeader: {
-    position: "absolute",
-    top: Platform.OS === 'android' ? StatusBar.currentHeight : 20,
-    left: 20,
-    right: 20,
-    zIndex: 10,
+  header: {
     flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  backButton: { 
-    width: 42, 
-    height: 42, 
-    borderRadius: 21, 
-    backgroundColor: isDarkMode ? "rgba(18,26,22,0.85)" : "#FFFFFF", 
-    borderWidth: 1, 
-    borderColor: isDarkMode ? "#252C28" : theme.divider, 
-    justifyContent: "center", 
-    alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    elevation: 5,
-    marginTop: 20
+    paddingHorizontal: 20,
+    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight || 20 : 10,
+    paddingBottom: 10,
   },
   
   sheetContent: {

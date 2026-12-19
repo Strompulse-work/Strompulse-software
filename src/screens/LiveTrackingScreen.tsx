@@ -6,18 +6,19 @@
 //                      with the address, how long ago, directions and call-for-help buttons.
 //  • mode "location" → a scheduled / one-off shared location (blue pin).
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { StatusBar, TouchableOpacity, SafeAreaView, Platform, ActivityIndicator, Linking, Alert, ScrollView } from "react-native";
+import { StatusBar, TouchableOpacity, SafeAreaView, Platform, Linking, Alert, ScrollView } from "react-native";
 import { XStack, YStack, Text as TText } from "tamagui";
 import { Feather } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import * as Clipboard from "expo-clipboard";
 import { useTheme } from "../theme/ThemeContext";
 import { supabase } from "../config/supabase";
-import MapView, { Marker, Polyline, Circle, PROVIDER_GOOGLE } from "react-native-maps";
-import UserPulseMarker from "../components/UserPulseMarker";
+import MapView, { Marker, Polyline, Circle } from "../components/maps";
 import { messageUser } from "../utils/chat";
 import { DEFAULT_SECURITY_SETTINGS, loadSecuritySettings, googleMapsLink } from "../utils/securityConfig";
 import { getMyIdentity, recipientsInclude } from "../utils/myIdentity";
+import { SkeletonGroup, Sk } from "../components/Skeleton";
+import { BackButton } from "../components/BackButton";
 
 type Mode = "journey" | "sos" | "location";
 type Pt = { latitude: number; longitude: number };
@@ -234,9 +235,7 @@ const LiveTrackingScreen = ({ navigation, route }: any) => {
         <XStack alignItems="center" paddingHorizontal={20} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={14}
           backgroundColor={mode === "sos" ? (isDarkMode ? "rgba(239,68,68,0.10)" : "#FEECEC") : "transparent"}
           borderBottomWidth={mode === "sos" ? 1 : 0} borderBottomColor={isDarkMode ? "rgba(239,68,68,0.35)" : "#F8B4B4"}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: cardBg, borderRadius: 12, borderWidth: 1, borderColor: isDarkMode ? "#252C28" : theme.divider }}>
-            <Feather name="chevron-left" size={20} color={theme.textPrimary} />
-          </TouchableOpacity>
+          <BackButton onPress={() => navigation.goBack()} />
           <YStack marginLeft={14} flex={1}>
             <XStack alignItems="center" gap={6}>
               {mode === "sos" && <Feather name="alert-triangle" size={16} color={t.color} />}
@@ -261,7 +260,7 @@ const LiveTrackingScreen = ({ navigation, route }: any) => {
         <YStack flex={1}>
           {loading && !hasLocation ? (
             <YStack flex={1} justifyContent="center" alignItems="center">
-              <ActivityIndicator size="large" color={t.color} />
+              <SkeletonGroup style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}><Sk r={0} style={{ height: "100%" }} /></SkeletonGroup>
               <TText fontFamily="Chirp-Medium" fontSize={13} color={theme.textSecondary} marginTop={12}>
                 {mode === "journey" ? "Connecting to live journey..." : "Finding location..."}
               </TText>
@@ -287,7 +286,6 @@ const LiveTrackingScreen = ({ navigation, route }: any) => {
             <MapView
               ref={mapRef}
               style={{ flex: 1 }}
-              provider={PROVIDER_GOOGLE}
               initialRegion={{ latitude: lat!, longitude: lng!, latitudeDelta: mode === "journey" ? 0.05 : 0.012, longitudeDelta: mode === "journey" ? 0.05 : 0.012 }}
               userInterfaceStyle={isDarkMode ? "dark" : "light"}
               showsUserLocation
@@ -306,7 +304,8 @@ const LiveTrackingScreen = ({ navigation, route }: any) => {
               ))}
               {mode === "sos" && isLive && trail.length > 1 && <Polyline coordinates={trail} strokeColor="#DC2626" strokeWidth={4} />}
 
-              <Marker coordinate={{ latitude: lat!, longitude: lng! }} title={senderName} description={address || undefined} anchor={{ x: 0.5, y: 0.5 }}>
+              <Marker coordinate={{ latitude: lat!, longitude: lng! }} title={senderName} description={address || undefined} anchor={{ x: 0.5, y: 0.5 }}
+                pin={mode === "sos" ? { size: 44, color: "#DC2626", icon: "alert-triangle" } : { size: 38, color: markerColor, text: String(senderName).charAt(0).toUpperCase() }}>
                 {mode === "sos" ? (
                   <YStack width={44} height={44} borderRadius={22} backgroundColor="#DC2626" justifyContent="center" alignItems="center" borderWidth={3} borderColor="#FFF">
                     <Feather name="alert-triangle" size={18} color="#FFF" />
@@ -319,14 +318,13 @@ const LiveTrackingScreen = ({ navigation, route }: any) => {
               </Marker>
 
               {hasDest && (
-                <Marker coordinate={{ latitude: row.dest_lat, longitude: row.dest_lng }} title={row.dest_name || "Destination"}>
+                <Marker coordinate={{ latitude: row.dest_lat, longitude: row.dest_lng }} title={row.dest_name || "Destination"} pin={{ size: 30, color: "#111827", icon: "flag" }}>
                   <YStack width={30} height={30} borderRadius={15} backgroundColor="#111827" justifyContent="center" alignItems="center" borderWidth={3} borderColor="#FFF">
                     <Feather name="flag" size={12} color="#FFF" />
                   </YStack>
                 </Marker>
               )}
               {/* My position: green radar pulse for the first 5 seconds */}
-              {myCoords && <UserPulseMarker coordinate={{ latitude: myCoords.lat, longitude: myCoords.lng }} />}
             </MapView>
           )}
 

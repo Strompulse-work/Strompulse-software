@@ -5,7 +5,7 @@
  */
 
 import React, { useEffect, useState, useRef } from "react";
-import { Text, TextInput, useColorScheme, Platform } from "react-native";
+import { Text, TextInput, useColorScheme, Platform, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { NavigationContainer, createNavigationContainerRef } from "@react-navigation/native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -34,8 +34,9 @@ import { ThemeProvider } from "./src/theme/ThemeContext";
 import RealtimeService from "./src/services/realtimeService";
 import RootNavigator from "./src/navigation/RootNavigator";
 import { Colors } from "./src/styles/theme";
-import CustomSplashScreen from "./src/screens/CustomSplashScreen";
+import CustomSplashScreen, { SPLASH_MS } from "./src/screens/CustomSplashScreen";
 import FloatingChatButton from "./src/components/FloatingChatButton";
+import EmergencyBanner from "./src/components/EmergencyBanner";
 import { clearChatIdentity } from "./src/utils/chat";
 
 // Lets the floating chat button navigate and know which screen is showing
@@ -46,13 +47,13 @@ SplashScreen.preventAutoHideAsync();
 // 2. Configure foreground notification presentation
 Notifications.setNotificationHandler({
   handleNotification: async (notification) => {
-    // While the app is open, chat messages show StromPulse's own banner (FloatingChatButton),
+    // While the app is open, chat messages show Strompulse's own banner (FloatingChatButton),
     // so skip the system banner to avoid showing the same message twice.
     const data: any = notification?.request?.content?.data || {};
     if (data.type === "chat") {
       return { shouldShowAlert: false, shouldShowBanner: false, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false } as any;
     }
-    return { shouldShowAlert: true, shouldPlaySound: true, shouldSetBadge: true, shouldShowBanner: true } as any;
+    return { shouldShowAlert: true, shouldPlaySound: true, shouldSetBadge: true, shouldShowBanner: true, shouldShowList: true } as any;
   },
 });
 
@@ -135,6 +136,7 @@ export default function App() {
   // Sign-up / reset-password steps after the SMS code keep the login screens open until finished
   const onboarding = useOnboardingPending();
   const [isLoading, setIsLoading] = useState(true);
+  const [splashGone, setSplashGone] = useState(false);
 
   const [currentRoute, setCurrentRoute] = useState<string | undefined>();
   const notificationListener = useRef<any>(null);
@@ -198,8 +200,8 @@ export default function App() {
 
         const [isAuthenticated] = await Promise.all([
           AuthService.isAuthenticated(),
-          // Long enough for the splash animation (logo + "Welcome to Strompulse" + pulse line ≈ 3.1 s) to finish and settle
-          new Promise((resolve) => setTimeout(resolve, 3600)),
+          // Let the logo finish drawing before the app opens
+          new Promise((resolve) => setTimeout(resolve, SPLASH_MS)),
         ]);
 
         setIsSignedIn(isAuthenticated);
@@ -258,11 +260,7 @@ export default function App() {
     return null;
   }
 
-  if (isLoading) {
-    return <CustomSplashScreen />;
-  }
-
-  return (
+  const app = (
     <TamaguiProvider config={tamaguiConfig} defaultTheme={colorScheme === "dark" ? "dark" : "light"}>
       <ThemeProvider>
         <GestureHandlerRootView style={{ flex: 1 }}>
@@ -293,11 +291,21 @@ export default function App() {
           >
             <RootNavigator isSignedIn={isSignedIn && !onboarding} />
           </NavigationContainer>
+          {/* Live emergency in Nigeria — shown when people enter the app */}
+          {isSignedIn && !onboarding && <EmergencyBanner navigationRef={navigationRef} currentRoute={currentRoute} />}
           {/* Floating chat — over every screen once signed in */}
           {isSignedIn && !onboarding && <FloatingChatButton navigationRef={navigationRef} currentRoute={currentRoute} />}
-          <StatusBar style="light" backgroundColor={Colors.primary} />
+          <StatusBar style="light" />
         </GestureHandlerRootView>
       </ThemeProvider>
     </TamaguiProvider>
+  );
+
+  // The opening screen lifts away over the app
+  return (
+    <View style={{ flex: 1, backgroundColor: "#0B3D2A" }}>
+      {!isLoading && app}
+      {!splashGone && <CustomSplashScreen leaving={!isLoading} onGone={() => setSplashGone(true)} />}
+    </View>
   );
 }

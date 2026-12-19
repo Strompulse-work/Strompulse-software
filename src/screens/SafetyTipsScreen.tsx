@@ -5,6 +5,7 @@ import { Feather } from "@expo/vector-icons";
 import { useTheme } from "../theme/ThemeContext";
 import { useFocusEffect } from "@react-navigation/native";
 import { getSmsSosQuota, SmsQuota, SMS_SOS_MONTHLY_LIMIT } from "../utils/securityConfig";
+import { BackButton } from "../components/BackButton";
 
 const SafetyTipsScreen = ({ navigation }: any) => {
   const { theme, isDarkMode } = useTheme();
@@ -19,8 +20,8 @@ const SafetyTipsScreen = ({ navigation }: any) => {
       title: "HOW SOS IS DELIVERED",
       tips: [
         { title: "Tap SOS once — 5 seconds to cancel", desc: "Tap the SOS button and a 5-second countdown starts. Tap Cancel if it was a mistake; otherwise your alert is sent automatically.", icon: "alert-triangle", color: "#EF4444" },
-        { title: "Online SOS — in-app & WhatsApp", desc: "With internet, your emergency contacts (and any community set to receive SOS) get an instant StromPulse alert with your live location, and WhatsApp opens with your message ready.", icon: "wifi", color: "#10BE7E" },
-        { title: "Offline SOS — SMS", desc: "With no internet, SOS is sent by SMS. You need mobile network signal, but not data.", icon: "wifi-off", color: "#3B82F6" },
+        { title: "Online SOS — in-app & SMS", desc: "With internet, your emergency contacts (and any community set to receive SOS) get an instant Strompulse alert with your live location. We also text up to 10 Nigerian numbers for you. WhatsApp is coming soon.", icon: "wifi", color: "#10BE7E" },
+        { title: "Offline SOS — SMS", desc: "With no internet, your phone's SMS app opens with your SOS ready: press send. You need mobile network signal, but not data.", icon: "wifi-off", color: "#3B82F6" },
         { title: `SMS limit: ${SMS_SOS_MONTHLY_LIMIT} per month`, desc: `You can send up to ${SMS_SOS_MONTHLY_LIMIT} SMS SOS alerts each month. It resets on the 1st. You have ${quota.remaining} of ${quota.limit} left this month.`, icon: "message-square", color: "#F59E0B" },
       ],
     },
@@ -51,16 +52,14 @@ const SafetyTipsScreen = ({ navigation }: any) => {
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
       <SafeAreaView style={{ flex: 1 }}>
         <XStack alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={24}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: isDarkMode ? "#1F2622" : "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: isDarkMode ? "#252C28" : "#E2E8F0" }}>
-            <Feather name="chevron-left" size={20} color={theme.textPrimary} />
-          </TouchableOpacity>
+          <BackButton onPress={() => navigation.goBack()} style={{ marginLeft: -4 }} />
           <YStack marginLeft={16}>
             <TText fontFamily="Chirp-Heavy" fontSize={18} color={theme.textPrimary}>Safety Tips</TText>
             <TText fontFamily="Chirp-Medium" fontSize={10} color={theme.textSecondary} marginTop={2} letterSpacing={1}>STAY SAFER WHEREVER YOU GO</TText>
           </YStack>
         </XStack>
 
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}>
+        <ScrollView showsVerticalScrollIndicator contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}>
           {sections.map((section) => (
             <YStack key={section.title} marginBottom={28}>
               <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textSecondary} letterSpacing={1.5} marginBottom={12} marginLeft={4}>{section.title}</TText>

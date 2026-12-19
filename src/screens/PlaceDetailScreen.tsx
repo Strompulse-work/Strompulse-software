@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform } from "
 import { GradientFill } from "../components/GreenGradient";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useTheme } from "../theme/ThemeContext";
+import { BackButton } from "../components/BackButton";
 
 const PlaceDetailScreen = ({ route, navigation }: any) => {
   const { theme } = useTheme();
@@ -14,12 +15,10 @@ const PlaceDetailScreen = ({ route, navigation }: any) => {
 
   return (
     <View style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <ScrollView showsVerticalScrollIndicator contentContainerStyle={styles.scrollContent}>
         {/* Header Actions */}
         <View style={styles.header}>
-          <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.goBack()}>
-            <MaterialCommunityIcons name="chevron-left" size={24} color={theme.textPrimary} />
-          </TouchableOpacity>
+          <BackButton onPress={() => navigation.goBack()} />
           <TouchableOpacity style={styles.iconBtn}>
             <MaterialCommunityIcons name="heart-outline" size={24} color={theme.textPrimary} />
           </TouchableOpacity>

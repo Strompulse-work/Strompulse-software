@@ -3,7 +3,7 @@
 // If Google can't return a route, falls back to an estimate from straight-line distance so the user always gets an ETA.
 import { Platform } from "react-native";
 
-const GOOGLE_API_KEY = Platform.OS === "ios" ? "AIzaSyCeWigeIvMAGJ_X-qj8UqY6CoGTbzBSHfA" : "AIzaSyB76SNOlgP1dkPZXhlPPIU_650y45Cd1Mo";
+export const GOOGLE_API_KEY = Platform.OS === "ios" ? "AIzaSyCeWigeIvMAGJ_X-qj8UqY6CoGTbzBSHfA" : "AIzaSyB76SNOlgP1dkPZXhlPPIU_650y45Cd1Mo";
 const FALLBACK_SPEED_KMH = 25;   // typical Nigerian city driving speed incl. traffic
 const ROAD_FACTOR = 1.35;        // roads are ~35% longer than a straight line
 

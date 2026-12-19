@@ -22,6 +22,7 @@ import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { MaterialIcons } from "@expo/vector-icons";
 import { AuthStackParamList } from "../navigation/AuthNavigator";
 import AuthService from "../services/authService";
+import { BackButton } from "../components/BackButton";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "Verify">;
 
@@ -72,8 +73,6 @@ const VerifyScreen: React.FC<Props> = ({ route, navigation }) => {
     <View style={styles.container}>
       <StatusBar
         barStyle="dark-content"
-        backgroundColor="transparent"
-        translucent
       />
 
       <SafeAreaView style={styles.safeArea}>
@@ -83,17 +82,7 @@ const VerifyScreen: React.FC<Props> = ({ route, navigation }) => {
         >
           {/* UPDATED HEADER: Houses back button and the logo */}
           <View style={styles.header}>
-            <TouchableOpacity
-              onPress={() => navigation.goBack()}
-              style={styles.backButton}
-              hitSlop={{ top: 15, bottom: 15, left: 15, right: 15 }}
-            >
-              <MaterialIcons
-                name="arrow-back-ios"
-                size={20}
-                color={THEME.textPrimary}
-              />
-            </TouchableOpacity>
+            <BackButton onPress={() => navigation.goBack()} color={THEME.textPrimary} style={{ marginLeft: -4 }} />
 
             <Image 
               source={require("../../assets/images/strompulselogo.png")} 
@@ -167,15 +156,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24, 
     paddingTop: Platform.OS === "ios" ? 10 : 30, 
     paddingBottom: 10 
-  },
-  backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: THEME.inputBg,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingLeft: 6,
   },
   headerLogo: {
     width: 44, 

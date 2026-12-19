@@ -5,6 +5,7 @@ import {
   StatusBar, SafeAreaView, Platform, ScrollView, TouchableOpacity, TextInput, ActivityIndicator,
   Alert, Modal, KeyboardAvoidingView, Share,
 } from "react-native";
+import { ScrollBox } from "../components/ScrollList";
 import { XStack, YStack, Text as TText } from "tamagui";
 import { GXStack, GYStack } from "../components/GreenGradient";
 import { Feather } from "@expo/vector-icons";
@@ -15,6 +16,8 @@ import {
 } from "../utils/chat";
 import { SafetyGroup } from "../utils/safetyGroups";
 import { Avatar } from "../components/community/ui";
+import { SkeletonList } from "../components/Skeleton";
+import { BackButton } from "../components/BackButton";
 
 const digits = (s: string) => s.replace(/\D/g, "");
 
@@ -93,11 +96,11 @@ const NewChatScreen = ({ navigation, route }: any) => {
       goToChat(await openDirectChatByPhone(typedNumber));
     } catch (e: any) {
       if (/not_on_strompulse/.test(String(e?.message))) {
-        Alert.alert("Not on StromPulse yet", `${typedNumber} isn't on StromPulse, or hasn't verified their phone number. Invite them?`, [
+        Alert.alert("Not on Strompulse yet", `${typedNumber} isn't on Strompulse, or hasn't verified their phone number. Invite them?`, [
           { text: "Cancel", style: "cancel" },
           {
             text: "Invite",
-            onPress: () => Share.share({ message: "Join me on StromPulse — live power updates, journey sharing and SOS for Ibadan. Download it at strompulse.com" }).catch(() => {}),
+            onPress: () => Share.share({ message: "Join me on Strompulse — live power updates, journey sharing and SOS for Ibadan. Download it at strompulse.com" }).catch(() => {}),
           },
         ]);
       } else {
@@ -160,9 +163,7 @@ const NewChatScreen = ({ navigation, route }: any) => {
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
       <SafeAreaView style={{ flex: 1 }}>
         <XStack alignItems="center" paddingHorizontal={20} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={14}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: cardBg, borderRadius: 12, borderWidth: 1, borderColor: divider }}>
-            <Feather name="chevron-left" size={20} color={theme.textPrimary} />
-          </TouchableOpacity>
+          <BackButton onPress={() => navigation.goBack()} />
           <YStack marginLeft={14} flex={1}>
             <TText fontFamily="Chirp-Heavy" fontSize={20} color={theme.textPrimary}>
               {addToConversationId ? "Add people" : groupMode ? "New group" : "New chat"}
@@ -191,7 +192,7 @@ const NewChatScreen = ({ navigation, route }: any) => {
           {query.length > 0 && <TouchableOpacity onPress={() => setQuery("")}><Feather name="x" size={16} color={theme.textSecondary} /></TouchableOpacity>}
         </XStack>
 
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: groupMode ? 120 : 40 }}>
+        <ScrollBox keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: groupMode ? 120 : 40 }}>
           {/* Chat with a typed number */}
           {!groupMode && typedNumber && (
             <TouchableOpacity onPress={openNumber} disabled={busy === "number"}>
@@ -201,7 +202,7 @@ const NewChatScreen = ({ navigation, route }: any) => {
                 </YStack>
                 <YStack flex={1}>
                   <TText fontFamily="Chirp-Heavy" fontSize={14} color={theme.textPrimary}>Chat with {typedNumber}</TText>
-                  <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary}>Works if they're on StromPulse</TText>
+                  <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary}>Works if they're on Strompulse</TText>
                 </YStack>
                 {busy === "number" ? <ActivityIndicator color="#10BE7E" /> : <Feather name="arrow-right" size={18} color="#10BE7E" />}
               </XStack>
@@ -225,7 +226,7 @@ const NewChatScreen = ({ navigation, route }: any) => {
           )}
 
           {loading ? (
-            <YStack paddingVertical={40} alignItems="center"><ActivityIndicator color="#10BE7E" /></YStack>
+            <SkeletonList padding={0} />
           ) : (
             <>
               {/* Communities */}
@@ -257,7 +258,7 @@ const NewChatScreen = ({ navigation, route }: any) => {
                 <YStack backgroundColor={cardBg} borderRadius={18} borderWidth={1} borderColor={divider} borderStyle="dashed" padding={18} alignItems="center">
                   <TText fontFamily="Chirp-Heavy" fontSize={14} color={theme.textPrimary} marginBottom={4}>{q ? "No one matches" : "No one here yet"}</TText>
                   <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary} textAlign="center" lineHeight={18}>
-                    Your emergency contacts, community members and people you've shared alerts with appear here once they're on StromPulse.{!groupMode ? " You can also type any phone number above." : ""}
+                    Your emergency contacts, community members and people you've shared alerts with appear here once they're on Strompulse.{!groupMode ? " You can also type any phone number above." : ""}
                   </TText>
                 </YStack>
               ) : (
@@ -298,7 +299,7 @@ const NewChatScreen = ({ navigation, route }: any) => {
               )}
             </>
           )}
-        </ScrollView>
+        </ScrollBox>
 
         {/* Group: continue button */}
         {groupMode && (

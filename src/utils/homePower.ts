@@ -1,4 +1,4 @@
-// src/utils/homePower.ts — which StromPulse device covers the home address pinned on the
+// src/utils/homePower.ts — which Strompulse device covers the home address pinned on the
 // Electricity tab. Electricity notifications (outages / restorations) are only shown for that
 // device: the app is used everywhere, but devices only exist in some areas, so nobody should get
 // alerts about places they didn't choose. No pinned home → no electricity notifications.

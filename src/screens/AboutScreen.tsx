@@ -13,6 +13,7 @@ import {
 import { MaterialCommunityIcons, Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useTheme } from "../theme/ThemeContext";
+import { BackButton } from "../components/BackButton";
 
 const AboutScreen = ({ navigation }: any) => {
   const { theme, isDarkMode } = useTheme();
@@ -61,7 +62,7 @@ const AboutScreen = ({ navigation }: any) => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+      <StatusBar barStyle="light-content" />
 
       {/* Sweeping Gradient Header */}
       <LinearGradient 
@@ -72,14 +73,12 @@ const AboutScreen = ({ navigation }: any) => {
       <SafeAreaView style={styles.safeArea}>
         {/* Floating Top Navigation */}
         <View style={styles.topNav}>
-          <TouchableOpacity style={styles.navBtn} onPress={() => navigation.goBack()}>
-            <MaterialCommunityIcons name="arrow-left" size={24} color="#FFF" />
-          </TouchableOpacity>
+          <BackButton onPress={() => navigation.goBack()} color="#FFF" />
           <Text style={styles.navTitle}>App Info</Text>
           <View style={styles.navSpacer} />
         </View>
 
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+        <ScrollView showsVerticalScrollIndicator contentContainerStyle={styles.scrollContent}>
           
           {/* Main Hero Logo Card */}
           <View style={styles.heroCard}>
@@ -166,21 +165,13 @@ const getStyles = (theme: any, isDarkMode: boolean) =>
       paddingTop: Platform.OS === 'android' ? 20 : 10,
       marginBottom: 24,
     },
-    navBtn: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
-      backgroundColor: "rgba(255,255,255,0.2)",
-      justifyContent: "center",
-      alignItems: "center",
-    },
     navTitle: {
       fontSize: 18,
       fontFamily: "SoraTitle-Bold",
       color: "#FFFFFF",
     },
     navSpacer: {
-      width: 44,
+      width: 40,
     },
 
     scrollContent: { 

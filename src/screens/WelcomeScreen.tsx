@@ -1,7 +1,7 @@
 /**
  * Welcome Screen
- * Clean white background with centered logo, left-aligned typography,
- * and a single wide button to match the new mockup.
+ * Green waves with the logo on top; the words and button rise on white below.
+ * The waves flow on into the sign-up and login screens.
  */
 
 import React from "react";
@@ -10,13 +10,13 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
-  SafeAreaView,
   StatusBar,
-  Image,
   Platform,
 } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
+import LogoMark from "../components/brand/LogoMark";
+import { Rise, W, WaveEdge, Waves } from "../components/brand/Waves";
 import { AuthStackParamList } from "../navigation/AuthNavigator";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "Welcome">;
@@ -48,33 +48,35 @@ const WelcomeScreen: React.FC<Props> = ({ navigation }) => {
   return (
     <View style={styles.container}>
       <StatusBar
-        barStyle="dark-content" // Dark icons for the white background
-        backgroundColor="transparent"
-        translucent
+        barStyle="light-content"
       />
 
-      <SafeAreaView style={styles.safeArea}>
-        {/* CENTER SECTION: Sized-down Logo */}
+      <View style={styles.safeArea}>
         <View style={styles.logoContainer}>
-          <Image
-            source={require("../../assets/images/strompulselogo.png")} // Make sure the image is in this folder!
-            style={styles.logo}
-          />
+          <Waves pose="welcome" />
+          <Rise delay={350} style={{ alignItems: "center" }}>
+            <LogoMark height={116} pulseColor={W.mint} />
+            <Text style={styles.brand}>Strompulse</Text>
+          </Rise>
+          <WaveEdge height={64} />
         </View>
 
         {/* BOTTOM SECTION: Left-aligned text & button */}
         <View style={styles.bottomSection}>
-          <Text style={styles.subTextLight}>Everything in</Text>
-          <Text style={styles.subTextBold}>Your City, Live</Text>
-          <View style={styles.features}>
+          <Rise delay={450}>
+            <Text style={styles.subTextLight}>Everything in</Text>
+            <Text style={styles.subTextBold}>Your City, Live</Text>
+          </Rise>
+          <Rise delay={450} order={2} style={styles.features}>
             {FEATURES.map((f) => (
               <View key={f.label} style={styles.featurePill}>
                 <Feather name={f.icon} size={14} color={THEME.success} />
                 <Text style={styles.featureText}>{f.label}</Text>
               </View>
             ))}
-          </View>
+          </Rise>
 
+          <Rise delay={450} order={4} style={{ width: "100%" }}>
           <TouchableOpacity
             style={styles.primaryButton}
             onPress={handleGetStarted}
@@ -89,8 +91,9 @@ const WelcomeScreen: React.FC<Props> = ({ navigation }) => {
               Already have an account? <Text style={{ fontFamily: "Sora_700Bold" }}>Log in</Text>
             </Text>
           </TouchableOpacity>
+          </Rise>
         </View>
-      </SafeAreaView>
+      </View>
     </View>
   );
 };
@@ -112,11 +115,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-  logo: {
-    width: 180, // Restricts the size so it is not overwhelmingly large
-    height: 180,
-    resizeMode: "contain",
-  },
+  brand: { fontFamily: "SoraTitle-Bold", fontSize: 24, color: "#FFFFFF", marginTop: 14 },
   bottomSection: {
     paddingHorizontal: 32,
     paddingBottom: Platform.OS === "ios" ? 40 : 32, 
@@ -136,7 +135,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
   },
   primaryButton: {
-    backgroundColor: THEME.success,
+    backgroundColor: W.deep, // the deep green of the opening animation
     width: "100%",
     paddingVertical: 18,
     borderRadius: 16, 
@@ -144,7 +143,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginBottom: 20,
     // Subtle shadow for the button
-    shadowColor: THEME.success,
+    shadowColor: W.deep,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,

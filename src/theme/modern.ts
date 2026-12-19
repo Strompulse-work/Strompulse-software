@@ -1,4 +1,4 @@
-// src/theme/modern.ts — the new StromPulse look (DM Sans + green, card-based UI)
+// src/theme/modern.ts — the new Strompulse look (DM Sans + green, card-based UI)
 // Used by redesigned screens. Install once:  npx expo install @expo-google-fonts/dm-sans expo-font
 import {
   useFonts, DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold,
@@ -24,7 +24,7 @@ export const usePoppins = useAppFonts;
 
 /**
  * Colours for the new design. Where the reference UI uses charcoal/ash,
- * StromPulse uses green (primary) and a pale green-ash (tint).
+ * Strompulse uses green (primary) and a pale green-ash (tint).
  */
 export const useModernTokens = () => {
   const { theme, isDarkMode, isStromer } = useTheme() as any;
@@ -38,7 +38,7 @@ export const useModernTokens = () => {
     tint: isDarkMode ? "#1C2A23" : "#E5F1EA",        // replaces the reference's light ash fills
     primary: isDarkMode ? "#1C9A6E" : "#1E6B50",      // replaces the reference's charcoal buttons
     primarySoft: isDarkMode ? "rgba(28,154,110,0.22)" : "rgba(30,107,80,0.08)",
-    accent: "#10BE7E",                                // StromPulse green (status / highlights)
+    accent: "#10BE7E",                                // Strompulse green (status / highlights)
     danger: "#EF4444",
     warn: "#F59E0B",
     shadow: isDarkMode

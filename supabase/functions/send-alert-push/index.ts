@@ -1,10 +1,19 @@
 // supabase/functions/send-alert-push/index.ts
-// Triggered by a Database Webhook on INSERT into public.alerts.
+// Triggered by a database trigger on INSERT into public.alerts (supabase/alert_push_secret.sql).
 // Sends an Expo push notification ONLY to the people listed in alerts.recipient_phones
 // (matched against their verified phone number), never to the sender, never to anyone else.
 //
 // Deploy:  npx supabase functions deploy send-alert-push
 import { createClient } from "npm:@supabase/supabase-js@2";
+
+// The new secret key (Settings → API Keys); falls back to the old service_role key until that's turned off
+const serverKey = (): string => {
+  try {
+    const key = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}").default;
+    if (key) return key;
+  } catch { /* use the old key */ }
+  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+};
 
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 
@@ -12,8 +21,22 @@ const stripLinks = (s: string) => (s || "").replace(/\s*https?:\/\/\S+/g, "").re
 
 const channelFor = (type: string) => (type === "emergency" ? "sos" : "default");
 
+// Only our own database trigger may call this: it sends the password kept in the private table
+// watcher_config (see supabase/alert_push_secret.sql)
+let expected = "";
+
 Deno.serve(async (req) => {
   try {
+    const supabase = createClient(Deno.env.get("SUPABASE_URL")!, serverKey());
+    if (!expected) {
+      const { data, error } = await supabase.from("watcher_config").select("value").eq("key", "ALERT_PUSH_SECRET").maybeSingle();
+      if (error) throw error;
+      expected = String(data?.value ?? "").trim();
+    }
+    if (!expected || req.headers.get("x-webhook-secret") !== expected) {
+      return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401, headers: { "Content-Type": "application/json" } });
+    }
+
     const payload = await req.json();
     const record = payload?.record ?? payload;
     if (!record?.id) return new Response(JSON.stringify({ skipped: "no record" }), { status: 200 });
@@ -25,7 +48,6 @@ Deno.serve(async (req) => {
       : [];
     if (phones.length === 0) return new Response(JSON.stringify({ sent: 0, reason: "no recipients" }), { status: 200 });
 
-    const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const { data: targets, error } = await supabase.rpc("push_targets", { p_phones: phones, p_sender: record.user_id ?? null });
     if (error) throw error;
 
@@ -39,7 +61,7 @@ Deno.serve(async (req) => {
       sound: "default",
       priority: "high",
       channelId: channelFor(type),
-      title: record.title || "StromPulse",
+      title: record.title || "Strompulse",
       body: stripLinks(record.message).slice(0, 178),
       data: {
         alertId: record.id,

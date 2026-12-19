@@ -1,15 +1,17 @@
 /**
  * Log in — phone number (or email) + password, like every standard app.
  *   • "Forgot password?" → reset it with a code sent to your phone or email
- *   • "Log in with a code instead" → no password needed, we text you a code
- *   • Continue with Google (for accounts created with Google)
+ *   • "Log in with a code instead" → no password needed, we send you a code
+ *   • Continue with Google, and Continue with Apple on iPhone
  */
-import React, { useState } from "react";
-import { View, Text, TouchableOpacity, Alert, ActivityIndicator } from "react-native";
+import React, { useEffect, useState } from "react";
+import { View, Text, TouchableOpacity, BackHandler } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { AntDesign } from "@expo/vector-icons";
 import { AuthStackParamList } from "../navigation/AuthNavigator";
 import AuthService from "../services/authService";
+import { useSmsCodes } from "../utils/smsCodes";
+import { guessCountry } from "../utils/guessCountry";
+import SocialButtons from "../components/auth/SocialButtons";
 import {
   A, AuthScreen, Label, Field, PhoneField, CodeInput, ResendTimer, PrimaryButton, TextButton, ErrorText,
   validNgPhone, prettyPhone,
@@ -19,17 +21,24 @@ type Props = NativeStackScreenProps<AuthStackParamList, "Login">;
 type Mode = "phone" | "email";
 
 const LoginScreen: React.FC<Props> = ({ navigation }) => {
-  const [mode, setMode] = useState<Mode>("phone");
+  const smsOn = useSmsCodes();
+  const [mode, setMode] = useState<Mode>(() => (guessCountry() === "NG" ? "phone" : "email"));
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
-  const [googleBusy, setGoogleBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Code login
   const [codeStep, setCodeStep] = useState(false);
   const [code, setCode] = useState("");
   const [sentAt, setSentAt] = useState(0);
+
+  // Phone's back button on the code step returns to the log-in form
+  useEffect(() => {
+    if (!codeStep) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => { setCodeStep(false); setError(null); return true; });
+    return () => sub.remove();
+  }, [codeStep]);
 
   const identifier = mode === "phone" ? phone : email;
   const identifierOk = mode === "phone" ? validNgPhone(phone) : AuthService.isEmail(email);
@@ -44,43 +53,40 @@ const LoginScreen: React.FC<Props> = ({ navigation }) => {
     // On success the app opens by itself
   };
 
+  const requestCode = () => (mode === "email" ? AuthService.sendEmailCode(email) : AuthService.sendPhoneCode(phone, { create: false }));
+
   const sendLoginCode = async () => {
-    if (!validNgPhone(phone)) { setMode("phone"); setError("Enter your phone number first, then tap \"Log in with a code\"."); return; }
+    if (!identifierOk) { setError(`Enter your ${mode === "phone" ? "phone number" : "email"} first, then tap "Log in with a code".`); return; }
     setBusy(true); setError(null);
-    const res = await AuthService.sendPhoneCode(phone, { create: false });
+    const res = await requestCode();
     setBusy(false);
     if (!res.success) { setError(res.error || "Couldn't send the code."); return; }
     setCode(""); setSentAt(Date.now()); setCodeStep(true);
   };
 
   const verifyLoginCode = async (value = code) => {
-    if (value.length !== 6) return;
+    if (value.length !== 6 || busy) return;
     setBusy(true); setError(null);
-    const res = await AuthService.verifyPhoneCode(phone, value);
+    const res = mode === "email" ? await AuthService.verifyEmailCode(email, value) : await AuthService.verifyPhoneCode(phone, value);
     setBusy(false);
-    if (!res.success) setError(res.error || "That code didn't work.");
-  };
-
-  const google = async () => {
-    setGoogleBusy(true);
-    try {
-      const res = await AuthService.loginWithGoogle();
-      if (!res.success && res.error !== "Google sign-in was cancelled.") Alert.alert("Google sign-in", res.error || "Couldn't connect to Google.");
-    } finally {
-      setGoogleBusy(false);
+    if (!res.success) {
+      setError(res.error || "That code didn't work.");
+      if (!/internet/i.test(res.error || "")) setCode("");
     }
   };
 
   if (codeStep) {
     return (
-      <AuthScreen onBack={() => { setCodeStep(false); setError(null); }} title="Enter the code" subtitle={`We sent a 6-digit code by SMS to ${prettyPhone(phone)}.`}>
+      <AuthScreen onBack={() => { setCodeStep(false); setError(null); }} title="Enter the code" subtitle={mode === "email" ? `We emailed a 6-digit code to ${email.trim()}. Check your spam folder too.` : `We sent a 6-digit code by SMS to ${prettyPhone(phone)}.`}>
         <CodeInput value={code} onChange={(v) => { setCode(v); setError(null); }} onComplete={verifyLoginCode} error={!!error} />
         <ErrorText>{error}</ErrorText>
         <PrimaryButton title="Log in" onPress={() => verifyLoginCode()} loading={busy} disabled={code.length !== 6} />
         <View style={{ marginTop: 18 }}>
-          <ResendTimer resetKey={sentAt} onResend={async () => {
-            const r = await AuthService.sendPhoneCode(phone, { create: false });
+          <ResendTimer seconds={60} resetKey={sentAt} onResend={async () => {
+            setError(null);
+            const r = await requestCode();
             if (!r.success) setError(r.error || "Couldn't resend the code.");
+            return r.success;
           }} />
         </View>
       </AuthScreen>
@@ -89,6 +95,7 @@ const LoginScreen: React.FC<Props> = ({ navigation }) => {
 
   return (
     <AuthScreen
+      pose="login"
       onBack={() => navigation.goBack()}
       title="Welcome back"
       subtitle="Log in to see live power, safety alerts and your communities."
@@ -128,23 +135,11 @@ const LoginScreen: React.FC<Props> = ({ navigation }) => {
       </View>
       <ErrorText>{error}</ErrorText>
       <PrimaryButton title="Log in" onPress={login} loading={busy && !codeStep} disabled={!identifier.trim() || !password} />
-      {mode === "phone" && <TextButton title="Log in with a code instead" onPress={sendLoginCode} />}
+      {mode === "email" || smsOn
+        ? <TextButton title="Log in with a code instead" onPress={sendLoginCode} />
+        : <TextButton title="Log in with an email code" onPress={() => { setMode("email"); setError(null); }} />}
 
-      <View style={{ flexDirection: "row", alignItems: "center", marginVertical: 14 }}>
-        <View style={{ flex: 1, height: 1, backgroundColor: A.line }} />
-        <Text style={{ fontFamily: "DMSans_500Medium", fontSize: 12, color: A.sub, marginHorizontal: 12 }}>or</Text>
-        <View style={{ flex: 1, height: 1, backgroundColor: A.line }} />
-      </View>
-      <TouchableOpacity onPress={google} disabled={googleBusy} activeOpacity={0.85}>
-        <View style={{ height: 54, borderRadius: 27, borderWidth: 1.5, borderColor: A.line, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 }}>
-          {googleBusy ? <ActivityIndicator color={A.ink} /> : (
-            <>
-              <AntDesign name="google" size={18} color="#EA4335" />
-              <Text style={{ fontFamily: "DMSans_700Bold", fontSize: 15, color: A.ink }}>Continue with Google</Text>
-            </>
-          )}
-        </View>
-      </TouchableOpacity>
+      <SocialButtons />
     </AuthScreen>
   );
 };

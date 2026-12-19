@@ -189,7 +189,7 @@ export const FreshSidebar = ({ anim, onClose, navigation, fullName, avatar, onLo
     <YStack position="absolute" top={0} left={0} right={0} bottom={0} zIndex={99999}>
       <TouchableOpacity style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)" }} activeOpacity={1} onPress={onClose} />
       <Animated.View style={{ position: "absolute", top: 0, bottom: 0, right: 0, width: width * 0.84, backgroundColor: T.page, borderTopLeftRadius: 30, borderBottomLeftRadius: 30, overflow: "hidden", transform: [{ translateX: anim }] }}>
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 18, paddingTop: Platform.OS === "android" ? (StatusBar.currentHeight || 24) + 12 : 58, paddingBottom: 40 }}>
+        <ScrollView showsVerticalScrollIndicator contentContainerStyle={{ paddingHorizontal: 18, paddingTop: Platform.OS === "android" ? (StatusBar.currentHeight || 24) + 12 : 58, paddingBottom: 40 }}>
           <XStack alignItems="center" justifyContent="space-between" marginBottom={18}>
             <TText fontFamily={F.b} fontSize={28} color={T.ink} letterSpacing={-0.5}>Menu</TText>
             <TouchableOpacity onPress={onClose}>

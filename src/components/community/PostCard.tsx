@@ -3,11 +3,12 @@
 import React, { useEffect, useState } from "react";
 import { TouchableOpacity, Image, Alert, Dimensions } from "react-native";
 import { XStack, YStack, Text as TText } from "tamagui";
-import { Play, VideoCamera, UsersThree, DotsThree, Heart, ChatCircle, PaperPlaneTilt, EnvelopeSimple, BookmarkSimple, Lightning, SealCheck, ArrowSquareOut } from "phosphor-react-native";
+import { Play, VideoCamera, UsersThree, DotsThree, Heart, ChatCircle, PaperPlaneTilt, EnvelopeSimple, BookmarkSimple, Lightning, SealCheck, Repeat } from "phosphor-react-native";
 import { NewsItem, toggleNewsLike, toggleNewsSave } from "../../utils/news";
+import { toggleRepost } from "../../utils/reposts";
 import {
   Post, PostMedia, toggleLike, toggleSave, deletePost, editPost, blockUser, emitPostChanged,
-  communityErrorMessage, timeAgo, compactCount, TIER_LABEL, onPostChanged,
+  communityErrorMessage, timeAgo, compactCount, onPostChanged,
 } from "../../utils/communities";
 import { openDirectChat, chatErrorMessage } from "../../utils/chat";
 import { useCColors, Avatar, CategoryPill, TagPill } from "./ui";
@@ -49,6 +50,8 @@ export function usePostActions(navigation: any) {
       Alert.alert("Couldn't save", communityErrorMessage(e));
     }
   };
+
+  const repost = (p: Post) => { toggleRepost({ post: p }).catch((e) => Alert.alert("Couldn't repost", communityErrorMessage(e))); };
 
   const openProfile = (userId: string, name: string) => navigation.navigate("UserProfileScreen", { userId, name });
 
@@ -108,6 +111,7 @@ export function usePostActions(navigation: any) {
       subtitle: `${p.author_name} · ${p.community_name}`,
       options: p.is_mine
         ? [
+            { label: p.reposted_by_me ? "Undo repost" : "Repost", icon: "repeat", onPress: () => repost(p) },
             { label: "Edit post", icon: "edit-2", onPress: () => navigation.navigate("CreatePostScreen", { editPost: p }) },
             { label: p.comments_enabled ? "Turn off comments" : "Turn on comments", icon: p.comments_enabled ? "message-square" : "message-circle", onPress: () => toggleComments(p) },
             { label: "Share", icon: "send", onPress: () => setSharePost(p) },
@@ -115,6 +119,7 @@ export function usePostActions(navigation: any) {
           ]
         : [
             { label: p.saved_by_me ? "Remove from saved" : "Save post", icon: "bookmark", onPress: () => save(p) },
+            { label: p.reposted_by_me ? "Undo repost" : "Repost", icon: "repeat", onPress: () => repost(p) },
             { label: "Share", icon: "send", onPress: () => setSharePost(p) },
             { label: `Message ${first}`, icon: "message-circle", hint: "Ask them about this post privately", onPress: () => messageUser(p.author_id, p.author_name) },
             { label: "Report post", icon: "flag", destructive: true, onPress: () => setReportTarget({ postId: p.id, userId: p.author_id, label: "post" }) },
@@ -134,6 +139,7 @@ export function usePostActions(navigation: any) {
 
   return {
     like, save, openMenu, openProfile, messageUser, confirmBlock,
+    repost: (item: { post?: Post; news?: NewsItem }) => toggleRepost(item).catch((e) => Alert.alert("Couldn't repost", communityErrorMessage(e))),
     share: (p: Post) => setSharePost(p),
     shareNews: (n: NewsItem) => setShareNewsItem(n),
     likeNews: (n: NewsItem) => toggleNewsLike(n).catch(() => Alert.alert("Couldn't like", "Check your internet connection and try again.")),
@@ -220,6 +226,30 @@ export const MediaGrid = ({ media, onOpen, width, compact }: { media: PostMedia[
   );
 };
 
+// "Taiwo reposted" above a card in the feed
+export type RepostedBy = { id: string; name: string; isMe?: boolean };
+const RepostedLine = ({ by, actions }: { by: RepostedBy; actions: PostActions }) => {
+  const c = useCColors();
+  return (
+    <TouchableOpacity onPress={() => actions.openProfile(by.id, by.name)} activeOpacity={0.7}>
+      <XStack alignItems="center" gap={6} marginBottom={10}>
+        <Repeat size={14} color={c.sub} weight="bold" />
+        <TText fontFamily={F.m} fontSize={12} color={c.sub} numberOfLines={1}>{by.isMe ? "You" : by.name} reposted</TText>
+      </XStack>
+    </TouchableOpacity>
+  );
+};
+
+export const RepostButton = ({ on, count, onPress, size = 20 }: { on: boolean; count: number; onPress: () => void; size?: number }) => {
+  const c = useCColors();
+  return (
+    <TouchableOpacity onPress={onPress} accessibilityRole="button" accessibilityLabel={on ? "Undo repost" : "Repost"} style={{ flexDirection: "row", alignItems: "center", paddingVertical: 4, paddingRight: 12 }}>
+      <Repeat size={size} color={on ? c.accentText : c.text} weight={on ? "bold" : "regular"} />
+      <TText fontFamily={F.m} fontSize={13} color={on ? c.accentText : c.sub} marginLeft={6}>{compactCount(count)}</TText>
+    </TouchableOpacity>
+  );
+};
+
 // ---------------------------------------------------------------------------------------------
 // The card
 // ---------------------------------------------------------------------------------------------
@@ -231,9 +261,10 @@ type Props = {
   showCommunity?: boolean;
   horizontalPadding?: number; // screen padding, to size photos
   onDeleted?: () => void;
+  repostedBy?: RepostedBy;
 };
 
-const PostCard = ({ post: p, actions, navigation, full, showCommunity = true, horizontalPadding = 16, onDeleted }: Props) => {
+const PostCard = ({ post: p, actions, navigation, full, showCommunity = true, horizontalPadding = 16, onDeleted, repostedBy }: Props) => {
   const c = useCColors();
   const [expanded, setExpanded] = useState(false);
   const mediaWidth = Dimensions.get("window").width - horizontalPadding * 2 - 28;
@@ -242,6 +273,7 @@ const PostCard = ({ post: p, actions, navigation, full, showCommunity = true, ho
 
   return (
     <YStack backgroundColor={c.cardBg} borderRadius={26} borderWidth={p.tag === "alert" ? 1.5 : 0} borderColor="#FCA5A5" padding={16} marginBottom={14} {...c.shadow}>
+      {repostedBy && <RepostedLine by={repostedBy} actions={actions} />}
       {/* Author row */}
       <XStack alignItems="center" marginBottom={10}>
         <TouchableOpacity onPress={() => actions.openProfile(p.author_id, p.author_name)} activeOpacity={0.8}>
@@ -255,11 +287,10 @@ const PostCard = ({ post: p, actions, navigation, full, showCommunity = true, ho
             <TText fontFamily={F.r} fontSize={12} color={c.sub}>· {timeAgo(p.created_at)}{p.edited_at ? " · edited" : ""}</TText>
           </XStack>
           {showCommunity ? (
-            <TouchableOpacity onPress={() => navigation.navigate("CommunityDetailScreen", { communityId: p.community_id, name: p.community_name })}>
+            <TouchableOpacity disabled={p.community_tier !== "city"} onPress={() => navigation.navigate("CommunityDetailScreen", { communityId: p.community_id, name: p.community_name })}>
               <XStack alignItems="center" gap={4} marginTop={1}>
                 <UsersThree size={12} color={c.accentText} weight="fill" />
-                <TText fontFamily={F.m} fontSize={11} color={c.accentText} numberOfLines={1}>{p.community_name}</TText>
-                {!p.is_member && <TText fontFamily={F.r} fontSize={11} color={c.sub}>· {TIER_LABEL[p.community_tier]?.split(" ·")[0]}</TText>}
+                <TText fontFamily={F.m} fontSize={11} color={c.accentText} numberOfLines={1}>{p.community_tier === "city" ? p.community_name : p.community_tier === "region" ? "Everyone" : p.community_city || "Everyone"}</TText>
               </XStack>
             </TouchableOpacity>
           ) : null}
@@ -306,9 +337,10 @@ const PostCard = ({ post: p, actions, navigation, full, showCommunity = true, ho
             {p.comments_enabled ? compactCount(p.comment_count) : "Off"}
           </TText>
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => actions.share(p)} style={{ flexDirection: "row", alignItems: "center", paddingVertical: 4, paddingRight: 14 }}>
+        <RepostButton on={p.reposted_by_me} count={p.repost_count} onPress={() => actions.repost({ post: p })} />
+        <TouchableOpacity onPress={() => actions.share(p)} accessibilityLabel="Share" style={{ flexDirection: "row", alignItems: "center", paddingVertical: 4, paddingRight: 8 }}>
           <PaperPlaneTilt size={19} color={c.text} />
-          <TText fontFamily={F.m} fontSize={13} color={c.sub} marginLeft={6}>{p.share_count ? compactCount(p.share_count) : "Share"}</TText>
+          {p.share_count > 0 && <TText fontFamily={F.m} fontSize={13} color={c.sub} marginLeft={6}>{compactCount(p.share_count)}</TText>}
         </TouchableOpacity>
         <YStack flex={1} />
         {!p.is_mine && (
@@ -327,13 +359,14 @@ const PostCard = ({ post: p, actions, navigation, full, showCommunity = true, ho
 // ---------------------------------------------------------------------------------------------
 // STROMPULSE NEWS — automated update card
 // ---------------------------------------------------------------------------------------------
-export const NewsCard = ({ item, actions, navigation, horizontalPadding = 16 }: { item: NewsItem; actions: PostActions; navigation: any; horizontalPadding?: number }) => {
+export const NewsCard = ({ item, actions, navigation, horizontalPadding = 16, repostedBy }: { item: NewsItem; actions: PostActions; navigation: any; horizontalPadding?: number; repostedBy?: RepostedBy }) => {
   const c = useCColors();
   const width = Dimensions.get("window").width - horizontalPadding * 2 - 28;
   const open = () => navigation.navigate("NewsDetailScreen", { newsId: item.id, news: item });
   const photos = (item.images?.length ? item.images : item.image_url ? [item.image_url] : []).map((url) => ({ type: "image" as const, url }));
   return (
     <YStack backgroundColor={c.cardBg} borderRadius={26} padding={16} marginBottom={14} {...c.shadow}>
+      {repostedBy && <RepostedLine by={repostedBy} actions={actions} />}
       <XStack alignItems="center" marginBottom={10}>
         <YStack width={38} height={38} borderRadius={19} backgroundColor={c.greenSoft} justifyContent="center" alignItems="center">
           <Lightning size={20} color={c.accentText} weight="fill" />
@@ -350,7 +383,8 @@ export const NewsCard = ({ item, actions, navigation, horizontalPadding = 16 }: 
 
       <TouchableOpacity activeOpacity={0.85} onPress={open}>
         <TText fontFamily={F.b} fontSize={16.5} color={c.text} lineHeight={22} letterSpacing={-0.3} marginBottom={item.summary ? 4 : 10}>{item.title}</TText>
-        {!!item.summary && <TText fontFamily={F.r} fontSize={14} color={c.sub} lineHeight={20} numberOfLines={3} marginBottom={10}>{item.summary}</TText>}
+        {!!item.summary && <TText fontFamily={F.r} fontSize={14} color={c.sub} lineHeight={20} numberOfLines={3} marginBottom={6}>{item.summary}</TText>}
+        <TText fontFamily={F.m} fontSize={13} color={c.accentText} marginBottom={10}>Read full</TText>
       </TouchableOpacity>
 
       {photos.length > 0 && (
@@ -364,13 +398,14 @@ export const NewsCard = ({ item, actions, navigation, horizontalPadding = 16 }: 
           <Heart size={20} color={item.liked_by_me ? "#EF4444" : c.text} weight={item.liked_by_me ? "fill" : "regular"} />
           <TText fontFamily={F.m} fontSize={13} color={item.liked_by_me ? "#EF4444" : c.sub} marginLeft={6}>{compactCount(item.like_count)}</TText>
         </TouchableOpacity>
+        <TouchableOpacity onPress={() => navigation.navigate("NewsDetailScreen", { newsId: item.id, news: item, toComments: true })} accessibilityLabel="Comments" style={{ flexDirection: "row", alignItems: "center", paddingVertical: 4, paddingRight: 14 }}>
+          <ChatCircle size={20} color={c.text} />
+          <TText fontFamily={F.m} fontSize={13} color={c.sub} marginLeft={6}>{compactCount(item.comment_count)}</TText>
+        </TouchableOpacity>
+        <RepostButton on={item.reposted_by_me} count={item.repost_count} onPress={() => actions.repost({ news: item })} />
         <TouchableOpacity onPress={() => actions.shareNews(item)} style={{ flexDirection: "row", alignItems: "center", paddingVertical: 4, paddingRight: 14 }}>
           <PaperPlaneTilt size={19} color={c.text} />
           <TText fontFamily={F.m} fontSize={13} color={c.sub} marginLeft={6}>Share</TText>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={open} style={{ flexDirection: "row", alignItems: "center", paddingVertical: 4, paddingRight: 8 }}>
-          <ArrowSquareOut size={18} color={c.accentText} />
-          <TText fontFamily={F.b} fontSize={13} color={c.accentText} marginLeft={5}>Read full</TText>
         </TouchableOpacity>
         <YStack flex={1} />
         <TouchableOpacity onPress={() => actions.saveNews(item)} style={{ paddingVertical: 4, paddingLeft: 8 }}>

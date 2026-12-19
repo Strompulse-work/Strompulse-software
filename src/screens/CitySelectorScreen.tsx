@@ -27,7 +27,6 @@ const CitiesScreen = ({ navigation }: any) => {
     <View style={styles.container}>
       <StatusBar
         barStyle={isDarkMode ? "light-content" : "dark-content"}
-        backgroundColor={theme.background}
       />
 
       <View style={styles.headerContainer}>
@@ -36,7 +35,7 @@ const CitiesScreen = ({ navigation }: any) => {
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
+        showsVerticalScrollIndicator
       >
         <Text style={styles.sectionLabel}>SELECT YOUR CITY</Text>
 

@@ -1,4 +1,4 @@
-// Shared uptime analytics: helpers + the detailed bar chart used across StromPulse.
+// Shared uptime analytics: helpers + the detailed bar chart used across Strompulse.
 // Save as: src/components/UptimeAnalytics.tsx
 import React from "react";
 import { Dimensions, ScrollView, TouchableOpacity } from "react-native";

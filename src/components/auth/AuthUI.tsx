@@ -1,11 +1,16 @@
 // src/components/auth/AuthUI.tsx — shared pieces for the sign-up, log-in and reset-password screens.
 import React, { useEffect, useRef, useState } from "react";
 import {
-  View, Text, TextInput, TouchableOpacity, StyleSheet, SafeAreaView, KeyboardAvoidingView, ScrollView, Platform,
-  ActivityIndicator, StatusBar, Image,
+  View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Platform,
+  ActivityIndicator, StatusBar, Alert,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
+import * as Clipboard from "expo-clipboard";
 import { LinearGradient } from "expo-linear-gradient";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { BackButton } from "../BackButton";
+import LogoMark from "../brand/LogoMark";
+import { Rise, W, WaveEdge, WavePose, Waves } from "../brand/Waves";
 
 export const A = {
   green: "#10BE7E",
@@ -19,44 +24,58 @@ export const A = {
   danger: "#EF4444",
 };
 
-/** Page frame: back button, step dots, big title + subtitle, scrolling content */
+/** Page frame: green waves with the back button, step dots and title; the form rises below on white.
+ *  `pose` is where the waves rest on this screen; they flow there from wherever the last screen left them. */
 export const AuthScreen = ({
-  title, subtitle, onBack, step, steps, children, footer,
+  title, subtitle, onBack, step, steps, children, footer, pose = "step",
 }: {
   title: string; subtitle?: string; onBack?: () => void; step?: number; steps?: number;
-  children: React.ReactNode; footer?: React.ReactNode;
-}) => (
-  <View style={{ flex: 1, backgroundColor: A.page }}>
-    <StatusBar barStyle="dark-content" backgroundColor={A.page} />
-    <SafeAreaView style={{ flex: 1 }}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <View style={s.topRow}>
-          {onBack ? (
-            <TouchableOpacity onPress={onBack} style={s.back} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              <Feather name="arrow-left" size={22} color={A.ink} />
-            </TouchableOpacity>
-          ) : <View style={{ width: 42 }} />}
-          {!!steps && (
-            <View style={{ flexDirection: "row", gap: 6 }}>
-              {Array.from({ length: steps }).map((_, i) => (
-                <View key={i} style={{ width: i === (step ?? 0) ? 22 : 8, height: 8, borderRadius: 4, backgroundColor: i <= (step ?? 0) ? A.green : A.line }} />
-              ))}
-            </View>
-          )}
-          <View style={{ width: 42 }} />
+  children: React.ReactNode; footer?: React.ReactNode; pose?: WavePose;
+}) => {
+  const insets = useSafeAreaInsets();
+  const pieces = React.Children.toArray(children);
+  return (
+    <View style={{ flex: 1, backgroundColor: A.page }}>
+      <StatusBar barStyle="light-content" />
+      {/* Keeps the clock and battery readable when the form is scrolled up */}
+      <View style={{ height: insets.top, backgroundColor: W.deep, zIndex: 2 }} />
+      <ScrollView
+        style={{ flex: 1 }}
+        bounces={false}
+        overScrollMode="never"
+        automaticallyAdjustKeyboardInsets
+        contentInsetAdjustmentBehavior="never"
+        contentContainerStyle={{ flexGrow: 1 }}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={{ paddingBottom: 50 }}>
+          <Waves pose={pose} />
+          <View style={s.topRow}>
+            {onBack ? <BackButton onPress={onBack} color="#FFF" style={{ marginLeft: 4 }} /> : <View style={{ width: 44 }} />}
+            {!!steps && (
+              <View style={{ flexDirection: "row", gap: 6 }}>
+                {Array.from({ length: steps }).map((_, i) => (
+                  <View key={i} style={{ width: i === (step ?? 0) ? 22 : 8, height: 8, borderRadius: 4, backgroundColor: i <= (step ?? 0) ? "#FFF" : "rgba(255,255,255,0.35)" }} />
+                ))}
+              </View>
+            )}
+            <View style={{ width: 44, alignItems: "flex-end", paddingRight: 8 }}><LogoMark height={34} /></View>
+          </View>
+          <View key={title} style={{ paddingHorizontal: 24 }}>
+            <Rise sideways from={-24}><Text style={s.title}>{title}</Text></Rise>
+            {!!subtitle && <Rise sideways from={-24} order={2}><Text style={s.subtitle}>{subtitle}</Text></Rise>}
+          </View>
+          <WaveEdge color={A.page} flip={pose !== "login"} />
         </View>
-        <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 24, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
-          <Image source={require("../../../assets/images/strompulselogo.png")} style={{ width: 52, height: 52, borderRadius: 14, marginTop: 8 }} />
-          <Text style={s.title}>{title}</Text>
-          {!!subtitle && <Text style={s.subtitle}>{subtitle}</Text>}
-          <View style={{ marginTop: 26 }}>{children}</View>
+        <View key={`form-${title}`} style={{ flexGrow: 1, paddingHorizontal: 24, paddingTop: 14, paddingBottom: 24 + insets.bottom }}>
+          {pieces.map((child, i) => <Rise key={(child as any).key ?? i} order={Math.min(i, 9)} delay={200}>{child}</Rise>)}
           <View style={{ flex: 1 }} />
-          {footer}
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
-  </View>
-);
+          {!!footer && <Rise order={Math.min(pieces.length, 9)} delay={200}>{footer}</Rise>}
+        </View>
+      </ScrollView>
+    </View>
+  );
+};
 
 export const Label = ({ children }: { children: React.ReactNode }) => <Text style={s.label}>{children}</Text>;
 
@@ -121,12 +140,24 @@ export const prettyPhone = (v: string) => {
   return `+234 ${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}`.trim();
 };
 
-/** Six boxes for the SMS / email code; fills itself from the SMS on supported phones */
+/** Six boxes for the SMS / email code; fills itself from the SMS on supported phones, or paste it */
 export const CodeInput = ({ value, onChange, onComplete, error }: { value: string; onChange: (v: string) => void; onComplete?: (v: string) => void; error?: boolean }) => {
   const ref = useRef<TextInput>(null);
   useEffect(() => { const t = setTimeout(() => ref.current?.focus(), 300); return () => clearTimeout(t); }, []);
+  const enter = (t: string) => {
+    const v = t.replace(/\D/g, "").slice(0, 6);
+    onChange(v);
+    if (v.length === 6) onComplete?.(v);
+  };
+  const paste = async () => {
+    const text = await Clipboard.getStringAsync().catch(() => "");
+    const found = text.match(/(?<!\d)\d{3}[ -]?\d{3}(?!\d)/)?.[0];
+    if (found) enter(found);
+    else Alert.alert("No code to paste", "Copy the 6-digit code first, then tap Paste code.");
+  };
   return (
-    <TouchableOpacity activeOpacity={1} onPress={() => ref.current?.focus()}>
+    <View>
+    <View>
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
         {Array.from({ length: 6 }).map((_, i) => {
           const active = i === Math.min(value.length, 5);
@@ -140,23 +171,25 @@ export const CodeInput = ({ value, onChange, onComplete, error }: { value: strin
       <TextInput
         ref={ref}
         value={value}
-        onChangeText={(t) => {
-          const v = t.replace(/\D/g, "").slice(0, 6);
-          onChange(v);
-          if (v.length === 6) onComplete?.(v);
-        }}
+        onChangeText={enter}
         keyboardType="number-pad"
         textContentType="oneTimeCode"
         autoComplete={Platform.OS === "android" ? ("sms-otp" as any) : "one-time-code"}
-        maxLength={6}
-        style={{ position: "absolute", opacity: 0, width: 1, height: 1 }}
+        caretHidden
+        // Invisible, but covers the boxes so tapping focuses it and a long press offers Paste
+        style={[StyleSheet.absoluteFill, { opacity: 0.02, color: "transparent" }]}
       />
+    </View>
+    <TouchableOpacity onPress={paste} style={{ flexDirection: "row", alignItems: "center", alignSelf: "center", gap: 6, paddingVertical: 8, marginTop: 10 }} hitSlop={{ top: 6, bottom: 6, left: 12, right: 12 }}>
+      <Feather name="clipboard" size={14} color={A.green} />
+      <Text style={s.link}>Paste code</Text>
     </TouchableOpacity>
+    </View>
   );
 };
 
-/** "Resend code in 0:30" → "Resend code" */
-export const ResendTimer = ({ onResend, seconds = 30, resetKey }: { onResend: () => Promise<void> | void; seconds?: number; resetKey?: any }) => {
+/** "Resend code in 0:30" → "Resend code". Return false from onResend if it failed, so they can retry at once. */
+export const ResendTimer = ({ onResend, seconds = 30, resetKey }: { onResend: () => Promise<boolean | void> | boolean | void; seconds?: number; resetKey?: any }) => {
   const [left, setLeft] = useState(seconds);
   const [busy, setBusy] = useState(false);
   useEffect(() => { setLeft(seconds); }, [resetKey]);
@@ -165,9 +198,9 @@ export const ResendTimer = ({ onResend, seconds = 30, resetKey }: { onResend: ()
     const t = setTimeout(() => setLeft((x) => x - 1), 1000);
     return () => clearTimeout(t);
   }, [left]);
-  if (left > 0) return <Text style={s.muted}>Resend code in 0:{String(left).padStart(2, "0")}</Text>;
+  if (left > 0) return <Text style={s.muted}>Resend code in {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</Text>;
   return (
-    <TouchableOpacity disabled={busy} onPress={async () => { setBusy(true); try { await onResend(); setLeft(seconds); } finally { setBusy(false); } }}>
+    <TouchableOpacity disabled={busy} onPress={async () => { setBusy(true); try { if ((await onResend()) !== false) setLeft(seconds); } finally { setBusy(false); } }}>
       <Text style={[s.link, { textAlign: "center" }]}>{busy ? "Sending…" : "Resend code"}</Text>
     </TouchableOpacity>
   );
@@ -192,10 +225,9 @@ export const ErrorText = ({ children }: { children?: string | null }) =>
   children ? <Text style={{ fontFamily: "DMSans_500Medium", fontSize: 13, color: A.danger, marginTop: 10 }}>{children}</Text> : null;
 
 export const s = StyleSheet.create({
-  topRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingTop: Platform.OS === "android" ? 18 : 6, height: 56 },
-  back: { width: 42, height: 42, borderRadius: 21, backgroundColor: A.input, justifyContent: "center", alignItems: "center" },
-  title: { fontFamily: "DMSans_800ExtraBold", fontSize: 28, color: A.ink, letterSpacing: -0.6, marginTop: 18 },
-  subtitle: { fontFamily: "DMSans_400Regular", fontSize: 15, color: A.sub, lineHeight: 22, marginTop: 8 },
+  topRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, height: 56 },
+  title: { fontFamily: "DMSans_800ExtraBold", fontSize: 29, color: "#FFF", letterSpacing: -0.6, marginTop: 10 },
+  subtitle: { fontFamily: "DMSans_400Regular", fontSize: 15, color: "#DDF5EA", lineHeight: 21, marginTop: 6 },
   label: { fontFamily: "DMSans_700Bold", fontSize: 13, color: A.ink, marginBottom: 8, marginTop: 14 },
   field: { flexDirection: "row", alignItems: "center", backgroundColor: A.input, borderWidth: 1.5, borderColor: A.input, borderRadius: 16, paddingHorizontal: 14, height: 56 },
   fieldInput: { flex: 1, fontFamily: "DMSans_500Medium", fontSize: 16, color: A.ink, paddingVertical: 0 },

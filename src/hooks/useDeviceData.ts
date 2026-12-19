@@ -135,7 +135,7 @@ export const checkIsDeviceOnline = (
 const sharedHeartbeatTracker: HeartbeatTracker = {};
 
 // ---------------------------------------------------------------------------------------------
-// Coming back to the app: while StromPulse was in the background the live connection paused, so
+// Coming back to the app: while Strompulse was in the background the live connection paused, so
 // the last heartbeat we hold is old and every device would briefly look OFF (red) until fresh data
 // arrives. For 1 second after returning EVERY area shows "checking" (yellow) — on and off alike —
 // then the fresh status (green or red) appears.
@@ -358,6 +358,14 @@ const num = (...vals: any[]) => {
 };
 const guessCity = (lat: number, lng: number) =>
   lat >= 6.35 && lat <= 6.75 && lng >= 3.1 && lng <= 3.65 ? "Lagos" : lat >= 8.8 && lat <= 9.3 && lng >= 7.1 && lng <= 7.6 ? "Abuja" : "Ibadan";
+// A device's own code (DEV-3001, STROM014…) is not an area name
+const areaNameOf = (id: string, ...names: any[]): string | null => {
+  for (const n of names) {
+    const name = typeof n === "string" ? n.trim() : "";
+    if (name && name.toLowerCase() !== id.toLowerCase() && !/^(dev|device|strom)[\s_-]*\d+$/i.test(name)) return name;
+  }
+  return null;
+};
 const registerNewDevices = (node: Record<string, any> | null, rows: any[]) => {
   const ids = new Set<string>([...(node ? Object.keys(node) : []), ...rows.map((r: any) => r?.device_id || r?.id).filter(Boolean)]);
   ids.forEach((id) => {
@@ -368,9 +376,11 @@ const registerNewDevices = (node: Record<string, any> | null, rows: any[]) => {
     const lat = num(info.lat, info.latitude, rt.latitude, row.latitude, row.lat);
     const lng = num(info.lng, info.longitude, rt.longitude, row.longitude, row.lng);
     if (lat === null || lng === null) return; // no location yet → can't be placed on the map
+    const name = areaNameOf(id, info.name, row.name, row.location_name, row.area);
+    if (!name) return; // no area name yet → stays hidden, so people never see device codes; shows up once it's named
     const roads = Array.isArray(info.roads) ? info.roads : typeof info.roads === "string" ? info.roads.split(",").map((r: string) => r.trim()) : [];
     (DEVICE_LOCATIONS as any)[id] = {
-      name: info.name || row.name || row.location_name || row.area || id,
+      name,
       type: info.type || row.type || "area",
       lat, lng, roads,
       city: info.city || row.city || guessCity(lat, lng),

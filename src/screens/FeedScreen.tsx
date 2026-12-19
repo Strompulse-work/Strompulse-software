@@ -115,7 +115,6 @@ const FeedScreen: React.FC = () => {
     <View style={styles.container}>
       <StatusBar
         barStyle={isDarkMode ? "light-content" : "dark-content"}
-        backgroundColor={theme.background}
       />
 
       {/* Advanced Header */}
@@ -171,7 +170,7 @@ const FeedScreen: React.FC = () => {
             />
           }
           renderItem={({ item }) => <FeedCard device={item} currentTime={currentTime} />}
-          showsVerticalScrollIndicator={false}
+          showsVerticalScrollIndicator
         />
       )}
     </View>

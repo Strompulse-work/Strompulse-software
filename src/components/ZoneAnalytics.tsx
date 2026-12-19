@@ -1,4 +1,4 @@
-// src/components/ZoneAnalytics.tsx — everything shown for one StromPulse area: live status and
+// src/components/ZoneAnalytics.tsx — everything shown for one Strompulse area: live status and
 // accuracy vote, Today / This week / Streak, uptime charts, next week's prediction and
 // "register your community". Used by the area screen and by the home address analytics.
 import React, { useState, useEffect } from "react";
@@ -17,6 +17,7 @@ import {
   Range, UptimeBarChart, RangeSelector, ChartLegend, buildRangeBars, buildNextWeekPrediction,
   calculateIntervalUptime, averageOf, xTitleFor, startOfDay, startOfIsoWeek,
 } from "./UptimeAnalytics";
+import { SkeletonCards } from "./Skeleton";
 
 const CHECKING_COLOR = "#F59E0B";
 const STROMPULSE_WHATSAPP = "2348136334468";
@@ -82,7 +83,7 @@ const ZoneAnalytics = ({ areaId, areaName, showRegister = true }: Props) => {
 
   // "Register my community/estate" — same WhatsApp / Email idea as RequestDeviceScreen
   const registrationMessage = () =>
-    `Hello Strompulse,\n\nI want my community/estate registered on StromPulse.\n\nCommunity/Estate name: \nAddress: \nNearest StromPulse zone: ${displayTitle}\nContact person & phone: \n\nThank you.`;
+    `Hello Strompulse,\n\nI want my community/estate registered on Strompulse.\n\nCommunity/Estate name: \nAddress: \nNearest Strompulse zone: ${displayTitle}\nContact person & phone: \n\nThank you.`;
 
   const registerViaWhatsApp = () => {
     const text = encodeURIComponent(registrationMessage());
@@ -98,9 +99,7 @@ const ZoneAnalytics = ({ areaId, areaName, showRegister = true }: Props) => {
 
   if (loading && !liveDevice) {
     return (
-      <YStack paddingVertical={40} justifyContent="center" alignItems="center">
-        <ActivityIndicator size="large" color="#10BE7E" />
-      </YStack>
+      <SkeletonCards count={4} height={110} />
     );
   }
 
@@ -253,7 +252,7 @@ const ZoneAnalytics = ({ areaId, areaName, showRegister = true }: Props) => {
             </YStack>
           </XStack>
           <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary} lineHeight={18} marginBottom={16}>
-            Get a dedicated StromPulse zone for your estate, street or community so everyone there sees accurate, live power status. Contact us and we'll guide you through it.
+            Get a dedicated Strompulse zone for your estate, street or community so everyone there sees accurate, live power status. Contact us and we'll guide you through it.
           </TText>
           <XStack gap={10}>
             <TouchableOpacity style={{ flex: 1 }} activeOpacity={0.85} onPress={registerViaWhatsApp}>

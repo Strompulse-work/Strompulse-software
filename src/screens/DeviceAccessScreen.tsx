@@ -1,4 +1,4 @@
-// NEW SCREEN: link a personal StromPulse device with its access code and view its live data.
+// NEW SCREEN: link a personal Strompulse device with its access code and view its live data.
 // Register in your navigator as "DeviceAccessScreen".
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { StatusBar, SafeAreaView, Platform, TouchableOpacity, TextInput, ScrollView, Alert, ActivityIndicator, Keyboard } from "react-native";
@@ -12,6 +12,7 @@ import * as Crypto from "expo-crypto";
 import { firebaseDb } from "../config/firebase";
 import { useTheme } from "../theme/ThemeContext";
 import { getDeviceConnectionState, parseStromTimestamp, HeartbeatTracker } from "../hooks/useDeviceData";
+import { BackButton } from "../components/BackButton";
 
 const LINKED_KEY = "strompulse_linked_devices";
 const ATTEMPTS_KEY = "strompulse_access_attempts";
@@ -180,7 +181,7 @@ const DeviceAccessScreen = ({ navigation }: any) => {
       const deviceId = typeof entry === "string" ? entry : entry?.deviceId;
       if (!snap.exists() || !deviceId || entry?.active === false) {
         await recordFailure();
-        Alert.alert("Code not recognised", "That access code doesn't match any StromPulse device. Codes are not case-sensitive.");
+        Alert.alert("Code not recognised", "That access code doesn't match any Strompulse device. Codes are not case-sensitive.");
         return;
       }
       await AsyncStorage.removeItem(ATTEMPTS_KEY);
@@ -194,7 +195,7 @@ const DeviceAccessScreen = ({ navigation }: any) => {
       setLabel("");
       Alert.alert("Device linked", `${name} is now connected. Live data will appear below.`);
     } catch (e: any) {
-      Alert.alert("Couldn't check code", e?.message?.includes("permission") ? "Access to device data was denied. Please contact StromPulse support." : "Check your internet connection and try again.");
+      Alert.alert("Couldn't check code", e?.message?.includes("permission") ? "Access to device data was denied. Please contact Strompulse support." : "Check your internet connection and try again.");
     } finally {
       setChecking(false);
     }
@@ -214,16 +215,14 @@ const DeviceAccessScreen = ({ navigation }: any) => {
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
       <SafeAreaView style={{ flex: 1 }}>
         <XStack alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={20}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: isDarkMode ? "#1F2622" : "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: divider }}>
-            <Feather name="chevron-left" size={20} color={theme.textPrimary} />
-          </TouchableOpacity>
+          <BackButton onPress={() => navigation.goBack()} style={{ marginLeft: -4 }} />
           <YStack marginLeft={16}>
             <TText fontFamily="Chirp-Heavy" fontSize={18} color={theme.textPrimary}>My Devices</TText>
             <TText fontFamily="Chirp-Medium" fontSize={10} color={theme.textSecondary} marginTop={2} letterSpacing={1}>LINK WITH YOUR ACCESS CODE</TText>
           </YStack>
         </XStack>
 
-        <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}>
+        <ScrollView showsVerticalScrollIndicator keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}>
           <YStack backgroundColor={cardBg} borderRadius={24} borderWidth={1} borderColor="#10BE7E" padding={20} marginBottom={28}>
             <XStack alignItems="center" gap={12} marginBottom={16}>
               <YStack width={40} height={40} borderRadius={20} backgroundColor={isDarkMode ? "rgba(16,190,126,0.12)" : "#ECFDF5"} justifyContent="center" alignItems="center">
@@ -231,7 +230,7 @@ const DeviceAccessScreen = ({ navigation }: any) => {
               </YStack>
               <YStack flex={1}>
                 <TText fontFamily="Chirp-Heavy" fontSize={15} color={theme.textPrimary}>Add a device</TText>
-                <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary}>Enter the access code that came with your StromPulse device</TText>
+                <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary}>Enter the access code that came with your Strompulse device</TText>
               </YStack>
             </XStack>
 

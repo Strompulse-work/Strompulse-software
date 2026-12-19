@@ -16,6 +16,7 @@ import LoginScreen from "../screens/LoginScreen";
 import SignupScreen from "../screens/SignupScreen";
 import VerifyScreen from "../screens/VerifyScreen";
 import ForgotPasswordScreen from "../screens/ForgotPasswordScreen";
+import { loadSmsCodes } from "../utils/smsCodes";
 
 // Type definitions for auth stack
 export type AuthStackParamList = {
@@ -34,9 +35,11 @@ const Stack = createNativeStackNavigator<AuthStackParamList>();
  * Provides a native stack for authentication flow screens
  */
 export const AuthNavigator: React.FC = () => {
+  React.useEffect(() => { loadSmsCodes(); }, []); // phone or email codes?
   const screenOptions: NativeStackNavigationOptions = {
     headerShown: false,
-    animation: "slide_from_right",
+    // The green waves carry on from one screen to the next, so the screens fade instead of sliding
+    animation: "fade",
   };
 
   return (

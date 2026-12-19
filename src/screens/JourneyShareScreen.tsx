@@ -3,6 +3,7 @@ import {
   StatusBar, TouchableOpacity, Platform, TextInput,
   ScrollView, Alert, SafeAreaView, StyleSheet, ActivityIndicator, Switch, Keyboard
 } from "react-native";
+import { ScrollBox } from "../components/ScrollList";
 import { XStack, YStack, Text as TText } from "tamagui";
 import { GXStack, GYStack, GradientFill } from "../components/GreenGradient";
 import { Feather } from "@expo/vector-icons";
@@ -16,7 +17,7 @@ import { useFocusEffect } from "@react-navigation/native";
 import AuthService from "../services/authService";
 import { supabase } from "../config/supabase";
 import { sendPushAlert } from "../utils/sendAlert";
-import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from "react-native-maps";
+import MapView, { Marker, Polyline } from "../components/maps";
 import UserPulseMarker from "../components/UserPulseMarker";
 import { getDrivingRoute } from "../utils/routing";
 import { loadGroups, buildRecipients, SafetyGroup, GroupMember } from "../utils/safetyGroups";
@@ -26,6 +27,7 @@ import {
   CONTACTS_KEY, DEFAULT_SECURITY_SETTINGS, SecuritySettings,
   loadSecuritySettings, saveSecuritySettings, getSmsSosQuota, consumeSmsSosQuota, normalizePhone, googleMapsLink,
 } from "../utils/securityConfig";
+import { BackButton } from "../components/BackButton";
 
 const JOURNEY_KEY = "strompulse_journey_active";
 const JOURNEY_END_TIME_KEY = "strompulse_journey_end_time";
@@ -521,7 +523,7 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
     setSelectedGroups(new Set());
     clearDestination();
     await AsyncStorage.multiRemove([JOURNEY_KEY, JOURNEY_END_TIME_KEY, JOURNEY_CONTACTS_KEY, JOURNEY_META_KEY]);
-    if (navigateBack) navigation.navigate("MainTabs", { screen: "Safety", params: { isJourneyActive: false, timestamp: Date.now() } });
+    if (navigateBack) navigation.navigate("MainTabs", { screen: "Safety", params: { isJourneyActive: false, timestamp: Date.now() } }, { pop: true });
   };
 
   const confirmArrival = async () => {
@@ -553,16 +555,14 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
       <SafeAreaView style={{ flex: 1 }}>
         <XStack alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={16} borderBottomWidth={1} borderBottomColor={divider}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: isDarkMode ? "#1F2622" : "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: divider }}>
-            <Feather name="chevron-left" size={20} color={theme.textPrimary} />
-          </TouchableOpacity>
+          <BackButton onPress={() => navigation.goBack()} style={{ marginLeft: -4 }} />
           <YStack marginLeft={16} flex={1}>
             <TText fontFamily="Chirp-Heavy" fontSize={18} color={theme.textPrimary}>Share My Journey</TText>
             <TText fontFamily="Chirp-Medium" fontSize={10} color={theme.textSecondary} marginTop={2} letterSpacing={1}>{isActive ? "LIVE · CONTACTS CAN FOLLOW YOU" : "LIVE LOCATION WITH YOUR CONTACTS"}</TText>
           </YStack>
         </XStack>
 
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+        <ScrollView showsVerticalScrollIndicator contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
           {/* Destination search — above the map, like on the Electricity tab */}
           {!isActive && (
             <YStack marginTop={16} zIndex={100}>
@@ -584,7 +584,7 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
               </XStack>
               {searchResults.length > 0 && (
                 <YStack position="absolute" top={58} left={0} right={0} backgroundColor={isDarkMode ? "#1F2622" : "#FFFFFF"} borderRadius={16} borderWidth={1} borderColor={divider} maxHeight={220} overflow="hidden" shadowColor="#000" shadowOpacity={0.12} shadowRadius={10} elevation={8}>
-                  <ScrollView keyboardShouldPersistTaps="handled">
+                  <ScrollBox keyboardShouldPersistTaps="handled">
                     {searchResults.map((item, idx) => (
                       <TouchableOpacity key={item.id} onPress={() => handleSelectDestination(item.id, item.name)}>
                         <XStack padding={16} borderBottomWidth={idx === searchResults.length - 1 ? 0 : 1} borderBottomColor={divider} alignItems="center">
@@ -593,7 +593,7 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
                         </XStack>
                       </TouchableOpacity>
                     ))}
-                  </ScrollView>
+                  </ScrollBox>
                 </YStack>
               )}
             </YStack>
@@ -603,8 +603,7 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
             {currentCoords ? (
               <MapView
                 ref={mapRef}
-                style={{ ...StyleSheet.absoluteFillObject }}
-                provider={PROVIDER_GOOGLE}
+                style={{ ...StyleSheet.absoluteFill }}
                 initialRegion={{ latitude: currentCoords.lat, longitude: currentCoords.lng, latitudeDelta: 0.05, longitudeDelta: 0.05 }}
                 userInterfaceStyle={isDarkMode ? "dark" : "light"}
                 onPress={(e) => {
@@ -618,7 +617,7 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
                   pickDestinationOnMap(coordinate.latitude, coordinate.longitude, name?.replace(/\n/g, " "));
                 }}
               >
-                <Marker coordinate={{ latitude: currentCoords.lat, longitude: currentCoords.lng }}>
+                <Marker coordinate={{ latitude: currentCoords.lat, longitude: currentCoords.lng }} pin={{ size: 14, color: "#10BE7E", border: 2 }}>
                   <YStack width={20} height={20} borderRadius={10} backgroundColor="rgba(16,190,126,0.3)" justifyContent="center" alignItems="center">
                     <YStack width={10} height={10} borderRadius={5} backgroundColor="#10BE7E" borderWidth={1.5} borderColor="#FFF" />
                   </YStack>
@@ -627,6 +626,7 @@ const JourneyShareScreen = ({ navigation, route }: any) => {
                   <Marker
                     coordinate={{ latitude: destinationCoords.lat, longitude: destinationCoords.lng }}
                     draggable={!isActive}
+                    pin={{ size: 26, color: "#EF4444", border: 2, icon: "map-pin" }}
                     onDragEnd={(e) => pickDestinationOnMap(e.nativeEvent.coordinate.latitude, e.nativeEvent.coordinate.longitude)}
                   >
                     <YStack width={24} height={24} borderRadius={12} backgroundColor="#EF4444" justifyContent="center" alignItems="center" borderWidth={2} borderColor="#FFF">

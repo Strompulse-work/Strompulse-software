@@ -12,6 +12,7 @@ import {
   DEFAULT_SECURITY_SETTINGS, SecuritySettings, loadSecuritySettings, getSmsSosQuota, SmsQuota, SMS_SOS_MONTHLY_LIMIT, googleMapsLink,
   saveSecuritySettings, AutoShareFrequency, AUTO_SHARE_HOURS, formatHour,
 } from "../utils/securityConfig";
+import { BackButton } from "../components/BackButton";
 
 const SafetyToolsScreen = ({ navigation }: any) => {
   const { theme, isDarkMode } = useTheme();
@@ -220,16 +221,14 @@ const SafetyToolsScreen = ({ navigation }: any) => {
 
       <SafeAreaView style={{ flex: 1 }}>
         <XStack alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={24}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: isDarkMode ? "#1F2622" : "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: isDarkMode ? "#252C28" : theme.divider }}>
-            <Feather name="chevron-left" size={20} color={theme.textPrimary} />
-          </TouchableOpacity>
+          <BackButton onPress={() => navigation.goBack()} style={{ marginLeft: -4 }} />
           <YStack marginLeft={16}>
             <TText fontFamily="Chirp-Heavy" fontSize={18} color={theme.textPrimary}>Safety Tools</TText>
             <TText fontFamily="Chirp-Medium" fontSize={10} color={theme.textSecondary} marginTop={2} letterSpacing={1}>QUICK TOOLS, GROUPS & EMERGENCY CALLS</TText>
           </YStack>
         </XStack>
 
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}>
+        <ScrollView showsVerticalScrollIndicator contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}>
           <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textSecondary} letterSpacing={1.5} marginBottom={12} marginLeft={4}>QUICK TOOLS</TText>
           <YStack backgroundColor={cardBg} borderRadius={24} borderWidth={1} borderColor={divider} overflow="hidden">
             <ToolRow
@@ -254,15 +253,8 @@ const SafetyToolsScreen = ({ navigation }: any) => {
                 </YStack>
               }
             />
-            <ToolRow
-              icon="sun" iconColor="#10BE7E"
-              title="Flashlight" titleColor={isFlashlightOn ? "#10BE7E" : undefined}
-              subtitle={isFlashlightOn ? (cameraReady ? "Torch is ON — stays on until you switch it off" : "Turning on...") : "Turn on your device flashlight"}
-              onPress={toggleFlashlight}
-              trailing={<Switch value={isFlashlightOn} onValueChange={toggleFlashlight} trackColor={{ false: isDarkMode ? "#252C28" : theme.divider, true: "#10BE7E" }} thumbColor="#FFFFFF" />}
-            />
             {/* Automatic location sharing */}
-            <YStack padding={20}>
+            <YStack padding={20} borderBottomWidth={1} borderColor={divider}>
               <XStack alignItems="center">
                 <YStack width={44} height={44} borderRadius={22} backgroundColor="#8B5CF61A" justifyContent="center" alignItems="center" marginRight={16}>
                   <Feather name="map-pin" size={20} color="#8B5CF6" />
@@ -290,6 +282,14 @@ const SafetyToolsScreen = ({ navigation }: any) => {
                 </TText>
               )}
             </YStack>
+            <ToolRow
+              isLast
+              icon="sun" iconColor="#10BE7E"
+              title="Flashlight" titleColor={isFlashlightOn ? "#10BE7E" : undefined}
+              subtitle={isFlashlightOn ? (cameraReady ? "Torch is ON — stays on until you switch it off" : "Turning on...") : "Turn on your device flashlight"}
+              onPress={toggleFlashlight}
+              trailing={<Switch value={isFlashlightOn} onValueChange={toggleFlashlight} trackColor={{ false: isDarkMode ? "#252C28" : theme.divider, true: "#10BE7E" }} thumbColor="#FFFFFF" />}
+            />
           </YStack>
 
           {/* The camera must be a real, visible view for the torch to stay on (iOS and Android

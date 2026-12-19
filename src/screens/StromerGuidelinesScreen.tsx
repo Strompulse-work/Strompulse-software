@@ -7,6 +7,8 @@ import { GXStack, GYStack } from "../components/GreenGradient";
 import { Feather } from "@expo/vector-icons";
 import { GUIDELINES, hasAcceptedGuidelines, acceptGuidelines, communityErrorMessage } from "../utils/communities";
 import { useCColors, GREEN } from "../components/community/ui";
+import { SkeletonGroup, Sk } from "../components/Skeleton";
+import { BackButton } from "../components/BackButton";
 
 const StromerGuidelinesScreen = ({ navigation, route }: any) => {
   const c = useCColors();
@@ -33,9 +35,7 @@ const StromerGuidelinesScreen = ({ navigation, route }: any) => {
       <StatusBar barStyle={c.isDarkMode ? "light-content" : "dark-content"} />
       <SafeAreaView style={{ flex: 1 }}>
         <XStack alignItems="center" paddingHorizontal={16} paddingTop={Platform.OS === "android" ? 18 : 6} paddingBottom={10}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: c.cardBg, borderRadius: 12, borderWidth: 1, borderColor: c.divider }}>
-            <Feather name="chevron-left" size={20} color={c.text} />
-          </TouchableOpacity>
+          <BackButton onPress={() => navigation.goBack()} style={{ marginLeft: 4 }} />
           <TText flex={1} fontFamily="Chirp-Heavy" fontSize={16} color={c.text} marginLeft={12}>STROMER Guidelines</TText>
         </XStack>
 
@@ -46,7 +46,7 @@ const StromerGuidelinesScreen = ({ navigation, route }: any) => {
             </YStack>
             <TText fontFamily="SoraTitle-Bold" fontSize={20} color={c.text} textAlign="center">Communities are for{"\n"}Electricity, Security & Safety</TText>
             <TText fontFamily="Chirp-Medium" fontSize={13} color={c.sub} textAlign="center" marginTop={8} lineHeight={19}>
-              StromPulse communities exist to keep neighbourhoods informed and safe. Anything else doesn't belong here.
+              Strompulse communities exist to keep neighbourhoods informed and safe. Anything else doesn't belong here.
             </TText>
           </YStack>
 
@@ -67,12 +67,12 @@ const StromerGuidelinesScreen = ({ navigation, route }: any) => {
           <XStack marginTop={16} backgroundColor={c.isDarkMode ? "rgba(239,68,68,0.10)" : "#FEF2F2"} borderRadius={16} padding={14} gap={10}>
             <Feather name="alert-octagon" size={16} color="#EF4444" />
             <TText flex={1} fontFamily="Chirp-Medium" fontSize={12} color={c.isDarkMode ? "#FCA5A5" : "#991B1B"} lineHeight={17}>
-              Breaking these rules can get your posts removed and your account suspended from communities. STROMPULSE has zero tolerance for abusive content.
+              Breaking these rules can get your posts removed and your account suspended from communities. Strompulse has zero tolerance for abusive content.
             </TText>
           </XStack>
 
           {accepted === null ? (
-            <ActivityIndicator color={GREEN} style={{ marginTop: 24 }} />
+            <SkeletonGroup style={{ marginTop: 20 }}><Sk h={50} r={16} /></SkeletonGroup>
           ) : accepted ? (
             <XStack marginTop={20} justifyContent="center" alignItems="center" gap={6}>
               <Feather name="check-circle" size={15} color={GREEN} />

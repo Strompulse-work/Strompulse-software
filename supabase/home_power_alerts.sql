@@ -1,5 +1,5 @@
 -- supabase/home_power_alerts.sql
--- Which StromPulse device covers each user's home address (pinned on the Electricity tab).
+-- Which Strompulse device covers each user's home address (pinned on the Electricity tab).
 -- The power-watcher Edge Function uses it to push "Power outage at home" / "Power is back at home"
 -- to exactly those users. Run ONCE in Supabase → SQL Editor. Safe to run again.
 

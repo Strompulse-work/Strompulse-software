@@ -7,8 +7,10 @@
 import supabase from "../config/supabase";
 import { User, AuthSession, ApiResponse } from "../types"; 
 import * as SecureStore from "expo-secure-store";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as WebBrowser from "expo-web-browser";
 import * as ExpoAuthSession from "expo-auth-session";
+import * as AppleAuthentication from "expo-apple-authentication";
 import { unregisterPushTokenAsync } from "../utils/pushRegistration";
 import { clearMyIdentityCache } from "../utils/myIdentity";
 import { keepTokensInSync } from "../utils/sessionGuard";
@@ -21,6 +23,27 @@ keepTokensInSync();
 const AUTH_TOKEN_KEY = "auth_token";
 const REFRESH_TOKEN_KEY = "refresh_token";
 const USER_KEY = "user_data";
+
+/** Where someone lives: "NG" needs a phone number for SOS and journeys; abroad it's optional. */
+export type Country = "NG" | "OTHER";
+
+/**
+ * Supabase allows one code per address or number per minute. If someone leaves the code screen to read
+ * their message and comes back within that minute, the code they already have still works, so we reuse it
+ * instead of failing. Saved on the phone because the system may close the app while they're in Gmail.
+ */
+const SENT_KEY = "strompulse_code_sent";
+const wasJustSent = async (id: string): Promise<boolean> => {
+  try {
+    const last = JSON.parse((await AsyncStorage.getItem(SENT_KEY)) || "null");
+    const age = Date.now() - (last?.at ?? 0);
+    return last?.id === id && age >= 0 && age < 55_000;
+  } catch {
+    return false;
+  }
+};
+const markSent = (id: string) => AsyncStorage.setItem(SENT_KEY, JSON.stringify({ id, at: Date.now() })).catch(() => {});
+const clearSent = () => AsyncStorage.removeItem(SENT_KEY).catch(() => {});
 
 export class AuthService {
   private static isPhoneNumber(identifier: string): boolean {
@@ -66,17 +89,20 @@ export class AuthService {
    * create = true (sign up): makes the account if it's new, saving the name.
    * create = false (log in / forgot password): only works for numbers that already have an account.
    */
-  static async sendPhoneCode(phone: string, opts: { create: boolean; fullName?: string }): Promise<ApiResponse<void>> {
+  static async sendPhoneCode(phone: string, opts: { create: boolean; fullName?: string; country?: Country }): Promise<ApiResponse<void>> {
     try {
+      const number = this.normalizePhone(phone);
+      if (await wasJustSent(number)) return { success: true };
       const { error } = await supabase.auth.signInWithOtp({
-        phone: this.normalizePhone(phone),
+        phone: number,
         options: {
           shouldCreateUser: opts.create,
           channel: "sms",
-          ...(opts.fullName ? { data: { full_name: opts.fullName, role: "user" } } : {}),
+          ...(opts.fullName ? { data: { full_name: opts.fullName, role: "user", ...(opts.country ? { country: opts.country } : {}) } } : {}),
         },
       });
       if (error) return { success: false, error: friendlyAuthError(error.message) };
+      await markSent(number);
       return { success: true };
     } catch (e) {
       return { success: false, error: friendlyAuthError(String(e)) };
@@ -87,17 +113,27 @@ export class AuthService {
     try {
       const { data, error } = await supabase.auth.verifyOtp({ phone: this.normalizePhone(phone), token: code.trim(), type: "sms" });
       if (error) return { success: false, error: friendlyAuthError(error.message) };
+      await clearSent();
       return this.keepSession(data);
     } catch (e) {
       return { success: false, error: friendlyAuthError(String(e)) };
     }
   }
 
-  /** Email a 6-digit code (for "Forgot password" with an email that's connected to an account). */
-  static async sendEmailCode(email: string): Promise<ApiResponse<void>> {
+  /** Email a 6-digit code. create = true (sign up) makes the account if it's new; otherwise the email must already have one. */
+  static async sendEmailCode(email: string, opts: { create?: boolean; fullName?: string; country?: Country } = {}): Promise<ApiResponse<void>> {
     try {
-      const { error } = await supabase.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: false } });
+      const address = email.trim().toLowerCase();
+      if (await wasJustSent(address)) return { success: true };
+      const { error } = await supabase.auth.signInWithOtp({
+        email: address,
+        options: {
+          shouldCreateUser: !!opts.create,
+          ...(opts.fullName ? { data: { full_name: opts.fullName, role: "user", ...(opts.country ? { country: opts.country } : {}) } } : {}),
+        },
+      });
       if (error) return { success: false, error: friendlyAuthError(error.message) };
+      await markSent(address);
       return { success: true };
     } catch (e) {
       return { success: false, error: friendlyAuthError(String(e)) };
@@ -108,6 +144,7 @@ export class AuthService {
     try {
       const { data, error } = await supabase.auth.verifyOtp({ email: email.trim().toLowerCase(), token: code.trim(), type: "email" });
       if (error) return { success: false, error: friendlyAuthError(error.message) };
+      await clearSent(); // used up: the next request must send a new one
       return this.keepSession(data);
     } catch (e) {
       return { success: false, error: friendlyAuthError(String(e)) };
@@ -125,14 +162,89 @@ export class AuthService {
     }
   }
 
-  /** Connect an email (optional). Supabase emails a confirmation link to it. */
+  /** Connect an email (optional). Emails it a 6-digit code, confirmed with verifyAddedEmail. */
   static async addEmail(email: string): Promise<ApiResponse<void>> {
     try {
-      const { error } = await supabase.auth.updateUser({ email: email.trim().toLowerCase() });
+      const address = email.trim().toLowerCase();
+      if (await wasJustSent("add:" + address)) return { success: true };
+      const { error } = await supabase.auth.updateUser({ email: address });
       if (error) return { success: false, error: friendlyAuthError(error.message) };
+      await markSent("add:" + address);
       return { success: true };
     } catch (e) {
       return { success: false, error: friendlyAuthError(String(e)) };
+    }
+  }
+
+  static async verifyAddedEmail(email: string, code: string): Promise<ApiResponse<AuthSession>> {
+    try {
+      const { data, error } = await supabase.auth.verifyOtp({ email: email.trim().toLowerCase(), token: code.trim(), type: "email_change" });
+      if (error) return { success: false, error: friendlyAuthError(error.message) };
+      await clearSent();
+      return this.keepSession(data);
+    } catch (e) {
+      return { success: false, error: friendlyAuthError(String(e)) };
+    }
+  }
+
+  /**
+   * Add a phone number to the signed-in account (used for SOS and journey alerts, and phone log-in).
+   * needsCode: Supabase's "phone confirmations" is on, so it texted a code → confirm with verifyAddedPhone.
+   */
+  static async addPhone(phone: string): Promise<ApiResponse<{ needsCode: boolean }>> {
+    try {
+      const number = this.normalizePhone(phone);
+      if (await wasJustSent("add:" + number)) return { success: true, data: { needsCode: true } };
+      const { data, error } = await supabase.auth.updateUser({ phone: number });
+      if (error) return { success: false, error: friendlyAuthError(error.message) };
+      const digits = (s?: string) => String(s || "").replace(/\D/g, "");
+      if (digits(data.user?.phone) !== digits(number)) {
+        await markSent("add:" + number);
+        return { success: true, data: { needsCode: true } };
+      }
+      await clearMyIdentityCache(); // alerts are matched by this number
+      return { success: true, data: { needsCode: false } };
+    } catch (e) {
+      return { success: false, error: friendlyAuthError(String(e)) };
+    }
+  }
+
+  static async verifyAddedPhone(phone: string, code: string): Promise<ApiResponse<AuthSession>> {
+    try {
+      const { data, error } = await supabase.auth.verifyOtp({ phone: this.normalizePhone(phone), token: code.trim(), type: "phone_change" });
+      if (error) return { success: false, error: friendlyAuthError(error.message) };
+      await clearSent();
+      await clearMyIdentityCache(); // alerts are matched by this number
+      return this.keepSession(data);
+    } catch (e) {
+      return { success: false, error: friendlyAuthError(String(e)) };
+    }
+  }
+
+  /** Remember where they live, so people abroad aren't asked for a Nigerian number. */
+  static async setCountry(country: Country): Promise<void> {
+    try { await supabase.auth.updateUser({ data: { country } }); } catch {}
+  }
+
+  /** iPhone only. Apple shares the name just once, on the very first sign-in, so save it then. */
+  static async loginWithApple(): Promise<ApiResponse<AuthSession>> {
+    try {
+      const credential = await AppleAuthentication.signInAsync({
+        requestedScopes: [AppleAuthentication.AppleAuthenticationScope.FULL_NAME, AppleAuthentication.AppleAuthenticationScope.EMAIL],
+      });
+      if (!credential.identityToken) return { success: false, error: "Apple didn't confirm who you are. Please try again." };
+      const { data, error } = await supabase.auth.signInWithIdToken({ provider: "apple", token: credential.identityToken });
+      if (error) return { success: false, error: friendlyAuthError(error.message) };
+      const session = await this.keepSession(data);
+      const name = [credential.fullName?.givenName, credential.fullName?.familyName].filter(Boolean).join(" ").trim();
+      if (name && session.data?.user.full_name === "Unknown User") {
+        await this.updateProfile(name);
+        AsyncStorage.setItem("global_name", name).catch(() => {});
+      }
+      return session;
+    } catch (e: any) {
+      if (e?.code === "ERR_REQUEST_CANCELED") return { success: false, error: "Apple sign-in was cancelled." };
+      return { success: false, error: friendlyAuthError(String(e?.message || e)) };
     }
   }
 
@@ -473,17 +585,22 @@ export class AuthService {
 /** Supabase's messages → plain words for users */
 export function friendlyAuthError(msg: string): string {
   const m = (msg || "").toLowerCase();
+  if (m.includes("couldn't send the sms code") || m.includes("sms codes only go to")) return msg; // from our send-sms function
   if (m.includes("invalid login credentials")) return "Wrong phone number / email or password.";
   if (m.includes("signups not allowed") || m.includes("user not found") || m.includes("otp_disabled"))
-    return "This number isn't linked to a Strompulse account yet. If you signed up with email, log in with your email and password (Email tab), or create an account with this number.";
+    return "There's no Strompulse account with that email or number. Check it, or create an account.";
   if (m.includes("expired") || m.includes("invalid") && m.includes("token")) return "That code is wrong or has expired. Check it, or send a new one.";
+  if (m.includes("email rate limit")) return "We're sending a lot of codes right now. Please try again in a few minutes.";
+  if (m.includes("email address") && m.includes("invalid")) return "That email address doesn't look right. Check it and try again.";
   if (m.includes("rate limit") || m.includes("security purposes") || m.includes("too many")) return "Please wait a minute before asking for another code.";
+  if (m.includes("not authorized") || (m.includes("error sending") && m.includes("email")) || m.includes("magic link"))
+    return "We couldn't send the email code right now. Please try again shortly.";
   // Keep the provider's reason so the real problem (credit, region, number) can be seen and fixed
   if (m.includes("sms") || m.includes("twilio") || m.includes("provider")) return `We couldn't send the SMS code. (${msg.replace(/^error sending [a-z ]+otp to provider:\s*/i, "")})`;
   if (m.includes("password") && m.includes("at least")) return "Your password needs at least 6 characters.";
-  if (m.includes("already") && (m.includes("registered") || m.includes("exists"))) return "That email is already used by another account.";
+  if (m.includes("already") && (m.includes("registered") || m.includes("exists"))) return "That email or number is already used by another account.";
   if (m.includes("network") || m.includes("fetch")) return "No internet connection. Check your data or Wi-Fi.";
-  return msg || "Something went wrong. Please try again.";
+  return msg && msg !== "{}" ? msg : "Something went wrong. Please try again.";
 }
 
 export default AuthService;

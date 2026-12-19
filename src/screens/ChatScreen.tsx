@@ -1,22 +1,25 @@
 // src/screens/ChatScreen.tsx — one conversation (route: "ChatScreen")
 // Params: { conversationId, title?, kind?, emoji? }
 // Ticks (✓ sent · ✓✓ delivered · blue ✓✓ read), "typing…", shared posts, group admin tools,
-// swipe a message right to reply, photos & videos, voice notes, profile photos,
+// swipe a message right to reply, press and hold to react with an emoji, photos & videos, voice notes, profile photos,
 // and messages that disappear after 48 hours.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   StatusBar, SafeAreaView, Platform, FlatList, TouchableOpacity, TextInput, ActivityIndicator,
   KeyboardAvoidingView, Alert, Linking, Modal, ScrollView, Switch, Animated, Image, Keyboard, Dimensions,
 } from "react-native";
+import { ScrollBox } from "../components/ScrollList";
 import { GradientFill } from "../components/GreenGradient";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { XStack, YStack, Text as TText } from "tamagui";
 import { Feather, Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import * as ImagePicker from "expo-image-picker";
-import { Swipeable } from "react-native-gesture-handler";
+import SwipeToReply from "../components/chat/SwipeToReply";
 import { ExpoAudio, useVoiceRecorder } from "../utils/audio";
 import { VoiceBubble, MediaBubble, ReplyQuote } from "../components/chat/ChatBits";
+import { ReactionBar, ReactionBadge, ReactionList } from "../components/chat/Reactions";
+import * as Clipboard from "expo-clipboard";
 import MediaViewer from "../components/community/MediaViewer";
 import { Avatar } from "../components/community/ui";
 import { useFocusEffect } from "@react-navigation/native";
@@ -27,9 +30,11 @@ import {
   setChatMuted, leaveChat, chatErrorMessage, chatDayLabel, avatarColor, notifyChatChanged,
   Receipt, getReceipts, subscribeToReceipts, messageStatus, joinTypingChannel, TypingPerson, isExpired,
   setChatAdmin, removeChatMember, renameGroupChat, openDirectChat, DISAPPEAR_HOURS,
-  ChatMeta, MessageMedia, uploadChatMedia, messagePreview, formatSeconds,
+  ChatMeta, MessageMedia, uploadChatMedia, messagePreview, formatSeconds, reactToMessage, subscribeToReactions,
 } from "../utils/chat";
 import { blockUser, communityErrorMessage } from "../utils/communities";
+import { SkeletonChat } from "../components/Skeleton";
+import { BackButton } from "../components/BackButton";
 
 const READ_BLUE = "#1D4ED8";
 
@@ -103,6 +108,8 @@ const ChatScreen = ({ navigation, route }: any) => {
   const [editingName, setEditingName] = useState<string | null>(null);
   const typingRef = useRef<ReturnType<typeof joinTypingChannel> | null>(null);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const [held, setHeld] = useState<{ id: string; y: number } | null>(null); // message pressed and held
+  const [reactionsOf, setReactionsOf] = useState<string | null>(null); // message whose reactions are listed
   const [viewer, setViewer] = useState<MessageMedia | null>(null);
   const [recording, setRecording] = useState(false);
   // "+" panel (shown where the keyboard was) and photos/videos waiting to be confirmed
@@ -181,6 +188,28 @@ const ChatScreen = ({ navigation, route }: any) => {
     });
     return off;
   }, [conversationId]);
+
+  // Emoji reactions, as they happen
+  const setReactions = useCallback((id: string, reactions: Record<string, string>) => {
+    setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, reactions } : m)));
+  }, []);
+  useEffect(() => subscribeToReactions(conversationId, setReactions), [conversationId]);
+
+  /** Picking the emoji I already used takes it back, like WhatsApp. */
+  const react = async (id: string, emoji: string | null) => {
+    const m = messages.find((x) => x.id === id);
+    if (!m || !me) return;
+    const before = m.reactions || {};
+    const next = emoji && before[me] !== emoji ? emoji : null;
+    const { [me]: _mine, ...others } = before;
+    setReactions(id, next ? { ...others, [me]: next } : others);
+    try {
+      setReactions(id, await reactToMessage(id, next));
+    } catch (e) {
+      setReactions(id, before);
+      Alert.alert("Couldn't react", chatErrorMessage(e));
+    }
+  };
 
   // Ticks: when the others received / read my messages
   useEffect(() => {
@@ -584,6 +613,9 @@ const ChatScreen = ({ navigation, route }: any) => {
     const textColor = mine ? "#FFFFFF" : theme.textPrimary;
     const metaColor = mine ? "rgba(255,255,255,0.8)" : theme.textSecondary;
 
+    const onHold = item.pending || item.failed ? undefined : (e: any) => setHeld({ id: item.id, y: e.nativeEvent.pageY });
+    const opens = item.failed || item.kind === "location" || item.kind === "post";
+
     const meta = (
       <XStack alignItems="center" gap={4} alignSelf="flex-end" marginTop={3}>
         <TText fontFamily="Chirp-Medium" fontSize={10} color={metaColor}>{item.failed ? "Not sent" : timeOf(item.created_at)}</TText>
@@ -594,31 +626,23 @@ const ChatScreen = ({ navigation, route }: any) => {
     return (
       <YStack>
         {dayChip}
-        <Swipeable
-          friction={2}
-          leftThreshold={48}
-          overshootLeft={false}
+        <SwipeToReply
           enabled={!item.pending && !item.failed}
-          renderLeftActions={() => (
-            <YStack width={52} justifyContent="center" alignItems="center">
-              <YStack width={32} height={32} borderRadius={16} backgroundColor={isDarkMode ? "#1F2622" : theme.soft} justifyContent="center" alignItems="center">
-                <Feather name="corner-up-left" size={16} color={theme.textSecondary} />
-              </YStack>
-            </YStack>
-          )}
-          onSwipeableWillOpen={() => { setReplyTo(item); setTimeout(() => inputRef.current?.focus(), 150); }}
-          onSwipeableOpen={(_dir, sw) => sw.close()}
+          iconBg={isDarkMode ? "#1F2622" : theme.soft}
+          iconColor={theme.textSecondary}
+          onReply={() => { setReplyTo(item); setTimeout(() => inputRef.current?.focus(), 150); }}
         >
-        <XStack justifyContent={mine ? "flex-end" : "flex-start"} marginTop={showName ? 8 : 3} paddingHorizontal={12}>
+        <XStack justifyContent={mine ? "flex-end" : "flex-start"} marginTop={showName ? 8 : 3} paddingHorizontal={12} backgroundColor={held?.id === item.id ? "rgba(16,190,126,0.16)" : "transparent"}>
           {!mine && kind !== "direct" && (
             <YStack width={28} marginRight={6} justifyContent="flex-end">
               {showName && <Avatar name={senderName} userId={item.sender_id} size={28} />}
             </YStack>
           )}
           <TouchableOpacity
-            activeOpacity={item.failed || item.kind === "location" || item.kind === "post" ? 0.7 : 1}
-            disabled={!item.failed && item.kind !== "location" && item.kind !== "post"}
-            onPress={() =>
+            activeOpacity={opens ? 0.7 : 1}
+            onLongPress={onHold}
+            delayLongPress={300}
+            onPress={!opens ? undefined : () =>
               item.failed ? retry(item)
               : item.kind === "post" && item.meta ? (item.meta.news_id ? navigation.navigate("NewsDetailScreen", { newsId: item.meta.news_id }) : navigation.navigate("PostDetailScreen", { postId: item.meta.post_id }))
               : openMap(item)
@@ -640,10 +664,10 @@ const ChatScreen = ({ navigation, route }: any) => {
               {!!item.meta?.reply && <ReplyQuote reply={item.meta.reply} mine={mine} meId={me} textColor={textColor} />}
               {item.meta?.media ? (
                 item.meta.media.type === "voice" ? (
-                  <VoiceBubble media={item.meta.media} mine={mine} textColor={textColor} subColor={metaColor} />
+                  <VoiceBubble media={item.meta.media} mine={mine} textColor={textColor} subColor={metaColor} onLongPress={onHold} />
                 ) : (
                   <YStack>
-                    <MediaBubble media={item.meta.media} uploading={item.pending} onOpen={() => setViewer(item.meta!.media!)} />
+                    <MediaBubble media={item.meta.media} uploading={item.pending} onLongPress={onHold} onOpen={() => setViewer(item.meta!.media!)} />
                     {!!item.body && !/^(📷 Photo|🎥 Video)$/.test(item.body) && (
                       <TText fontFamily="Chirp-Regular" fontSize={14.5} color={textColor} lineHeight={20} marginTop={4}>{item.body}</TText>
                     )}
@@ -698,12 +722,13 @@ const ChatScreen = ({ navigation, route }: any) => {
               )}
               {meta}
             </YStack>
+            <ReactionBadge reactions={item.reactions} mine={mine} onPress={() => setReactionsOf(item.id)} />
             {item.failed && (
               <TText fontFamily="Chirp-Medium" fontSize={10} color="#EF4444" alignSelf="flex-end" marginTop={2}>Tap to retry</TText>
             )}
           </TouchableOpacity>
         </XStack>
-        </Swipeable>
+        </SwipeToReply>
       </YStack>
     );
   };
@@ -717,6 +742,9 @@ const ChatScreen = ({ navigation, route }: any) => {
   );
 
   const canSend = text.trim().length > 0;
+  const heldMsg = held ? messages.find((m) => m.id === held.id) : undefined;
+  const heldIsText = heldMsg?.kind === "text" && !!heldMsg.body && !heldMsg.meta?.media;
+  const listed = reactionsOf ? messages.find((m) => m.id === reactionsOf)?.reactions : null;
 
   return (
     <YStack flex={1} backgroundColor={pageBg}>
@@ -724,9 +752,7 @@ const ChatScreen = ({ navigation, route }: any) => {
       <SafeAreaView style={{ flex: 1 }}>
         {/* Header */}
         <XStack alignItems="center" paddingHorizontal={14} paddingTop={Platform.OS === "android" ? 18 : 6} paddingBottom={10} backgroundColor={cardBg} borderBottomWidth={1} borderBottomColor={divider}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 6, marginRight: 4 }}>
-            <Feather name="chevron-left" size={24} color={theme.textPrimary} />
-          </TouchableOpacity>
+          <BackButton onPress={() => navigation.goBack()} style={{ marginLeft: 6 }} />
           <TouchableOpacity style={{ flex: 1, flexDirection: "row", alignItems: "center" }} activeOpacity={0.8} onPress={() => { refreshMeta(); setInfoOpen(true); }}>
             {headerAvatar}
             <YStack marginLeft={10} flex={1}>
@@ -739,7 +765,7 @@ const ChatScreen = ({ navigation, route }: any) => {
 
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
           {loading ? (
-            <YStack flex={1} justifyContent="center" alignItems="center"><ActivityIndicator color="#10BE7E" /></YStack>
+            <SkeletonChat />
           ) : loadError && messages.length === 0 ? (
             <YStack flex={1} justifyContent="center" alignItems="center" paddingHorizontal={30}>
               <Feather name="wifi-off" size={28} color={theme.textSecondary} />
@@ -891,6 +917,28 @@ const ChatScreen = ({ navigation, route }: any) => {
       </SafeAreaView>
 
       {/* Picked photos / videos: look, add a caption, remove, then send */}
+      {/* Press and hold a message: emojis, reply, copy */}
+      {held && heldMsg && (
+        <ReactionBar
+          y={held.y}
+          mine={heldMsg.sender_id === me}
+          current={me ? heldMsg.reactions?.[me] : undefined}
+          onReact={(e) => { setHeld(null); react(heldMsg.id, e); }}
+          onReply={() => { setHeld(null); setReplyTo(heldMsg); setTimeout(() => inputRef.current?.focus(), 350); }}
+          onCopy={heldIsText ? () => { setHeld(null); Clipboard.setStringAsync(heldMsg.body!).catch(() => {}); } : undefined}
+          onClose={() => setHeld(null)}
+        />
+      )}
+      {reactionsOf && !!listed && Object.keys(listed).length > 0 && (
+        <ReactionList
+          reactions={listed}
+          meId={me}
+          nameOf={nameOf}
+          onRemoveMine={() => { const id = reactionsOf; setReactionsOf(null); react(id, null); }}
+          onClose={() => setReactionsOf(null)}
+        />
+      )}
+
       <Modal visible={picked.length > 0} animationType="slide" onRequestClose={() => setPicked([])}>
         <KeyboardAvoidingView style={{ flex: 1, backgroundColor: "#000" }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
           <SafeAreaView style={{ flex: 1 }}>
@@ -976,7 +1024,7 @@ const ChatScreen = ({ navigation, route }: any) => {
             <TText fontFamily="Chirp-Heavy" fontSize={17} color={theme.textPrimary}>Chat info</TText>
             <TouchableOpacity onPress={() => setInfoOpen(false)}><Feather name="x" size={22} color={theme.textPrimary} /></TouchableOpacity>
           </XStack>
-          <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}>
+          <ScrollBox contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}>
             <YStack alignItems="center" marginVertical={14}>
               <YStack transform={[{ scale: 1.6 }]} marginBottom={22} marginTop={10}>{headerAvatar}</YStack>
               {editingName !== null ? (
@@ -1102,7 +1150,7 @@ const ChatScreen = ({ navigation, route }: any) => {
                 </XStack>
               </TouchableOpacity>
             )}
-          </ScrollView>
+          </ScrollBox>
         </YStack>
       </Modal>
     </YStack>

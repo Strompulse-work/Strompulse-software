@@ -13,6 +13,7 @@ import {
   SmsQuota, SMS_SOS_MONTHLY_LIMIT, AUTO_SHARE_HOURS, formatHour,
   loadSecuritySettings, saveSecuritySettings, getSmsSosQuota, isValidPhone,
 } from "../utils/securityConfig";
+import { BackButton } from "../components/BackButton";
 
 const SafetySettingsScreen = ({ navigation }: any) => {
   const { theme, isDarkMode } = useTheme();
@@ -143,16 +144,14 @@ const SafetySettingsScreen = ({ navigation }: any) => {
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
       <SafeAreaView style={{ flex: 1 }}>
         <XStack alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={24}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: inputBg, borderRadius: 12, borderWidth: 1, borderColor: inputBorder }}>
-            <Feather name="chevron-left" size={20} color={theme.textPrimary} />
-          </TouchableOpacity>
+          <BackButton onPress={() => navigation.goBack()} style={{ marginLeft: -4 }} />
           <YStack marginLeft={16}>
             <TText fontFamily="Chirp-Heavy" fontSize={18} color={theme.textPrimary}>Security Preferences</TText>
             <TText fontFamily="Chirp-Medium" fontSize={10} color={theme.textSecondary} marginTop={2} letterSpacing={1}>CONTACTS, ALERTS & PRIVACY</TText>
           </YStack>
         </XStack>
 
-        <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}>
+        <ScrollView showsVerticalScrollIndicator keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}>
 
           {/* 1. EMERGENCY CONTACTS (top) — same card as the old one on the Safety screen */}
           <SectionLabel>EMERGENCY CONTACTS</SectionLabel>
@@ -189,7 +188,7 @@ const SafetySettingsScreen = ({ navigation }: any) => {
               <XStack marginTop={14} paddingTop={10} borderTopWidth={1} borderColor={cardBorder} alignItems="flex-start" gap={8}>
                 <Feather name="info" size={12} color={theme.textSecondary} style={{ marginTop: 2 }} />
                 <TText flex={1} fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary} lineHeight={16}>
-                  Contacts on StromPulse get an in-app alert. Others get WhatsApp when you're online, or SMS when you're offline.
+                  Contacts on Strompulse get an in-app alert. Up to 10 people also get an SMS, sent for you when you have internet.
                 </TText>
               </XStack>
             </YStack>
@@ -206,13 +205,35 @@ const SafetySettingsScreen = ({ navigation }: any) => {
           {/* 2. ALERT DELIVERY */}
           <SectionLabel>ALERT DELIVERY METHODS</SectionLabel>
           <YStack backgroundColor={cardBg} borderRadius={24} borderWidth={1} borderColor={cardBorder} marginBottom={12}>
-            <ToggleRow icon="bell" iconColor="#10BE7E" iconBg={isDarkMode ? "rgba(16,190,126,0.1)" : "#ECFDF5"} title="StromPulse In-App" subtitle="Instant alert to contacts who use StromPulse" value={settings.notifyInApp} onChange={(v: boolean) => update({ notifyInApp: v })} />
-            <ToggleRow icon="message-circle" iconColor="#22C55E" iconBg={isDarkMode ? "rgba(34,197,94,0.1)" : "#F0FDF4"} title="WhatsApp (Online)" subtitle="Used when you have internet. Unlimited." value={settings.notifyWhatsApp} onChange={(v: boolean) => update({ notifyWhatsApp: v })} />
-            <ToggleRow isLast icon="message-square" iconColor="#3B82F6" iconBg={isDarkMode ? "rgba(59,130,246,0.1)" : "#EFF6FF"} title="SMS (Offline)" subtitle={`Used with no internet. ${smsQuota.remaining} of ${smsQuota.limit} SMS SOS alerts left this month.`} value={settings.notifySms} onChange={(v: boolean) => update({ notifySms: v })} />
+            <ToggleRow icon="bell" iconColor="#10BE7E" iconBg={isDarkMode ? "rgba(16,190,126,0.1)" : "#ECFDF5"} title="Strompulse In-App" subtitle="Instant alert to contacts who use Strompulse" value={settings.notifyInApp} onChange={(v: boolean) => update({ notifyInApp: v })} />
+            <XStack padding={20} alignItems="center" borderBottomWidth={1} borderBottomColor={cardBorder}>
+              <YStack width={40} height={40} borderRadius={20} backgroundColor={isDarkMode ? "rgba(34,197,94,0.1)" : "#F0FDF4"} justifyContent="center" alignItems="center" marginRight={16}>
+                <Feather name="message-circle" size={18} color="#22C55E" />
+              </YStack>
+              <YStack flex={1} paddingRight={10}>
+                <TText fontFamily="Chirp-Bold" fontSize={15} color={theme.textPrimary} marginBottom={2}>WhatsApp</TText>
+                <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textSecondary} lineHeight={17}>SOS alerts on WhatsApp</TText>
+              </YStack>
+              <YStack backgroundColor={isDarkMode ? "rgba(16,190,126,0.15)" : "#ECFDF5"} paddingHorizontal={9} paddingVertical={5} borderRadius={9}>
+                <TText fontFamily="Chirp-Bold" fontSize={10} color={isDarkMode ? "#3BE0A8" : "#079A63"} letterSpacing={0.5}>COMING SOON</TText>
+              </YStack>
+            </XStack>
+            <ToggleRow isLast icon="message-square" iconColor="#3B82F6" iconBg={isDarkMode ? "rgba(59,130,246,0.1)" : "#EFF6FF"} title="SMS" subtitle={`Sent for you when you have internet. ${smsQuota.remaining} of ${smsQuota.limit} SMS SOS alerts left this month.`} value={settings.notifySms} onChange={(v: boolean) => update({ notifySms: v })} />
           </YStack>
           <TText fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary} lineHeight={16} marginLeft={4} marginBottom={32}>
-            SMS needs mobile network signal but not data. The SMS allowance resets automatically on the 1st of every month.
+            With internet, we text Nigerian numbers for you. With no internet, your phone's SMS app opens and you press send. The SMS allowance resets automatically on the 1st of every month.
           </TText>
+
+          {/* FAKE CALL */}
+          <SectionLabel>NAME OF FAKE CALLER</SectionLabel>
+          <YStack backgroundColor={cardBg} borderRadius={24} borderWidth={1} borderColor={cardBorder} padding={20} marginBottom={32}>
+            <TText fontFamily="Chirp-Medium" fontSize={13} color={theme.textSecondary} lineHeight={20} marginBottom={16}>
+              The caller name shown when you start a Fake Call from Safety Tools.
+            </TText>
+            <XStack backgroundColor={inputBg} borderRadius={16} paddingHorizontal={16} height={52} alignItems="center" borderWidth={1} borderColor={inputBorder}>
+              <TextInput style={{ flex: 1, fontFamily: "Chirp-Medium", fontSize: 15, color: theme.textPrimary }} placeholder="e.g. Mum, Boss..." placeholderTextColor={theme.textSecondary} value={fakeCallName} onChangeText={setFakeCallName} onBlur={() => update({ fakeCallName: fakeCallName.trim() || "Mum" })} />
+            </XStack>
+          </YStack>
 
           {/* 3. EMERGENCY NUMBERS */}
           <SectionLabel>EMERGENCY SERVICE NUMBERS</SectionLabel>
@@ -277,17 +298,6 @@ const SafetySettingsScreen = ({ navigation }: any) => {
           </YStack>
 
           {/* Automatic location sharing moved to Safety Tools → Quick tools. Everyone uses the standard SOS message. */}
-
-          {/* 7. FAKE CALL */}
-          <SectionLabel>FAKE CALL</SectionLabel>
-          <YStack backgroundColor={cardBg} borderRadius={24} borderWidth={1} borderColor={cardBorder} padding={20} marginBottom={32}>
-            <TText fontFamily="Chirp-Medium" fontSize={13} color={theme.textSecondary} lineHeight={20} marginBottom={16}>
-              The caller name shown when you start a Fake Call from Safety Tools.
-            </TText>
-            <XStack backgroundColor={inputBg} borderRadius={16} paddingHorizontal={16} height={52} alignItems="center" borderWidth={1} borderColor={inputBorder}>
-              <TextInput style={{ flex: 1, fontFamily: "Chirp-Medium", fontSize: 15, color: theme.textPrimary }} placeholder="e.g. Mum, Boss..." placeholderTextColor={theme.textSecondary} value={fakeCallName} onChangeText={setFakeCallName} onBlur={() => update({ fakeCallName: fakeCallName.trim() || "Mum" })} />
-            </XStack>
-          </YStack>
 
           {/* 8. PRIVACY */}
           <SectionLabel>PRIVACY</SectionLabel>

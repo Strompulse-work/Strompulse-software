@@ -18,7 +18,7 @@ const VideoPlayer = ({ url }: { url: string }) => {
       player={player}
       style={{ width, height: height * 0.8 }}
       nativeControls
-      allowsFullscreen
+      fullscreenOptions={{ enable: true }}
       contentFit="contain"
     />
   );
@@ -32,7 +32,7 @@ const MediaViewer = ({ media, startIndex = 0, visible, onClose }: { media: PostM
 
   return (
     <Modal visible={visible} animationType="fade" transparent={false} onRequestClose={onClose} statusBarTranslucent>
-      <StatusBar barStyle="light-content" backgroundColor="#000" />
+      <StatusBar barStyle="light-content" />
       <YStack flex={1} backgroundColor="#000" justifyContent="center">
         {visible && (
           <ScrollView

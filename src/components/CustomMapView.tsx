@@ -3,7 +3,7 @@ import { StyleSheet, View, Text, TouchableOpacity } from "react-native";
 import * as Location from "expo-location";
 import { Crosshair } from "phosphor-react-native";
 import UserPulseMarker from "./UserPulseMarker";
-import MapView, { Marker, Circle, PROVIDER_GOOGLE } from "react-native-maps";
+import MapView, { Marker, Circle } from "./maps";
 import { useTheme } from "../theme/ThemeContext";
 
 const STATUS_COLORS = {
@@ -51,7 +51,7 @@ const CustomMapView = ({
   scrollEnabled?: boolean; // Added type
   onDoublePress?: () => void; // e.g. open the map full screen
   showLocateButton?: boolean; // "back to where I am" button, like Google Maps
-  pulseKey?: any; // change it to replay the 5-second pulse around my position
+  pulseKey?: any; // change it to look up my position again
   locateBottom?: number;
   legendTop?: number;
 }) => {
@@ -75,10 +75,11 @@ const CustomMapView = ({
     return () => { alive = false; };
   }, [pulseKey]);
 
+  const EDGE = 0.0005;
   const insideBounds = (p: { latitude: number; longitude: number }) =>
     !mapBoundaries ||
-    (p.latitude >= mapBoundaries.southWest.latitude && p.latitude <= mapBoundaries.northEast.latitude &&
-     p.longitude >= mapBoundaries.southWest.longitude && p.longitude <= mapBoundaries.northEast.longitude);
+    (p.latitude >= mapBoundaries.southWest.latitude - EDGE && p.latitude <= mapBoundaries.northEast.latitude + EDGE &&
+     p.longitude >= mapBoundaries.southWest.longitude - EDGE && p.longitude <= mapBoundaries.northEast.longitude + EDGE);
 
   // Back to where I am (or to the city view when I'm outside this city)
   const locate = async () => {
@@ -107,18 +108,22 @@ const CustomMapView = ({
     }
   }, [region]);
 
-  // Physically lock the map panning to the city borders
-  useEffect(() => {
-    if (mapBoundaries && mapRef.current) {
-      mapRef.current.setMapBoundaries(mapBoundaries.northEast, mapBoundaries.southWest);
-    }
-  }, [mapBoundaries]);
+  // Keep the map inside the city: dragged past the border, it slides back to the edge
+  const keepInCity = (r: { latitude: number; longitude: number }) => {
+    if (!mapBoundaries || insideBounds(r)) return;
+    const { northEast, southWest } = mapBoundaries;
+    mapRef.current?.animateCamera({
+      center: {
+        latitude: Math.min(Math.max(r.latitude, southWest.latitude), northEast.latitude),
+        longitude: Math.min(Math.max(r.longitude, southWest.longitude), northEast.longitude),
+      },
+    }, { duration: 300 });
+  };
 
   return (
     <View style={[styles.container, style]}>
       <MapView
         ref={mapRef}
-        provider={PROVIDER_GOOGLE}
         style={styles.map}
         initialRegion={region || {
           latitude: 7.4000,
@@ -129,13 +134,15 @@ const CustomMapView = ({
         minZoomLevel={minZoomLevel} 
         zoomEnabled={zoomEnabled}     // Passed to native map
         scrollEnabled={scrollEnabled} // Passed to native map
-        showsUserLocation={true}
+        showsUserLocation={false}
         showsMyLocationButton={false}
         pitchEnabled={false}
         toolbarEnabled={false}
         onDoublePress={onDoublePress}
+        onRegionChangeComplete={keepInCity}
+        userInterfaceStyle={isDarkMode ? "dark" : "light"}
       >
-        {me && <UserPulseMarker coordinate={me} playKey={pulseKey} />}
+        {me && <UserPulseMarker coordinate={me} />}
         {markers.map((marker, index) => {
           const statusColors = getMarkerStatusColors(marker);
 
@@ -154,6 +161,7 @@ const CustomMapView = ({
                 coordinate={{ latitude: marker.latitude, longitude: marker.longitude }}
                 anchor={{ x: 0.5, y: 0.5 }}
                 onPress={() => onMarkerPress && onMarkerPress(marker.id)}
+                pin={{ size: 14, color: statusColors.solid, border: 2, label: marker.title }}
               >
                 <View style={styles.markerWrapper}>
                   <View style={[styles.markerDot, { backgroundColor: statusColors.solid }]} />
@@ -206,7 +214,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   map: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   markerWrapper: {
     alignItems: "center",

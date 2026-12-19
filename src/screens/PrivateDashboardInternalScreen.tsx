@@ -10,6 +10,7 @@ import { XStack, YStack, Text as TText } from "tamagui";
 import { Feather } from "@expo/vector-icons";
 import Svg, { Path, Defs, LinearGradient as SvgGradient, Stop, Circle as SvgCircle } from "react-native-svg";
 import { useTheme } from "../theme/ThemeContext";
+import { BackButton } from "../components/BackButton";
 
 // Reusable Donut Chart Component (Refactored to Tamagui)
 const DonutChartText = ({ percentage, value, label, color, isDarkMode, theme }: any) => {
@@ -52,15 +53,13 @@ const PrivateDashboardInternalScreen = ({ navigation }: any) => {
 
   return (
     <YStack flex={1} backgroundColor={isDarkMode ? "#0E110F" : theme.pageBg}>
-      <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} backgroundColor={isDarkMode ? "#0E110F" : theme.pageBg} />
+      <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
       
       <SafeAreaView style={{ flex: 1 }}>
         {/* --- MINIMALIST HEADER --- */}
         <XStack justifyContent="space-between" alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === 'android' ? 20 : 10} paddingBottom={20}>
           <XStack alignItems="center">
-            <TouchableOpacity onPress={() => navigation.goBack()} style={{ paddingRight: 16 }}>
-              <Feather name="chevron-left" size={24} color={theme.textPrimary} />
-            </TouchableOpacity>
+            <BackButton onPress={() => navigation.goBack()} style={{ marginLeft: -4, marginRight: 12 }} />
             <YStack>
               <TText fontSize={11} fontFamily="Chirp-Bold" color={theme.textSecondary} textTransform="uppercase" letterSpacing={1} marginBottom={2}>
                 Pole Sentinel 001
@@ -79,7 +78,7 @@ const PrivateDashboardInternalScreen = ({ navigation }: any) => {
           </TouchableOpacity>
         </XStack>
 
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 100 }} showsVerticalScrollIndicator>
           
           {/* --- MAIN HARDWARE STATUS CARD --- */}
           <YStack backgroundColor={isDarkMode ? "#171C19" : "#FFFFFF"} borderRadius={24} padding={24} borderWidth={1} borderColor={isDarkMode ? "#252C28" : theme.soft} marginBottom={24}>

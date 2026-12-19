@@ -34,4 +34,27 @@ finalConfig.resolver.resolveRequest = (context, moduleName, platform) => {
   return (tamaguiResolve || context.resolveRequest)(context, moduleName, platform);
 };
 
+// Windows allows only about 8,000 open files per program, and the bundler reads its saved files
+// all at once ("EMFILE: too many open files"). Let a limited number through at a time.
+const MAX_OPEN = 200;
+let open = 0;
+const waiting = [];
+const limited = (fn) => async (...args) => {
+  if (open >= MAX_OPEN) await new Promise((resolve) => waiting.push(resolve));
+  else open++;
+  try {
+    return await fn(...args);
+  } finally {
+    // Hand the slot straight to the next in line, or free it
+    if (waiting.length) waiting.shift()();
+    else open--;
+  }
+};
+if (Array.isArray(finalConfig.cacheStores)) {
+  for (const store of finalConfig.cacheStores) {
+    store.get = limited(store.get.bind(store));
+    store.set = limited(store.set.bind(store));
+  }
+}
+
 module.exports = finalConfig;

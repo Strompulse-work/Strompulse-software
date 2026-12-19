@@ -1,18 +1,18 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
 import {
-  Platform, StatusBar, Animated, SafeAreaView, Dimensions, Easing,
+  Platform, StatusBar, Animated, Dimensions, Easing,
   ScrollView, Alert, TouchableOpacity, View, Image, Switch, StyleSheet, Modal, Vibration, RefreshControl, ActivityIndicator
 } from "react-native";
 import { XStack, YStack, Text as TText } from "tamagui";
-import { Feather } from "@expo/vector-icons";
 import Svg, { Circle, Path as SvgPath } from "react-native-svg";
+import TabSafeArea from "../components/TabSafeArea";
 import { useTheme } from "../theme/ThemeContext";
 import { F, useFreshFonts, useFresh } from "../theme/fresh";
 import { FreshHeader, Title, SeeAll, GlowCard, PillButton, StatRow, Bubble, FreshSidebar } from "../components/fresh";
 import { GradientFill } from "../components/GreenGradient";
 import { LinearGradient } from "expo-linear-gradient";
 import {
-  ArrowLeft, ArrowRight, Siren, WhatsappLogo, ChatText, Shield, ShieldCheck, FirstAidKit, Pill, CheckCircle, MapPin, UserPlus,
+  ArrowRight, Siren, WhatsappLogo, ChatText, Shield, ShieldCheck, FirstAidKit, Pill, CheckCircle, MapPin, UserPlus,
   Broadcast, NavigationArrow, GearSix, CaretRight, Path, SquaresFour,
 } from "phosphor-react-native";
 import * as Location from "expo-location";
@@ -23,27 +23,36 @@ import NetInfo from "@react-native-community/netinfo";
 import AuthService from "../services/authService";
 import { useFocusEffect } from "@react-navigation/native";
 import { sendPushAlert } from "../utils/sendAlert";
+import { sendSosSms } from "../utils/sosSms";
 import { startSosLiveSharing, stopSosLiveSharing, isSosLiveSharing } from "../utils/sosLiveLocation";
-import { getMyIdentity } from "../utils/myIdentity";
+import { getMyIdentity, phoneKey } from "../utils/myIdentity";
 import { loadGroups, buildRecipients, SafetyGroup, GroupMember } from "../utils/safetyGroups";
 import { logSafetyEvent } from "../utils/safetyHistory";
 import { registerForPushNotificationsAsync } from "../utils/pushRegistration";
-import MapView, { Marker, PROVIDER_GOOGLE } from "react-native-maps";
+import MapView, { Marker } from "../components/maps";
+import { SkeletonSafety } from "../components/Skeleton";
 import UserPulseMarker from "../components/UserPulseMarker";
-import { JourneyIcon, ToolsIcon, SpinningGear } from "../components/AnimatedIcons";
+import { JourneyIcon, ToolsIcon } from "../components/AnimatedIcons";
 import {
   CONTACTS_KEY, DEFAULT_SECURITY_SETTINGS, SecuritySettings, SmsQuota, SMS_SOS_MONTHLY_LIMIT,
   loadSecuritySettings, getSmsSosQuota, consumeSmsSosQuota, normalizePhone, googleMapsLink,
   getDueAutoShareSlot, markAutoShareSlot,
 } from "../utils/securityConfig";
+import { BackButton } from "../components/BackButton";
 
 const { width } = Dimensions.get("window");
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const JOURNEY_KEY = "strompulse_journey_active";
 const SOS_COUNTDOWN_SECONDS = 5;
 const DEEP_GREENS = ["#22CC8A", "#0B9F68"] as const;
-// Room kept at the bottom so nothing hides behind the floating tab bar (the tab fits on one screen)
-const TAB_BAR_SPACE = Platform.OS === "ios" ? 84 : 106;
+// Room kept at the bottom so nothing hides behind the floating tab bar
+const PIN_ICONS: Record<string, string> = { hospital: "plus", pharmacy: "package", police: "shield" };
+const TAB_BAR_SPACE = Platform.OS === "ios" ? 118 : 106;
+// The green wave above Nearby Help, drawn to the width of the cards
+const WAVE_W = width - 36;
+const WAVE_H = 54;
+const wave = (w: number, h: number) => `M0 ${h * 0.68} C ${w * 0.25} ${h * 0.14}, ${w * 0.5} ${h * 0.14}, ${w * 0.62} ${h * 0.5} S ${w * 0.9} ${h * 0.91}, ${w} ${h * 0.41}`;
+const WAVE_LINE = wave(WAVE_W, WAVE_H);
 const AVATAR_COLORS = ["#3B82F6", "#8B5CF6", "#F59E0B", "#EC4899", "#14B8A6"];
 
 const GOOGLE_API_KEY = Platform.OS === "ios" ? "AIzaSyCeWigeIvMAGJ_X-qj8UqY6CoGTbzBSHfA" : "AIzaSyB76SNOlgP1dkPZXhlPPIU_650y45Cd1Mo";
@@ -64,6 +73,8 @@ const SafetyScreen = ({ navigation, route }: any) => {
   const [isJourneyActive, setIsJourneyActive] = useState(false);
   const [alertSent, setAlertSent] = useState(false);
   const [sosChannels, setSosChannels] = useState<string[]>([]);
+  const [sosSending, setSosSending] = useState(false);
+  const [sosTexted, setSosTexted] = useState<string[]>([]); // who the server texted (phoneKey)
   const [sosWasOnline, setSosWasOnline] = useState(true);
   const [sosMessage, setSosMessage] = useState("");
   const [sosRecipients, setSosRecipients] = useState<GroupMember[]>([]);
@@ -92,7 +103,7 @@ const SafetyScreen = ({ navigation, route }: any) => {
   const countdownTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const ringAnim = useRef(new Animated.Value(0)).current;
   const pulseAnim = useRef(new Animated.Value(1)).current;
-  // Bumped every time the tab opens → the icons and the map pulse animate for 5 seconds
+  // Bumped every time the tab opens → the journey icon draws itself for 5 seconds
   const [focusTick, setFocusTick] = useState(0);
   useFocusEffect(useCallback(() => { setFocusTick((n) => n + 1); }, []));
 
@@ -334,6 +345,9 @@ const SafetyScreen = ({ navigation, route }: any) => {
 
   const fireSosProtocol = async () => {
     setAlertSent(true);
+    setSosSending(true);
+    setSosTexted([]);
+    setSosChannels([]);
     const recipients = recipientsForSos();
     setSosRecipients(recipients);
     const phones = recipients.map((r) => r.phone);
@@ -351,7 +365,7 @@ const SafetyScreen = ({ navigation, route }: any) => {
       message += ` My last known location: ${currentLocation}.`;
       if (currentCoords) message += ` ${googleMapsLink(currentCoords.lat, currentCoords.lng)}`;
     }
-    message += ` Please send help immediately. Download Strompulse to view more details: strompulse.com/live`;
+    message += ` Please send help immediately. Download Strompulse to view more details: strompulse.com`;
     setSosMessage(message);
 
     const channels: string[] = [];
@@ -368,28 +382,36 @@ const SafetyScreen = ({ navigation, route }: any) => {
             ...(settings.locationSharing && currentCoords ? { lat: currentCoords.lat, lng: currentCoords.lng } : {}),
           })
         ).catch(() => {});
-        channels.push("StromPulse in-app alert");
+        channels.push("Strompulse in-app alert");
       }
       // Live location for recipients who open the SOS (stops after 1 hour or "I'm Safe")
       if (settings.locationSharing && currentCoords) {
         startSosLiveSharing(userName, currentCoords, phones).then((ok) => setSosLiveOn(ok)).catch(() => {});
       }
-      // 2) WhatsApp to the first emergency contact — others can be messaged from the SOS Sent screen
-      if (settings.notifyWhatsApp && recipients[0]) {
-        const opened = await openWhatsApp(recipients[0].phone, message);
-        if (opened) channels.push("WhatsApp");
-        else if (settings.notifySms && (await sendSmsSos(message, phones))) channels.push("SMS");
-      } else if (!settings.notifyInApp && settings.notifySms && (await sendSmsSos(message, phones))) {
-        channels.push("SMS");
+      // 2) SMS to everyone, sent by our server: no SMS app, nothing to press
+      if (settings.notifySms) {
+        const texted = await sendSosSms(phones, settings.locationSharing ? currentCoords : null);
+        if (texted.length) {
+          channels.push("SMS");
+          setSosTexted(texted.map((p) => phoneKey(p)));
+          consumeSmsSosQuota().then(setSmsQuota).catch(() => {});
+        }
       }
+      const textedByServer = channels.includes("SMS");
+      // 3) The server couldn't text anyone → the phone's own SMS app, so contacts without Strompulse still hear
+      if (!textedByServer && settings.notifySms && (await sendSmsSos(message, phones))) channels.push("SMS");
     } else if (settings.notifySms) {
-      // Offline → SMS (needs network signal, not data)
+      // Offline → our server can't be reached, so the phone's own SMS app (needs network signal, not data)
       if (await sendSmsSos(message, phones)) channels.push("SMS");
     }
 
     setSosChannels(channels);
+    setSosSending(false);
     logSafetyEvent({ type: "sos", at: Date.now(), recipients, groupNames, channels });
   };
+
+  // Whatever goes wrong, never leave the screen on "Sending"
+  const runSos = () => { fireSosProtocol().catch(() => {}).finally(() => setSosSending(false)); };
 
   const stopCountdown = () => {
     if (countdownTimer.current) clearInterval(countdownTimer.current);
@@ -416,7 +438,7 @@ const SafetyScreen = ({ navigation, route }: any) => {
       left -= 1;
       if (left <= 0) {
         stopCountdown();
-        fireSosProtocol();
+        runSos();
       } else {
         Vibration.vibrate(120);
         setCountdown(left);
@@ -431,7 +453,7 @@ const SafetyScreen = ({ navigation, route }: any) => {
 
   const sendSosNow = () => {
     stopCountdown();
-    fireSosProtocol();
+    runSos();
   };
 
   const openDirections = (place: any) => {
@@ -449,25 +471,23 @@ const SafetyScreen = ({ navigation, route }: any) => {
 
   if (!fontsReady) {
     return (
-      <YStack flex={1} backgroundColor={T.page} justifyContent="center" alignItems="center">
-        <ActivityIndicator size="large" color={T.accent} />
+      <YStack flex={1} backgroundColor={T.page}>
+        <TabSafeArea><SkeletonSafety /></TabSafeArea>
       </YStack>
     );
   }
 
   // ---------------- SOS SENT SCREEN ----------------
   if (alertSent) {
-    const delivered = sosChannels.length > 0;
+    const delivered = sosSending || sosChannels.length > 0;
     return (
       <YStack flex={1} backgroundColor={T.page}>
         <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
-        <SafeAreaView style={{ flex: 1 }}>
+        <TabSafeArea>
           <XStack alignItems="center" paddingHorizontal={18} paddingTop={Platform.OS === "android" ? 16 : 6} paddingBottom={6}>
-            <TouchableOpacity onPress={() => setAlertSent(false)}>
-              <Bubble size={44}><ArrowLeft size={19} color={T.ink} weight="bold" /></Bubble>
-            </TouchableOpacity>
+            <BackButton onPress={() => setAlertSent(false)} style={{ marginLeft: 2 }} />
           </XStack>
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40, paddingHorizontal: 18 }}>
+          <ScrollView showsVerticalScrollIndicator contentContainerStyle={{ paddingBottom: 40, paddingHorizontal: 18 }}>
             <YStack alignItems="center" marginTop={10}>
               <YStack width={104} height={104} borderRadius={52} backgroundColor={delivered ? T.dangerSoft : T.soft} justifyContent="center" alignItems="center">
                 <YStack width={76} height={76} borderRadius={38} backgroundColor={delivered ? T.danger : T.sub} justifyContent="center" alignItems="center">
@@ -475,10 +495,12 @@ const SafetyScreen = ({ navigation, route }: any) => {
                 </YStack>
               </YStack>
               <TText fontFamily={F.b} fontSize={30} color={T.ink} textAlign="center" letterSpacing={-0.8} marginTop={18} lineHeight={36}>
-                {delivered ? "SOS sent" : "Not delivered"}
+                {sosSending ? "Sending SOS…" : delivered ? "SOS sent" : "Not delivered"}
               </TText>
               <TText fontFamily={F.r} fontSize={15} color={T.sub} textAlign="center" lineHeight={22} marginTop={6} paddingHorizontal={20}>
-                {delivered
+                {sosSending
+                  ? "Alerting your contacts now. Keep the app open for a few seconds."
+                  : delivered
                   ? `${sosRecipients.length} ${sosRecipients.length === 1 ? "person was" : "people were"} alerted via ${sosChannels.join(", ")}.`
                   : "No alert could be sent. Please call emergency services directly."}
               </TText>
@@ -501,7 +523,10 @@ const SafetyScreen = ({ navigation, route }: any) => {
                       <YStack width={42} height={42} borderRadius={21} backgroundColor={AVATAR_COLORS[i % AVATAR_COLORS.length]} justifyContent="center" alignItems="center">
                         <TText fontFamily={F.b} fontSize={16} color="#FFF">{c.name.charAt(0).toUpperCase()}</TText>
                       </YStack>
-                      <TText flex={1} fontFamily={F.b} fontSize={15} color={T.ink} numberOfLines={1}>{c.name}</TText>
+                      <YStack flex={1}>
+                        <TText fontFamily={F.b} fontSize={15} color={T.ink} numberOfLines={1}>{c.name}</TText>
+                        {sosTexted.includes(phoneKey(c.phone)) && <TText fontFamily={F.m} fontSize={12} color={T.accentText}>SMS sent</TText>}
+                      </YStack>
                       <TouchableOpacity onPress={() => openWhatsApp(c.phone, sosMessage)}>
                         <Bubble size={40} bg="#25D366"><WhatsappLogo size={20} color="#FFF" weight="fill" /></Bubble>
                       </TouchableOpacity>
@@ -531,7 +556,7 @@ const SafetyScreen = ({ navigation, route }: any) => {
               <PillButton label="Close" onPress={() => setAlertSent(false)} />
             </YStack>
           </ScrollView>
-        </SafeAreaView>
+        </TabSafeArea>
       </YStack>
     );
   }
@@ -558,11 +583,14 @@ const SafetyScreen = ({ navigation, route }: any) => {
   return (
     <YStack flex={1} backgroundColor={T.page}>
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
-      <SafeAreaView style={{ flex: 1 }}>
+      <TabSafeArea>
         <FreshHeader onMenu={() => toggleSidebar(true)} />
 
-        {/* Fits on one screen — no scrolling */}
-        <YStack flex={1} paddingHorizontal={18} paddingBottom={TAB_BAR_SPACE}>
+        <ScrollView
+          showsVerticalScrollIndicator
+          contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: TAB_BAR_SPACE + 14 }}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={T.accent} colors={[T.accent]} />}
+        >
           {/* Where I am */}
           <XStack alignItems="center" gap={6} marginTop={8}>
             <MapPin size={14} color={T.accentText} weight="fill" />
@@ -572,7 +600,7 @@ const SafetyScreen = ({ navigation, route }: any) => {
           {/* Security settings */}
           <TouchableOpacity activeOpacity={0.88} onPress={() => navigation.navigate("SafetySettingsScreen")} style={{ marginTop: 10 }}>
             <XStack backgroundColor={T.card} borderRadius={22} borderWidth={1.5} borderColor={T.accent} paddingHorizontal={14} paddingVertical={11} alignItems="center" gap={12} {...T.shadow}>
-              <Bubble size={44} bg={T.accentSoft}><SpinningGear size={23} color={T.accentText} playKey={focusTick} /></Bubble>
+              <Bubble size={44} bg={T.accentSoft}><GearSix size={23} color={T.accentText} weight="duotone" /></Bubble>
               <YStack flex={1}>
                 <TText fontFamily={F.b} fontSize={18} color={T.ink} letterSpacing={-0.3}>Security Settings</TText>
                 <TText fontFamily={F.r} fontSize={12.5} color={T.sub} numberOfLines={1}>Manage your safety and alert preferences</TText>
@@ -609,7 +637,7 @@ const SafetyScreen = ({ navigation, route }: any) => {
 
             <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate("SafetyToolsScreen")} style={{ alignItems: "center", width: 96 }}>
               <YStack width={72} height={72} borderRadius={36} backgroundColor={T.card} justifyContent="center" alignItems="center" {...T.shadow}>
-                <ToolsIcon size={28} color={T.accentText} playKey={focusTick} />
+                <ToolsIcon size={28} color={T.accentText} />
               </YStack>
               <TText fontFamily={F.b} fontSize={12.5} color={T.ink} textAlign="center" marginTop={8}>Tools</TText>
             </TouchableOpacity>
@@ -661,8 +689,14 @@ const SafetyScreen = ({ navigation, route }: any) => {
             </XStack>
           )}
 
+          {/* Green wave */}
+          <Svg width={WAVE_W} height={WAVE_H} style={{ marginTop: 16 }}>
+            <SvgPath d={`${WAVE_LINE} L ${WAVE_W} ${WAVE_H} L 0 ${WAVE_H} Z`} fill={T.accent} opacity={0.14} />
+            <SvgPath d={WAVE_LINE} stroke={T.accent} strokeOpacity={0.45} strokeWidth={2.5} fill="none" />
+          </Svg>
+
           {/* Nearby help */}
-          <YStack flex={1} marginTop={12} backgroundColor={T.card} borderRadius={26} borderWidth={1.5} borderColor={T.accent} padding={12} justifyContent="space-between" {...T.shadow}>
+          <YStack marginTop={10} backgroundColor={T.card} borderRadius={26} borderWidth={1.5} borderColor={T.accent} padding={12} justifyContent="space-between" {...T.shadow}>
             <XStack alignItems="center" gap={10}>
               <YStack flex={1}>
                 <TText fontFamily={F.b} fontSize={18} color={T.ink} letterSpacing={-0.3}>Nearby Help</TText>
@@ -676,29 +710,23 @@ const SafetyScreen = ({ navigation, route }: any) => {
               </TouchableOpacity>
             </XStack>
 
-            <TouchableOpacity activeOpacity={0.9} onPress={() => openEmergencyMap()} style={{ marginTop: 10, flex: 1, minHeight: 56, maxHeight: 170 }}>
+            <TouchableOpacity activeOpacity={0.9} onPress={() => openEmergencyMap()} style={{ marginTop: 10, height: 180 }}>
               <YStack flex={1} borderRadius={18} overflow="hidden" backgroundColor={T.soft}>
                 {currentCoords ? (
                   <MapView
-                    style={{ ...StyleSheet.absoluteFillObject }}
-                    provider={PROVIDER_GOOGLE}
+                    style={{ ...StyleSheet.absoluteFill }}
                     initialRegion={{ latitude: currentCoords.lat, longitude: currentCoords.lng, latitudeDelta: 0.03, longitudeDelta: 0.03 }}
                     scrollEnabled={false} zoomEnabled={false} pitchEnabled={false} rotateEnabled={false} pointerEvents="none"
                   >
-                    <Marker coordinate={{ latitude: currentCoords.lat, longitude: currentCoords.lng }}>
-                      <YStack width={22} height={22} borderRadius={11} backgroundColor="rgba(16,190,126,0.3)" justifyContent="center" alignItems="center">
-                        <YStack width={11} height={11} borderRadius={6} backgroundColor={T.accent} borderWidth={2} borderColor="#FFF" />
-                      </YStack>
-                    </Marker>
                     {NEARBY_CATEGORIES.map((cat) => cat.list[0] ? (
-                      <Marker key={cat.key} coordinate={{ latitude: cat.list[0].lat, longitude: cat.list[0].lng }}>
+                      <Marker key={cat.key} coordinate={{ latitude: cat.list[0].lat, longitude: cat.list[0].lng }} pin={{ size: 22, color: cat.color, border: 2, icon: PIN_ICONS[cat.key] }}>
                         <YStack width={22} height={22} borderRadius={11} backgroundColor={cat.color} justifyContent="center" alignItems="center" borderWidth={2} borderColor="#FFF">
                           <cat.Icon size={11} color="#FFF" weight="fill" />
                         </YStack>
                       </Marker>
                     ) : null)}
-                    {/* My position: green radar pulse for the first 5 seconds */}
-                    {currentCoords && <UserPulseMarker coordinate={{ latitude: currentCoords.lat, longitude: currentCoords.lng }} playKey={focusTick} />}
+                    {/* My position: a still green dot */}
+                    {currentCoords && <UserPulseMarker coordinate={{ latitude: currentCoords.lat, longitude: currentCoords.lng }} />}
                   </MapView>
                 ) : (
                   <YStack flex={1} justifyContent="center" alignItems="center">
@@ -708,7 +736,7 @@ const SafetyScreen = ({ navigation, route }: any) => {
               </YStack>
             </TouchableOpacity>
 
-            {/* Hospital · Pharmacy · Police — fixed size so they never get squeezed; the map gives way instead */}
+            {/* Hospital · Pharmacy · Police — fixed size so they never get squeezed */}
             <XStack gap={8} marginTop={10} flexShrink={0} alignItems="stretch">
               {NEARBY_CATEGORIES.map((cat) => {
                 const p = cat.list[0];
@@ -739,8 +767,8 @@ const SafetyScreen = ({ navigation, route }: any) => {
               })}
             </XStack>
           </YStack>
-        </YStack>
-      </SafeAreaView>
+        </ScrollView>
+      </TabSafeArea>
 
       {/* ---------- SOS countdown ---------- */}
       <Modal visible={countdown !== null} animationType="fade" transparent={false} onRequestClose={cancelSos} statusBarTranslucent>

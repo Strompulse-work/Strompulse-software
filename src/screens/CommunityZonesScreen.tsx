@@ -1,4 +1,4 @@
-// src/screens/CommunityZonesScreen.tsx — one StromPulse area (params: { areaId, areaName })
+// src/screens/CommunityZonesScreen.tsx — one Strompulse area (params: { areaId, areaName })
 import React, { useEffect, useState } from "react";
 import { StatusBar, TouchableOpacity, SafeAreaView, Platform, ScrollView, Alert } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -7,10 +7,10 @@ import { GradientFill } from "../components/GreenGradient";
 import { notifyNotificationsChanged } from "../utils/notificationCenter";
 import { syncHomePowerSubscription, HOME_LOCATION_KEY } from "../utils/homePower";
 import { XStack, YStack, Text as TText } from "tamagui";
-import { Feather } from "@expo/vector-icons";
 import { useTheme } from "../theme/ThemeContext";
 import { DEVICE_LOCATIONS } from "../constants/gridLocations";
 import ZoneAnalytics from "../components/ZoneAnalytics";
+import { BackButton } from "../components/BackButton";
 
 const CommunityZonesScreen = ({ route, navigation }: any) => {
   const { theme, isDarkMode } = useTheme();
@@ -37,13 +37,11 @@ const CommunityZonesScreen = ({ route, navigation }: any) => {
 
   return (
     <YStack flex={1} backgroundColor={isDarkMode ? "#0E110F" : theme.pageBg}>
-      <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} backgroundColor={isDarkMode ? "#0E110F" : theme.pageBg} />
+      <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
 
       <SafeAreaView style={{ zIndex: 10 }}>
         <XStack alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={16}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: isDarkMode ? "#1F2622" : "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: isDarkMode ? "#252C28" : theme.divider }}>
-            <Feather name="chevron-left" size={20} color={theme.textPrimary} />
-          </TouchableOpacity>
+          <BackButton onPress={() => navigation.goBack()} style={{ marginLeft: -4 }} />
           <YStack marginLeft={16} flex={1}>
             <TText fontFamily="Chirp-Heavy" fontSize={18} color={theme.textPrimary} numberOfLines={1}>{displayTitle}</TText>
             <TText fontFamily="Chirp-Medium" fontSize={10} color={theme.textSecondary} marginTop={2} letterSpacing={1}>COMMUNITY ZONE · LIVE</TText>
@@ -65,7 +63,7 @@ const CommunityZonesScreen = ({ route, navigation }: any) => {
         </XStack>
       </SafeAreaView>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40, paddingTop: 4 }}>
+      <ScrollView showsVerticalScrollIndicator contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40, paddingTop: 4 }}>
         <ZoneAnalytics areaId={areaId} areaName={displayTitle} />
       </ScrollView>
     </YStack>

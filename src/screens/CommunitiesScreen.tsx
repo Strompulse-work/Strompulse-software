@@ -5,10 +5,11 @@ import {
   StatusBar, SafeAreaView, Platform, ScrollView, TouchableOpacity, TextInput, Modal,
   Alert, ActivityIndicator, Switch, KeyboardAvoidingView, RefreshControl,
 } from "react-native";
+import { ScrollBox } from "../components/ScrollList";
 import { XStack, YStack, Text as TText } from "tamagui";
 import { GXStack, GYStack } from "../components/GreenGradient";
 import { Feather } from "@expo/vector-icons";
-import * as Contacts from "expo-contacts";
+import * as Contacts from "expo-contacts/legacy";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "@react-navigation/native";
 import { useTheme } from "../theme/ThemeContext";
@@ -16,6 +17,8 @@ import AuthService from "../services/authService";
 import { CONTACTS_KEY, isValidPhone, normalizePhone } from "../utils/securityConfig";
 import { phoneKey, getMyIdentity } from "../utils/myIdentity";
 import { loadGroups, saveGroup, deleteGroup, leaveGroup, SafetyGroup, GroupMember, GROUP_EMOJIS } from "../utils/safetyGroups";
+import { SkeletonCards } from "../components/Skeleton";
+import { BackButton } from "../components/BackButton";
 
 const PALETTE = ["#10BE7E", "#3B82F6", "#8B5CF6", "#F59E0B", "#EF4444", "#0EA5E9"];
 const colorFor = (s: string) => PALETTE[Math.abs([...s].reduce((a, c) => a + c.charCodeAt(0), 0)) % PALETTE.length];
@@ -221,17 +224,15 @@ const CommunitiesScreen = ({ navigation }: any) => {
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
       <SafeAreaView style={{ flex: 1 }}>
         <XStack alignItems="center" paddingHorizontal={24} paddingTop={Platform.OS === "android" ? 20 : 10} paddingBottom={16}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={{ padding: 8, backgroundColor: cardBg, borderRadius: 12, borderWidth: 1, borderColor: divider }}>
-            <Feather name="chevron-left" size={20} color={theme.textPrimary} />
-          </TouchableOpacity>
+          <BackButton onPress={() => navigation.goBack()} style={{ marginLeft: -4 }} />
           <YStack marginLeft={16} flex={1}>
             <TText fontFamily="Chirp-Heavy" fontSize={18} color={theme.textPrimary}>Communities</TText>
             <TText fontFamily="Chirp-Medium" fontSize={10} color={theme.textSecondary} marginTop={2} letterSpacing={1}>SHARE JOURNEYS & SOS WITH YOUR CIRCLES</TText>
           </YStack>
         </XStack>
 
-        <ScrollView
-          showsVerticalScrollIndicator={false}
+        <ScrollBox
+          showsVerticalScrollIndicator
           contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#10BE7E" />}
         >
@@ -250,7 +251,7 @@ const CommunitiesScreen = ({ navigation }: any) => {
           )}
 
           {loading ? (
-            <YStack paddingVertical={40} alignItems="center"><ActivityIndicator color="#10BE7E" /></YStack>
+            <SkeletonCards count={4} />
           ) : (
             <>
               <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textSecondary} letterSpacing={1.5} marginBottom={12} marginLeft={4}>MY COMMUNITIES ({mine.length})</TText>
@@ -276,7 +277,7 @@ const CommunitiesScreen = ({ navigation }: any) => {
               )}
             </>
           )}
-        </ScrollView>
+        </ScrollBox>
       </SafeAreaView>
 
       {/* ---------- Create / edit community ---------- */}
@@ -291,7 +292,7 @@ const CommunitiesScreen = ({ navigation }: any) => {
               </TouchableOpacity>
             </XStack>
 
-            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}>
+            <ScrollBox keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}>
               <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textSecondary} letterSpacing={1.5} marginBottom={8} marginTop={8}>NAME</TText>
               <XStack backgroundColor={cardBg} borderRadius={16} paddingHorizontal={14} height={52} alignItems="center" borderWidth={1} borderColor={divider} marginBottom={12}>
                 <TText fontSize={20} marginRight={10}>{emoji}</TText>
@@ -394,7 +395,7 @@ const CommunitiesScreen = ({ navigation }: any) => {
               <XStack backgroundColor={soft} borderRadius={14} padding={12} gap={8} marginBottom={20}>
                 <Feather name="info" size={13} color={theme.textSecondary} style={{ marginTop: 2 }} />
                 <TText flex={1} fontFamily="Chirp-Medium" fontSize={11} color={theme.textSecondary} lineHeight={16}>
-                  Members on StromPulse get a notification that you added them, and can see this community and everyone in it. They receive in-app alerts when you share with the community, as long as their phone number is verified in the app.
+                  Members on Strompulse get a notification that you added them, and can see this community and everyone in it. They receive in-app alerts when you share with the community, as long as their phone number is verified in the app.
                 </TText>
               </XStack>
 
@@ -406,7 +407,7 @@ const CommunitiesScreen = ({ navigation }: any) => {
                   </XStack>
                 </TouchableOpacity>
               )}
-            </ScrollView>
+            </ScrollBox>
           </YStack>
         </KeyboardAvoidingView>
       </Modal>
@@ -422,7 +423,7 @@ const CommunitiesScreen = ({ navigation }: any) => {
             Created by {viewing?.owner_name || "a contact"}. You'll get {viewing?.alert_on_journey ? "their journeys automatically" : "journey shares sent to this community"}{viewing?.alert_on_sos ? ", plus their SOS alerts" : ""}.
           </TText>
           <TText fontFamily="Chirp-Bold" fontSize={11} color={theme.textSecondary} letterSpacing={1.5} marginBottom={8}>MEMBERS ({(viewing?.members.length || 0) + 1})</TText>
-          <ScrollView>
+          <ScrollBox>
             <YStack backgroundColor={cardBg} borderRadius={18} borderWidth={1} borderColor={divider} overflow="hidden" marginBottom={20}>
               {/* The creator first, then everyone else in the community */}
               <XStack alignItems="center" padding={12}>
@@ -456,7 +457,7 @@ const CommunitiesScreen = ({ navigation }: any) => {
                 </XStack>
               </TouchableOpacity>
             )}
-          </ScrollView>
+          </ScrollBox>
         </YStack>
       </Modal>
     </YStack>

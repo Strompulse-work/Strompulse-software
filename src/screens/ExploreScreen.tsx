@@ -165,7 +165,7 @@ const ExploreScreen = ({ navigation }: any) => {
           />
         </View>
       ) : (
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+        <ScrollView showsVerticalScrollIndicator contentContainerStyle={styles.content}>
           
           {/* Promoted Banner */}
           {(activeCategory === "All" || activeCategory === "Restaurants") && searchQuery === "" && (

@@ -1,7 +1,7 @@
 -- supabase/strompulse_news.sql
 -- STROMPULSE NEWS: automated updates about electricity, security and safety, shown in the
 -- Information tab ("For you") with the AUTOMATED UPDATE label.
--- The `strompulse-news` Edge Function fills this table; this file also schedules it every 30 min.
+-- The `strompulse-news` Edge Function fills this table; this file also schedules it every 15 min.
 --
 -- Run ONCE in Supabase → SQL Editor, after:
 --   1. npx supabase functions deploy strompulse-news --no-verify-jwt
@@ -37,14 +37,14 @@ alter table public.watcher_config enable row level security;
 delete from public.watcher_config where key = 'NEWS_SECRET';
 insert into public.watcher_config (key, value) values ('NEWS_SECRET', 'REPLACE_WITH_NEWS_SECRET');
 
--- Run the collector every 30 minutes
+-- Run the collector every 15 minutes
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
 
 select cron.unschedule('strompulse-news') where exists (select 1 from cron.job where jobname = 'strompulse-news');
 select cron.schedule(
   'strompulse-news',
-  '*/30 * * * *',
+  '*/15 * * * *',
   $$
   select net.http_post(
     url := 'https://evfstgmzwdhtwqogaknp.supabase.co/functions/v1/strompulse-news',

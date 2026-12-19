@@ -14,11 +14,11 @@ import {
   Alert,
   ActivityIndicator
 } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useTheme } from "../theme/ThemeContext";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
 import { publishMyProfilePhoto } from "../utils/profilePhoto";
+import { BackButton } from "../components/BackButton";
 
 const SettingsScreen = ({ navigation, route }: any) => {
   const { theme, isDarkMode } = useTheme();
@@ -66,7 +66,7 @@ const SettingsScreen = ({ navigation, route }: any) => {
     setTimeout(() => {
       setIsSaving(false);
       // Route the new params back to the Profile screen to trigger a re-render
-      navigation.navigate("Profile", { updatedName: name, updatedImage: avatar });
+      navigation.navigate("Profile", { updatedName: name, updatedImage: avatar }, { pop: true });
     }, 800); // Simulate API latency
   };
 
@@ -78,9 +78,7 @@ const SettingsScreen = ({ navigation, route }: any) => {
             
             {/* Header */}
             <View style={styles.header}>
-              <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.goBack()}>
-                <MaterialCommunityIcons name="arrow-left" size={24} color={theme.textPrimary} />
-              </TouchableOpacity>
+              <BackButton onPress={() => navigation.goBack()} />
               <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>Settings</Text>
               <View style={styles.iconBtn} />
             </View>

@@ -436,3 +436,15 @@ enabled = true
 # Called by pg_cron; it checks its own x-news-secret header instead of a user JWT
 verify_jwt = false
 entrypoint = "./functions/strompulse-news/index.ts"
+
+[functions.send-sms]
+enabled = true
+# Called by Supabase Auth's Send SMS hook; it checks the hook's signature instead of a user JWT
+verify_jwt = false
+entrypoint = "./functions/send-sms/index.ts"
+
+[functions.sos-sms]
+enabled = true
+# Called by the app; it checks the signed-in user itself (works with the new API keys)
+verify_jwt = false
+entrypoint = "./functions/sos-sms/index.ts"

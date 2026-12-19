@@ -1,4 +1,4 @@
-// src/components/GreenGradient.tsx — the StromPulse button fill: a gradient of two deep greens
+// src/components/GreenGradient.tsx — the Strompulse button fill: a gradient of two deep greens
 // (first used on the Security tab's "Go" buttons). Every green button in the app uses it.
 //
 //   <GXStack borderRadius={20} height={50} …>…</GXStack>   — drop-in for a green <XStack>
@@ -18,7 +18,7 @@ export const GradientFill = ({ radius = 0 }: { radius?: number }) => (
     start={{ x: 0, y: 0 }}
     end={{ x: 1, y: 1 }}
     pointerEvents="none"
-    style={[StyleSheet.absoluteFillObject, { borderRadius: radius }]}
+    style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
   />
 );
 

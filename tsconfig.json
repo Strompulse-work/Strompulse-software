@@ -11,7 +11,8 @@
     "moduleDetection": "force",
     "moduleResolution": "bundler",
     "customConditions": [
-      "react-native"
+      "react-native",
+      "react-native-legacy-deep-imports"
     ],
     "noEmit": true,
     "resolveJsonModule": true,

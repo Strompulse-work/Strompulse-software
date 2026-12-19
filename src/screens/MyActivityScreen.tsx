@@ -6,14 +6,16 @@ import {
   SafeAreaView, 
   TouchableOpacity, 
   ScrollView, 
-  Platform, 
-  ActivityIndicator 
+  Platform 
 } from "react-native";
+import { ScrollBox } from "../components/ScrollList";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useTheme } from "../theme/ThemeContext";
 import { supabase } from "../config/supabase";
 import AuthService from "../services/authService";
 import { useFocusEffect } from "@react-navigation/native";
+import { SkeletonList } from "../components/Skeleton";
+import { BackButton } from "../components/BackButton";
 
 const getRelativeTime = (date: Date) => {
   const now = new Date();
@@ -183,9 +185,7 @@ const MyActivityScreen = ({ navigation }: any) => {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: isDarkMode ? "#0E110F" : "#F4F6F8" }}>
       <View style={styles.header}>
-        <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.goBack()}>
-          <MaterialCommunityIcons name="arrow-left" size={24} color={theme.textPrimary} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>My Activity</Text>
         <View style={styles.iconBtn} />
       </View>
@@ -195,9 +195,7 @@ const MyActivityScreen = ({ navigation }: any) => {
       </View>
 
       {loading ? (
-        <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-          <ActivityIndicator size="large" color="#10BE7E" />
-        </View>
+        <SkeletonList padding={24} />
       ) : !userId ? (
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: 40 }}>
           <MaterialCommunityIcons name="account-lock-outline" size={48} color={theme.textSecondary} style={{ opacity: 0.5, marginBottom: 16 }} />
@@ -216,7 +214,7 @@ const MyActivityScreen = ({ navigation }: any) => {
           </Text>
         </View>
       ) : (
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        <ScrollBox contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }} showsVerticalScrollIndicator>
           {activities.map((item) => (
             <View key={item.id} style={[styles.card, { backgroundColor: isDarkMode ? "#171C19" : "#FFFFFF", borderColor: isDarkMode ? "#252C28" : "#F1F5F9" }]}>
               <View style={[styles.iconBox, { backgroundColor: item.bg }]}>
@@ -229,7 +227,7 @@ const MyActivityScreen = ({ navigation }: any) => {
               <Text style={[styles.time, { color: theme.textSecondary }]}>{item.time}</Text>
             </View>
           ))}
-        </ScrollView>
+        </ScrollBox>
       )}
     </SafeAreaView>
   );

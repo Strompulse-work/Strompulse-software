@@ -10,7 +10,7 @@ import { MessageMedia, ReplyRef, formatSeconds, avatarColor } from "../../utils/
 const BUBBLE_MEDIA_W = Math.min(260, Math.round(Dimensions.get("window").width * 0.66));
 
 /** Voice note: play / pause, progress and length. */
-export const VoiceBubble = ({ media, mine, textColor, subColor }: { media: MessageMedia; mine: boolean; textColor: string; subColor: string }) => {
+export const VoiceBubble = ({ media, mine, textColor, subColor, onLongPress }: { media: MessageMedia; mine: boolean; textColor: string; subColor: string; onLongPress?: (e: any) => void }) => {
   const { player, status } = useVoicePlayer(media.url);
   const duration = status?.duration || media.duration || 0;
   const position = status?.currentTime || 0;
@@ -42,7 +42,7 @@ export const VoiceBubble = ({ media, mine, textColor, subColor }: { media: Messa
   const accent = mine ? "#FFFFFF" : "#10BE7E";
   return (
     <XStack alignItems="center" gap={10} minWidth={200} paddingVertical={2}>
-      <TouchableOpacity onPress={toggle} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+      <TouchableOpacity onPress={toggle} onLongPress={onLongPress} delayLongPress={300} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
         <YStack width={38} height={38} borderRadius={19} backgroundColor={mine ? "rgba(255,255,255,0.22)" : "rgba(16,190,126,0.14)"} justifyContent="center" alignItems="center">
           <Feather name={playing ? "pause" : "play"} size={17} color={accent} style={playing ? undefined : { marginLeft: 2 }} />
         </YStack>
@@ -63,12 +63,12 @@ export const VoiceBubble = ({ media, mine, textColor, subColor }: { media: Messa
 };
 
 /** Photo or video in a bubble — tap to open full screen. */
-export const MediaBubble = ({ media, onOpen, uploading }: { media: MessageMedia; onOpen: () => void; uploading?: boolean }) => {
+export const MediaBubble = ({ media, onOpen, uploading, onLongPress }: { media: MessageMedia; onOpen: () => void; uploading?: boolean; onLongPress?: (e: any) => void }) => {
   const ratio = media.width && media.height ? Math.min(Math.max(media.height / media.width, 0.6), 1.35) : media.type === "video" ? 0.6 : 0.85;
   const w = BUBBLE_MEDIA_W;
   const h = Math.round(w * ratio);
   return (
-    <TouchableOpacity activeOpacity={0.9} onPress={onOpen} disabled={uploading}>
+    <TouchableOpacity activeOpacity={0.9} onPress={onOpen} onLongPress={onLongPress} delayLongPress={300} disabled={uploading}>
       <YStack width={w} height={h} borderRadius={12} overflow="hidden" backgroundColor="#0E110F" marginBottom={2}>
         {media.type === "image" ? (
           <Image source={{ uri: media.url }} style={{ width: w, height: h }} resizeMode="cover" />
