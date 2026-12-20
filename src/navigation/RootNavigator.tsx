@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Platform, Alert, StyleSheet, Modal } from "react-native";
+import { Platform, Alert, StyleSheet, Modal, StatusBar } from "react-native";
 import TabFillIcon, { TabShape } from "../components/TabFillIcon";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { createStackNavigator } from "@react-navigation/stack";
@@ -311,14 +311,23 @@ const MainTabs = () => {
 /** Covers the app until an account without a phone number adds one (older and Google accounts). */
 const RequirePhone = () => {
   const [needed, setNeeded] = React.useState(false);
+  const [shown, setShown] = React.useState(false);
   React.useEffect(() => {
     let alive = true;
-    accountNeedsPhone().then((n) => { if (alive) setNeeded(n); });
+    accountNeedsPhone().then((n) => {
+      if (!alive) return;
+      // An iPhone pop-up keeps the clock colour from behind it until the colour changes while it is open,
+      // so start dark and turn it white once it has opened (the top of this screen is dark green)
+      if (n && Platform.OS === "ios") StatusBar.setBarStyle("dark-content");
+      setNeeded(n);
+    });
     return () => { alive = false; };
   }, []);
   return (
-    <Modal visible={needed} animationType="slide" onRequestClose={() => {}}>
+    <Modal visible={needed} animationType="slide" onShow={() => setShown(true)} onRequestClose={() => {}}>
       <LinkPhoneScreen required onDone={() => setNeeded(false)} />
+      {/* Comes after the screen so it wins over the white clock that screen asks for too early */}
+      <StatusBar barStyle={shown || Platform.OS !== "ios" ? "light-content" : "dark-content"} />
     </Modal>
   );
 };

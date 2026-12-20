@@ -15,7 +15,10 @@ const useWebMap = Platform.OS === "ios" && Constants.executionEnvironment === Ex
 // How a pin looks on the web map, which can't show a marker's own children
 export interface Pin { size?: number; color: string; border?: number; icon?: string; iconSize?: number; text?: string; label?: string }
 
-const NativeMap = forwardRef<RNMapView, MapViewProps>((props, ref) => <RNMapView {...props} ref={ref} provider={PROVIDER_GOOGLE} />);
+// Always give both zoom limits: on iPhone a missing one is sent to Google as 0, and "closest 0, furthest 10" closes the app
+const NativeMap = forwardRef<RNMapView, MapViewProps>((props, ref) => (
+  <RNMapView {...props} minZoomLevel={props.minZoomLevel ?? 2} maxZoomLevel={props.maxZoomLevel ?? 21} ref={ref} provider={PROVIDER_GOOGLE} />
+));
 const NativeMarker = ({ pin: _pin, ...props }: MapMarkerProps & { pin?: Pin }) => <RNMarker {...props} />;
 
 type MapView = RNMapView;

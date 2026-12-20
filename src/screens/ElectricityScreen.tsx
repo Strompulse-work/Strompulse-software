@@ -999,7 +999,7 @@ const ElectricityScreen = ({ navigation }: any) => {
                 <TouchableOpacity activeOpacity={0.88} onPress={askForDevice} style={{ marginTop: 14 }} accessibilityRole="button" accessibilityLabel="Request a personal device">
                   <XStack backgroundColor={T.card} borderRadius={24} borderWidth={1.5} borderColor={T.line} padding={12} alignItems="center" gap={14} {...T.shadow}>
                     <YStack width={54} height={72} borderRadius={14} backgroundColor="#FFFFFF" overflow="hidden" alignItems="center" justifyContent="center">
-                      <Image source={require("../../assets/images/stromdevice.png")} style={{ width: 54, height: 72 }} resizeMode="contain" />
+                      <Image source={require("../../assets/images/stromdevice.jpg")} style={{ width: 54, height: 72 }} resizeMode="contain" />
                     </YStack>
                     <YStack flex={1}>
                       <TText fontFamily={F.b} fontSize={16.5} color={T.ink} letterSpacing={-0.3}>Request a personal device</TText>

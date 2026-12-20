@@ -9,6 +9,7 @@ import { Text, TextInput, useColorScheme, Platform, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { NavigationContainer, createNavigationContainerRef } from "@react-navigation/native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { SafeAreaProvider, initialWindowMetrics } from "react-native-safe-area-context";
 import * as SplashScreen from "expo-splash-screen";
 import * as Notifications from "expo-notifications";
 import * as Device from "expo-device";
@@ -261,7 +262,7 @@ export default function App() {
   }
 
   const app = (
-    <TamaguiProvider config={tamaguiConfig} defaultTheme={colorScheme === "dark" ? "dark" : "light"}>
+    <TamaguiProvider config={tamaguiConfig} defaultTheme={Platform.OS === "android" && colorScheme === "dark" ? "dark" : "light"}>
       <ThemeProvider>
         <GestureHandlerRootView style={{ flex: 1 }}>
           <NavigationContainer
@@ -301,11 +302,16 @@ export default function App() {
     </TamaguiProvider>
   );
 
-  // The opening screen lifts away over the app
+  // The opening screen lifts away over the app.
+  // SafeAreaProvider must wrap everything: pop-ups outside the navigator (like "add your phone number") need it too,
+  // and without it the app closes itself.
+  const backdrop = splashGone ? "#0B3D2A" : "#FFFFFF"; // white while the opening screen is up
   return (
-    <View style={{ flex: 1, backgroundColor: "#0B3D2A" }}>
+    <SafeAreaProvider initialMetrics={initialWindowMetrics} style={{ backgroundColor: backdrop }}>
+    <View style={{ flex: 1, backgroundColor: backdrop }}>
       {!isLoading && app}
       {!splashGone && <CustomSplashScreen leaving={!isLoading} onGone={() => setSplashGone(true)} />}
     </View>
+    </SafeAreaProvider>
   );
 }

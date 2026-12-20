@@ -1,20 +1,21 @@
-// src/screens/CustomSplashScreen.tsx — the opening screen.
+// src/screens/CustomSplashScreen.tsx — the opening screen: the real logo in its own green, on white.
 // The logo's two halves slide together, the pulse arrow draws through it and the name rises in. Once the app
-// is ready (`leaving`), the green lifts away like a wave and shows the app underneath.
+// is ready (`leaving`), the white lifts away like a wave and shows the app underneath.
 import React, { useEffect, useState } from "react";
 import { Animated, Easing, StatusBar, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import LogoMark, { LOGO_DRAW_MS } from "../components/brand/LogoMark";
-import { W } from "../components/brand/Waves";
 
 const WORD = "Strompulse";
+// The logo's own deep green, also used for the name
+const GREEN = "#1F4B29";
 const LOGO_START = 150;
 const NAME_START = LOGO_START + 950;
 
 /** From opening until the logo and name have settled (ms) */
 export const SPLASH_MS = LOGO_START + LOGO_DRAW_MS + 1000;
 
-// Lighter waves trail behind the dark one
+// Green waves trail behind the white one
 const TRAIL = ["#B8F7DF", "#4FDCA6", "#14B87C", "#0F8C5E"];
 const EDGE = 120;
 
@@ -63,12 +64,12 @@ const CustomSplashScreen = ({ leaving = false, onGone }: { leaving?: boolean; on
   return (
     // While it lifts, touches go through to the app
     <View style={StyleSheet.absoluteFill} pointerEvents={leaving ? "none" : "auto"}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle={leaving ? "light-content" : "dark-content"} />
       {TRAIL.map((color, i) => <Curtain key={color} color={color} height={height} flip={i % 2 === 1} style={up(0.28 - i * 0.07, 1 - i * 0.06)} />)}
-      <Curtain color={W.deep} height={height} style={up(0, 0.76)}>
+      <Curtain color="#FFFFFF" height={height} style={up(0, 0.76)}>
         <View style={[styles.center, { height }]}>
           <Animated.View style={{ transform: [{ scale: breathe.interpolate({ inputRange: [0, 1], outputRange: [1, 1.05] }) }] }}>
-            <LogoMark height={118} pulseColor={W.mint} animate delay={LOGO_START} />
+            <LogoMark height={88} color={GREEN} animate delay={LOGO_START} />
           </Animated.View>
           <View style={styles.nameRow} accessible accessibilityLabel="Strompulse">
             {WORD.split("").map((ch, i) => (
@@ -88,9 +89,9 @@ const CustomSplashScreen = ({ leaving = false, onGone }: { leaving?: boolean; on
 const styles = StyleSheet.create({
   center: { position: "absolute", left: 0, right: 0, top: 0, justifyContent: "center", alignItems: "center" },
   nameRow: { flexDirection: "row", marginTop: 22 },
-  letter: { fontFamily: "SoraTitle-Bold", fontSize: 27, color: "#FFFFFF", letterSpacing: 0.3 },
-  madeIn: { position: "absolute", bottom: 56, backgroundColor: "rgba(255,255,255,0.12)", borderRadius: 999, paddingHorizontal: 18, paddingVertical: 7 },
-  madeInText: { fontFamily: "DMSans_600SemiBold", fontSize: 13, color: "#D9F7EA" },
+  letter: { fontFamily: "SoraTitle-Bold", fontSize: 27, color: GREEN, letterSpacing: 0.3 },
+  madeIn: { position: "absolute", bottom: 56, backgroundColor: "#E6F4EA", borderRadius: 999, paddingHorizontal: 18, paddingVertical: 7 },
+  madeInText: { fontFamily: "DMSans_600SemiBold", fontSize: 13, color: GREEN },
 });
 
 export default CustomSplashScreen;

@@ -2,6 +2,7 @@
 // Three app themes: Light, Dark and STROMER (mint background, white cards, soft green borders).
 // Screens read their colours from `theme` (theme.pageBg, theme.cardBg, theme.divider, theme.soft…).
 import React, { createContext, useState, useContext, useEffect, useCallback } from "react";
+import { Appearance, Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export type ThemeMode = "light" | "dark" | "stromer";
@@ -109,6 +110,11 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       } catch {}
     })();
   }, []);
+
+  // Tell the iPhone which look the app is using, so its clock, battery, keyboard and pop-ups match it
+  useEffect(() => {
+    if (Platform.OS === "ios") Appearance.setColorScheme(themeMode === "dark" ? "dark" : "light");
+  }, [themeMode]);
 
   const setThemeMode = useCallback((mode: ThemeMode) => {
     setMode(mode);

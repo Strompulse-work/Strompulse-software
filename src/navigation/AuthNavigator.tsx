@@ -40,6 +40,8 @@ export const AuthNavigator: React.FC = () => {
     headerShown: false,
     // The green waves carry on from one screen to the next, so the screens fade instead of sliding
     animation: "fade",
+    // White clock and battery on the green tops. On iPhone these screens ignore <StatusBar>, so it is set here.
+    statusBarStyle: "light",
   };
 
   return (
