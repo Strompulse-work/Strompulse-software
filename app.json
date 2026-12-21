@@ -76,6 +76,15 @@
           "iosGoogleMapsApiKey": "AIzaSyCeWigeIvMAGJ_X-qj8UqY6CoGTbzBSHfA",
           "androidGoogleMapsApiKey": "AIzaSyB76SNOlgP1dkPZXhlPPIU_650y45Cd1Mo"
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": false,
+            "enableShrinkResourcesInReleaseBuilds": false
+          }
+        }
       ]
     ],
     "extra": {
