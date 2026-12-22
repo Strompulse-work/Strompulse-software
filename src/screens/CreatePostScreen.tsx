@@ -194,7 +194,7 @@ const CreatePostScreen = ({ navigation, route }: any) => {
           </XStack>
         )}
 
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
           <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 30 }} keyboardShouldPersistTaps="handled">
             {/* Me + what's on my mind */}
             <YStack {...box} borderWidth={1.5} borderColor={focused ? GREEN : c.divider} overflow="hidden">

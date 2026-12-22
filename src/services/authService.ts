@@ -13,6 +13,7 @@ import * as ExpoAuthSession from "expo-auth-session";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { unregisterPushTokenAsync } from "../utils/pushRegistration";
 import { clearMyIdentityCache } from "../utils/myIdentity";
+import { stopPresence } from "../utils/presence";
 import { keepTokensInSync } from "../utils/sessionGuard";
 
 WebBrowser.maybeCompleteAuthSession();
@@ -498,6 +499,7 @@ export class AuthService {
       // while we're still logged in), then forget the cached phone number.
       await unregisterPushTokenAsync();
       await clearMyIdentityCache();
+      stopPresence();
 
       const { error } = await supabase.auth.signOut();
       if (error) console.warn("Supabase logout error:", error);

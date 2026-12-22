@@ -29,9 +29,11 @@ export type NewsItem = {
   emergency_kind?: string | null;   // fire, explosion, flood… when Strompulse sent an emergency alert about it
   emergency_place?: string | null;
   emergency_at?: string | null;
+  video_id?: string | null;         // a TV news video (YouTube), shown with sound in Stromreels
 };
 
-const COLUMNS = "id, title, summary, body, image_url, images, source_url, source_name, category, region, published_at, comment_count, repost_count, emergency_kind, emergency_place, emergency_at";
+const COLUMNS = "id, title, summary, body, image_url, images, source_url, source_name, category, region, published_at, comment_count, repost_count, emergency_kind, emergency_place, emergency_at, video_id";
+const COLUMNS_V2 = "id, title, summary, body, image_url, images, source_url, source_name, category, region, published_at, comment_count, repost_count, emergency_kind, emergency_place, emergency_at";
 const COLUMNS_V1 = "id, title, summary, image_url, source_url, source_name, category, region, published_at";
 
 // ---------- live updates between screens (likes / saves) ----------
@@ -74,18 +76,27 @@ async function withStats(rows: any[]): Promise<NewsItem[]> {
 const selectNews = async (build: (cols: string) => any) => {
   let { data, error } = await build(COLUMNS);
   // body / images columns not added yet (strompulse_news_v2.sql) → still show the news
+  if (error && /video_id/i.test(error.message)) ({ data, error } = await build(COLUMNS_V2));
   if (error && /column|schema cache/i.test(error.message)) ({ data, error } = await build(COLUMNS_V1));
   if (error) return [];
   return data || [];
 };
 
 /** Latest news, newest first. Returns [] if the table isn't set up yet or you're offline. */
-export async function loadNews(opts: { limit?: number; before?: string | null } = {}): Promise<NewsItem[]> {
+/** videos: "exclude" (default, the Information feed: articles only), "only" (TV news videos) or "include". */
+export async function loadNews(opts: { limit?: number; before?: string | null; videos?: "exclude" | "only" | "include" } = {}): Promise<NewsItem[]> {
   try {
     await ensureSupabaseSession();
+    const videos = opts.videos ?? "exclude";
     const rows = await selectNews((cols) => {
       let q = supabase.from("strompulse_news").select(cols).order("published_at", { ascending: false }).limit(opts.limit ?? 20);
       if (opts.before) q = q.lt("published_at", opts.before);
+      if (cols.includes("video_id")) {
+        if (videos === "exclude") q = q.is("video_id", null);
+        if (videos === "only") q = q.not("video_id", "is", null);
+      } else if (videos === "only") {
+        q = q.eq("id", "00000000-0000-0000-0000-000000000000"); // no video column yet → no videos
+      }
       return q;
     });
     return withStats(rows);

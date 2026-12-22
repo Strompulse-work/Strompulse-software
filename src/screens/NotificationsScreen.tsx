@@ -12,9 +12,10 @@ import { DEVICE_LOCATIONS } from "../constants/gridLocations";
 import { useFocusEffect } from "@react-navigation/native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getMyIdentity, isAlertForMe, phoneKey } from "../utils/myIdentity";
+import { cleanSosText } from "../utils/place";
 import {
   markNotificationsSeen, notifyNotificationsChanged, onNotificationsChanged, getCommunityActivity, CommunityActivity,
-  READ_KEY, DISMISSED_KEY,
+  READ_KEY, DISMISSED_KEY, NOTIFICATION_KEEP_DAYS,
 } from "../utils/notificationCenter";
 import { onCommunitiesChanged } from "../utils/communities";
 import { avatarColor, messageUser } from "../utils/chat";
@@ -73,6 +74,8 @@ const extractCoords = (dbAlert: any, message: string) => {
 // written by the power-watcher). v1 contained guessed times copied from the restore time, so it is dropped.
 const OUTAGES_KEY = "strompulse_verified_outages_v2";
 const OLD_OUTAGES_KEY = "strompulse_verified_outages_v1";
+// Every notification is cleared once it is 8 weeks old
+const NOTIFICATION_KEEP_MS = NOTIFICATION_KEEP_DAYS * 24 * 3600 * 1000;
 
 // When a power-ON session ended (= when the outage started). Never guessed.
 const sessionEndTime = (sessionKey: string, node: any): Date | null => {
@@ -86,7 +89,7 @@ const sessionEndTime = (sessionKey: string, node: any): Date | null => {
   return end;
 };
 
-const stripLinks = (message: string) => message.replace(/\s*https?:\/\/\S+/g, "").trim();
+const stripLinks = (message: string) => cleanSosText(message);
 
 const parseDbAlert = (dbAlert: any, isDarkMode: boolean) => {
   const type = dbAlert.type?.toLowerCase() || "";
@@ -235,6 +238,7 @@ const NotificationsScreen = ({ navigation }: any) => {
         const { data, error } = await supabase
           .from("alerts")
           .select("*")
+          .gte("created_at", new Date(Date.now() - NOTIFICATION_KEEP_MS).toISOString())
           .order("created_at", { ascending: false })
           .limit(100);
         if (!error && data && isMounted) {
@@ -306,7 +310,7 @@ const NotificationsScreen = ({ navigation }: any) => {
       });
 
       if (hasChanges) {
-        const sorted = validStored.sort((a, b) => new Date(b.rawDate).getTime() - new Date(a.rawDate).getTime()).slice(0, 100);
+        const sorted = validStored.filter((o) => Date.now() - new Date(o.rawDate).getTime() < NOTIFICATION_KEEP_MS).sort((a, b) => new Date(b.rawDate).getTime() - new Date(a.rawDate).getTime()).slice(0, 100);
         AsyncStorage.setItem(OUTAGES_KEY, JSON.stringify(sorted));
         return sorted;
       }
@@ -381,8 +385,10 @@ const NotificationsScreen = ({ navigation }: any) => {
   }), [communityActivity]);
 
   const finalNotifications = useMemo(() => {
+    // Notifications clear themselves after 8 weeks
+    const oldest = Date.now() - NOTIFICATION_KEEP_MS;
     return [...supabaseAlerts, ...stromerItems, ...derivedPowerAlerts]
-      .filter((item) => !dismissedIds.has(item.id))
+      .filter((item) => !dismissedIds.has(item.id) && new Date(item.rawDate || 0).getTime() >= oldest)
       .map((item) => ({ ...item, isUnread: readIds.has(item.id) ? false : item.isUnread }))
       .sort((a, b) => new Date(b.rawDate || 0).getTime() - new Date(a.rawDate || 0).getTime());
   }, [supabaseAlerts, stromerItems, derivedPowerAlerts, dismissedIds, readIds]);

@@ -28,7 +28,7 @@ const ConnectPhone: React.FC<Props> = ({ onDone, onBack, step, steps, startWith 
   }, [enterCode]);
 
   const save = async () => {
-    if (!validNgPhone(phone)) { setError("Enter a valid Nigerian phone number, e.g. 0803 123 4567."); return; }
+    if (!validNgPhone(phone)) { setError("Enter a valid Nigerian phone number, e.g. 0906 012 2891."); return; }
     setBusy(true); setError(null);
     const res = await AuthService.addPhone(phone);
     setBusy(false);

@@ -63,6 +63,11 @@ export type SharedPostMeta = {
   community_name?: string;
   author_name?: string;
   category?: string;
+  /** A city community shared to a chat (tapping it opens the community) */
+  community_id?: string;
+  member_count?: number;
+  /** A Strompulse reel shared to a chat (tapping it opens Reels at that video) */
+  reel_id?: string;
 };
 
 /** A photo, video or voice note sent in a chat (stored in the "chat-media" bucket). */
@@ -126,7 +131,7 @@ export async function syncMyChatProfile(displayName: string) {
 export function chatErrorMessage(e: any): string {
   const msg = String(e?.message || e || "");
   if (/not_on_strompulse/.test(msg)) return "This number isn't on Strompulse yet, or hasn't verified their phone number.";
-  if (/invalid_phone/.test(msg)) return "Enter a full phone number, e.g. 08031234567.";
+  if (/invalid_phone/.test(msg)) return "Enter a full phone number, e.g. 09060122891.";
   if (/cannot_chat_with_self/.test(msg)) return "That's your own number.";
   if (/not_a_member/.test(msg)) return "You're no longer in this community.";
   if (/leave_the_community/.test(msg)) return "Community chats follow the community. Leave the community to leave this chat.";

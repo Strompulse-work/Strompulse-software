@@ -8,8 +8,9 @@ import { XStack, YStack, Text as TText } from "tamagui";
 import { GradientFill } from "./GreenGradient";
 import { LinearGradient } from "expo-linear-gradient";
 import {
-  List, X, CaretRight, User, BookmarkSimple, ShieldCheck, GearSix, Question, Info, SignOut, Cpu, ArrowRight,
+  List, X, CaretRight, User, BookmarkSimple, ShieldCheck, GearSix, Question, Info, SignOut, Cpu, ArrowRight, UsersThree,
 } from "phosphor-react-native";
+import { getMyUserId } from "../utils/chat";
 import ThemeModeSelector from "./ThemeModeSelector";
 import { F, useFresh } from "../theme/fresh";
 
@@ -178,7 +179,6 @@ export const FreshSidebar = ({ anim, onClose, navigation, fullName, avatar, onLo
   const go = (fn: () => void) => { onClose(); fn(); };
   const ic = (C: any) => <C size={19} color={T.ink} weight="duotone" />;
   const rows = [
-    { icon: ic(User), label: "Profile", fn: () => navigation.navigate("Profile") },
     { icon: ic(BookmarkSimple), label: "My subscriptions", fn: () => navigation.navigate("MySubscriptionsScreen") },
     { icon: ic(ShieldCheck), label: "Privacy and security", fn: () => navigation.navigate("PrivacySecurityScreen") },
     { icon: ic(GearSix), label: "Settings", fn: () => navigation.navigate("SettingsScreen", { currentName: fullName, currentImage: avatar }) },
@@ -213,6 +213,21 @@ export const FreshSidebar = ({ anim, onClose, navigation, fullName, avatar, onLo
                   <TText fontFamily={F.b} fontSize={17} color={T.ink} numberOfLines={1}>{fullName}</TText>
                   <TText fontFamily={F.r} fontSize={13} color={T.sub}>View profile</TText>
                 </YStack>
+                <CaretRight size={18} color={T.sub} weight="bold" />
+              </XStack>
+            </TouchableOpacity>
+            {/* My community profile: my posts, reposts, followers and numbers */}
+            <TouchableOpacity activeOpacity={0.85} onPress={() => go(async () => {
+              const id = await getMyUserId();
+              if (id) navigation.navigate("UserProfileScreen", { userId: id, name: fullName });
+            })}>
+              <XStack alignItems="center" gap={12} marginTop={12} paddingTop={12} borderTopWidth={1} borderTopColor={T.line}>
+                <YStack width={54} alignItems="center">
+                  <YStack width={38} height={38} borderRadius={19} backgroundColor={T.soft} justifyContent="center" alignItems="center">
+                    <UsersThree size={19} color={T.ink} weight="duotone" />
+                  </YStack>
+                </YStack>
+                <TText flex={1} fontFamily={F.m} fontSize={14.5} color={T.ink}>View community profile</TText>
                 <CaretRight size={18} color={T.sub} weight="bold" />
               </XStack>
             </TouchableOpacity>

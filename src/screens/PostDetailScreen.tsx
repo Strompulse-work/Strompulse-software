@@ -90,7 +90,7 @@ const PostDetailScreen = ({ navigation, route }: any) => {
         ) : missing || !post ? (
           <EmptyState icon="file-minus" title="Post not available" body="It may have been deleted, hidden after reports, or posted by someone you blocked." action="Go back" onAction={() => navigation.goBack()} />
         ) : (
-          <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={0}>
+          <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={0}>
             <FlatList
               data={section.threads}
               keyExtractor={(t) => t.comment.id}

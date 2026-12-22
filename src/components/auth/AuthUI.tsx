@@ -113,7 +113,7 @@ export const PhoneField = ({ value, onChangeText, autoFocus, onSubmitEditing }: 
       <TextInput
         value={value}
         onChangeText={(t) => onChangeText(t.replace(/[^\d ]/g, "").slice(0, 14))}
-        placeholder="803 123 4567"
+        placeholder="906 012 2891"
         placeholderTextColor="#9AA5A0"
         keyboardType="phone-pad"
         textContentType="telephoneNumber"

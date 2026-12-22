@@ -15,6 +15,7 @@ import { SkeletonCards, SkeletonFeed } from "../components/Skeleton";
 import { useCColors, GREEN, CommunityIcon, Chip, ComposeFab, EmptyState, Skyline } from "../components/community/ui";
 import PostCard, { usePostActions, usePostSync } from "../components/community/PostCard";
 import { BackButton } from "../components/BackButton";
+import SharePostSheet from "../components/community/SharePostSheet";
 
 const PAGE = 15;
 const SORTS: { id: FeedSort; label: string; icon: string }[] = [
@@ -34,6 +35,8 @@ const CommunityDetailScreen = ({ navigation, route }: any) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Share this city community to people and groups inside Strompulse (or other apps)
+  const [sharing, setSharing] = useState(false);
 
   const [category, setCategory] = useState<PostCategory | null>(null);
   const [sort, setSort] = useState<FeedSort>("hot");
@@ -138,7 +141,8 @@ const CommunityDetailScreen = ({ navigation, route }: any) => {
               { label: comm.notify_alerts ? "Turn off post notifications" : "Turn on post notifications", icon: comm.notify_alerts ? "bell-off" : "bell", hint: comm.notify_alerts ? "You get a notification for every new post here" : "You won't be notified about new posts here", onPress: toggleAlerts },
             ]
           : []),
-        { label: "Invite people", icon: "user-plus", hint: "Share this community", onPress: () => Share.share({ message: `Join the ${comm.name} community on Strompulse — what's happening in the city, power, security and safety. Get the app: https://strompulse.com/?community=${id}` }).catch(() => {}) },
+        { label: "Share community", icon: "send", hint: "Send it to people and groups on Strompulse", onPress: () => setSharing(true) },
+        { label: "Invite people", icon: "user-plus", hint: "Share this community outside Strompulse", onPress: () => Share.share({ message: `Join the ${comm.name} community on Strompulse — what's happening in the city, power, security and safety. Get the app: https://strompulse.com/?community=${id}` }).catch(() => {}) },
         { label: "STROMER guidelines", icon: "book-open", onPress: () => navigation.navigate("StromerGuidelinesScreen") },
         ...(comm.is_member ? [{ label: "Leave community", icon: "log-out", destructive: true, onPress: onLeave }] : []),
       ],
@@ -252,6 +256,9 @@ const CommunityDetailScreen = ({ navigation, route }: any) => {
         <XStack alignItems="center" paddingHorizontal={16} paddingTop={Platform.OS === "android" ? 18 : 6} paddingBottom={10}>
           <BackButton onPress={() => navigation.goBack()} style={{ marginLeft: 4 }} />
           <TText flex={1} fontFamily="Chirp-Heavy" fontSize={16} color={c.text} numberOfLines={1} marginHorizontal={12}>{title}</TText>
+          <TouchableOpacity onPress={() => setSharing(true)} disabled={!comm?.id} accessibilityLabel="Share community" style={{ padding: 8, backgroundColor: c.cardBg, borderRadius: 12, borderWidth: 1, borderColor: c.divider, marginRight: 8 }}>
+            <Feather name="send" size={19} color={c.text} />
+          </TouchableOpacity>
           <TouchableOpacity onPress={openMenu} disabled={!comm} style={{ padding: 8, backgroundColor: c.cardBg, borderRadius: 12, borderWidth: 1, borderColor: c.divider }}>
             <Feather name="more-horizontal" size={20} color={c.text} />
           </TouchableOpacity>
@@ -289,6 +296,7 @@ const CommunityDetailScreen = ({ navigation, route }: any) => {
       </SafeAreaView>
       {comm?.is_member && id && <ComposeFab aboveTabBar={false} onPress={() => navigation.navigate("CreatePostScreen", { communityId: id })} />}
       {actions.sheets}
+      <SharePostSheet post={null} community={sharing && comm?.id ? comm : null} onClose={() => setSharing(false)} navigation={navigation} />
     </YStack>
   );
 };

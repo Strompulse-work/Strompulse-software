@@ -40,8 +40,9 @@ export const AuthNavigator: React.FC = () => {
     headerShown: false,
     // The green waves carry on from one screen to the next, so the screens fade instead of sliding
     animation: "fade",
-    // White clock and battery on the green tops. On iPhone these screens ignore <StatusBar>, so it is set here.
-    statusBarStyle: "light",
+    // The white clock comes from <StatusBar barStyle="light-content" /> inside the auth screens.
+    // Don't set statusBarStyle here: on iPhone it needs UIViewControllerBasedStatusBarAppearance = YES,
+    // which Expo apps don't have, so it only shows a red error box.
   };
 
   return (

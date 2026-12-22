@@ -96,7 +96,7 @@ const SignupScreen: React.FC<Props> = ({ navigation }) => {
   // 1 → send code
   const sendCode = async () => {
     if (name.trim().length < 2) { setError("Please enter your name."); return; }
-    if (askPhone && !validNgPhone(phone)) { setError("Enter a valid Nigerian phone number, e.g. 0803 123 4567."); return; }
+    if (askPhone && !validNgPhone(phone)) { setError("Enter a valid Nigerian phone number, e.g. 0906 012 2891."); return; }
     if (by === "email" && !AuthService.isEmail(email)) { setError("Enter a valid email address."); return; }
     setBusy(true); setError(null);
     const res = await requestCode();

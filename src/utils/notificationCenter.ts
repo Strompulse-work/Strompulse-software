@@ -21,6 +21,9 @@ export const READ_KEY = "strompulse_read_alerts";
 export const DISMISSED_KEY = "strompulse_dismissed_alerts";
 const SEEN_AT_KEY = "strompulse_notifications_seen_at";
 const ELECTRICITY_WINDOW_MS = 15 * 60 * 1000;
+/** Notifications older than this are cleared (8 weeks). */
+export const NOTIFICATION_KEEP_DAYS = 56;
+const KEEP_MS = NOTIFICATION_KEEP_DAYS * 24 * 3600 * 1000;
 
 const listeners = new Set<() => void>();
 export const onNotificationsChanged = (fn: () => void) => {
@@ -218,7 +221,8 @@ export async function recordCommunityPush(n: Notifications.Notification | null |
       actorId: data.senderId || null,
       source: "push",
     });
-    await AsyncStorage.setItem(key, JSON.stringify(list.slice(0, 150)));
+    const fresh = list.filter((x) => Date.now() - new Date(x.createdAt).getTime() < KEEP_MS);
+    await AsyncStorage.setItem(key, JSON.stringify(fresh.slice(0, 150)));
     activityMemo = null;
     emit();
   } catch {}
@@ -324,6 +328,7 @@ export async function getCommunityActivity(force = false): Promise<CommunityActi
       (a.kind === b.kind || ((a.kind === "post_new" || a.kind === "post_alert") && (b.kind === "post_new" || b.kind === "post_alert"))) &&
       Math.abs(new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()) < 10 * 60 * 1000;
     const list = [...server, ...pushed.filter((p) => !server.some((f) => samePost(f, p)))]
+      .filter((a) => Date.now() - new Date(a.createdAt).getTime() < KEEP_MS)
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     activityMemo = { at: Date.now(), list };
     return list;

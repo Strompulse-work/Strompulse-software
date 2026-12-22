@@ -38,6 +38,7 @@ import { Colors } from "./src/styles/theme";
 import CustomSplashScreen, { SPLASH_MS } from "./src/screens/CustomSplashScreen";
 import FloatingChatButton from "./src/components/FloatingChatButton";
 import EmergencyBanner from "./src/components/EmergencyBanner";
+import ContactAlertBanner from "./src/components/ContactAlertBanner";
 import { clearChatIdentity } from "./src/utils/chat";
 
 // Lets the floating chat button navigate and know which screen is showing
@@ -294,6 +295,8 @@ export default function App() {
           </NavigationContainer>
           {/* Live emergency in Nigeria — shown when people enter the app */}
           {isSignedIn && !onboarding && <EmergencyBanner navigationRef={navigationRef} currentRoute={currentRoute} />}
+          {/* SOS from my contacts (red) and journeys shared with me (green) */}
+          {isSignedIn && !onboarding && <ContactAlertBanner navigationRef={navigationRef} currentRoute={currentRoute} />}
           {/* Floating chat — over every screen once signed in */}
           {isSignedIn && !onboarding && <FloatingChatButton navigationRef={navigationRef} currentRoute={currentRoute} />}
           <StatusBar style="light" />

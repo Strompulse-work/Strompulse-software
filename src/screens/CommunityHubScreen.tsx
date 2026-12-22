@@ -30,6 +30,8 @@ import { SkeletonFeed, SkeletonGroup, Sk } from "../components/Skeleton";
 import { getMyUserId } from "../utils/chat";
 import { showTabBar, tabBarHidden, tabBarScrollFor } from "../utils/tabBarScroll";
 import { useAdverts, AdCard } from "../components/AdCard";
+import { LinearGradient } from "expo-linear-gradient";
+import { Play, CaretRight } from "phosphor-react-native";
 
 const onTabScroll = tabBarScrollFor("Information");
 
@@ -127,7 +129,7 @@ const CommunityHubScreen = ({ navigation }: any) => {
       if (t === "all") {
         if (reset) {
           allOffsets.current = { joined: 0, other: 0 };
-          loadNews({ limit: 30 }).then((n) => { if (id === reqId.current) setNews(n); });
+          loadNews({ limit: 60 }).then((n) => { if (id === reqId.current) setNews(n); });
           loadReposts(null, 30).then((r) => { if (id === reqId.current) setReposts(r); }).catch(() => {});
         }
         const off = allOffsets.current;
@@ -410,13 +412,13 @@ const CommunityHubScreen = ({ navigation }: any) => {
 
       {commView === "mine" ? (
         <>
-          <HomeCard />
-          <SearchCity />
+          {HomeCard()}
+          {SearchCity()}
           {!!home && <Title top={16} size={18}>{`Posts in ${home.name}`}</Title>}
         </>
       ) : (
         <>
-          <SearchCity />
+          {SearchCity()}
           <Title top={16} size={18} right={<SeeAll onPress={() => findCity(false)} />}>Other city communities</Title>
           {nearbyLoading && !otherCities.length ? (
             <SkeletonGroup style={{ flexDirection: "row", gap: 10 }}><Sk w={180} h={58} r={29} /><Sk w={180} h={58} r={29} /></SkeletonGroup>
@@ -457,7 +459,7 @@ const CommunityHubScreen = ({ navigation }: any) => {
     >
       <FreshHeader onMenu={menu.open} />
       <YStack paddingHorizontal={18} paddingBottom={10}>
-        <Composer hint={composerHint} />
+        {Composer({ hint: composerHint })}
         <YStack marginTop={12}>
           <Segmented
             value={tab}
@@ -469,6 +471,20 @@ const CommunityHubScreen = ({ navigation }: any) => {
             ]}
           />
         </YStack>
+        {/* Stromreels: news and videos from across Nigeria, full screen like TikTok */}
+        <TouchableOpacity activeOpacity={0.88} onPress={() => navigation.navigate("ReelsScreen", { tab: "reels" })} style={{ marginTop: 10 }} accessibilityLabel="Open Stromreels">
+          <XStack height={52} borderRadius={26} overflow="hidden" alignItems="center" paddingLeft={6} paddingRight={14} gap={10}>
+            <LinearGradient colors={["#0B0F0D", "#0E5C3F", "#10BE7E"]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }} />
+            <YStack width={40} height={40} borderRadius={20} backgroundColor="#FF2D55" justifyContent="center" alignItems="center">
+              <Play size={18} color="#FFF" weight="fill" />
+            </YStack>
+            <YStack flex={1}>
+              <TText fontFamily={F.b} fontSize={15} color="#FFF">Stromreels</TText>
+              <TText fontFamily={F.r} fontSize={11.5} color="rgba(255,255,255,0.8)" numberOfLines={1}>Watch news and videos of what's happening in Nigeria</TText>
+            </YStack>
+            <CaretRight size={16} color="#FFF" weight="bold" />
+          </XStack>
+        </TouchableOpacity>
       </YStack>
     </Animated.View>
   );

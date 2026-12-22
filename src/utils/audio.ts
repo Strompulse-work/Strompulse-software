@@ -33,3 +33,12 @@ export const useVoicePlayer: (url: string) => { player: ExpoAudioTypes.AudioPlay
       return { player, status };
     }
   : () => ({ player: null, status: null });
+
+/** A looping background sound (e.g. the Stromreels news music), or null when audio isn't in this build. */
+export const useLoopSound: (source: any) => ExpoAudioTypes.AudioPlayer | null = mod
+  ? (source: any) => {
+      const player = mod!.useAudioPlayer(source);
+      try { player.loop = true; } catch {}
+      return player;
+    }
+  : () => null;

@@ -16,6 +16,7 @@ import AuthService from "../services/authService";
 import { supabase } from "../config/supabase";
 import { useFocusEffect } from "@react-navigation/native";
 import { CONTACTS_KEY, normalizePhone } from "../utils/securityConfig";
+import { syncEmergencyContacts } from "../utils/reels";
 import { SkeletonList } from "../components/Skeleton";
 import { BackButton } from "../components/BackButton";
 
@@ -44,6 +45,15 @@ const lookupStrompulseUsers = async (phones: string[]): Promise<Record<string, s
   const variants = Array.from(new Set(phones.flatMap(phoneVariants)));
   for (let i = 0; i < variants.length; i += 150) {
     const chunk = variants.slice(i, i + 150);
+    // Other people's profiles are private, so ask the server which numbers belong to Strompulse users
+    // (strompulse_users_by_phone, see supabase/strompulse_v3.sql). Falls back to the old direct read.
+    try {
+      const { data, error } = await supabase.rpc("strompulse_users_by_phone", { p_phones: chunk });
+      if (!error) {
+        (data || []).forEach((row: any) => { if (row.phone) found[phoneKey(String(row.phone))] = row.user_id; });
+        continue;
+      }
+    } catch {}
     try {
       const { data, error } = await supabase.from(STROMPULSE_USERS_TABLE).select(`id, ${STROMPULSE_PHONE_COLUMN}`).in(STROMPULSE_PHONE_COLUMN, chunk);
       if (error) { console.warn("[Contacts lookup]", error.message); return found; }
@@ -75,6 +85,7 @@ const ContactsScreen = ({ navigation }: any) => {
   const persist = async (list: any[]) => {
     setSavedContacts(list);
     await AsyncStorage.setItem(CONTACTS_KEY, JSON.stringify(list));
+    syncEmergencyContacts(list.map((c: any) => c?.phone || c?.phoneNumber || ""));
   };
 
   // Mark saved contacts that are on Strompulse (and keep their Strompulse user id for in-app alerts)
@@ -122,6 +133,7 @@ const ContactsScreen = ({ navigation }: any) => {
           const saved = await AsyncStorage.getItem(CONTACTS_KEY);
           const list = saved ? JSON.parse(saved) : [];
           setSavedContacts(list);
+          syncEmergencyContacts(list.map((c: any) => c?.phone || c?.phoneNumber || ""));
           loadPhoneContacts(list);
         } catch (e) {
           console.warn("Error loading contacts", e);

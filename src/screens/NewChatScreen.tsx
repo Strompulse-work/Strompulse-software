@@ -322,7 +322,7 @@ const NewChatScreen = ({ navigation, route }: any) => {
 
       {/* Name the new group */}
       <Modal visible={nameModal} transparent animationType="fade" onRequestClose={() => setNameModal(false)}>
-        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
+        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
           <YStack flex={1} backgroundColor="rgba(0,0,0,0.45)" justifyContent="center" paddingHorizontal={24}>
             <YStack backgroundColor={cardBg} borderRadius={24} padding={20}>
               <TText fontFamily="Chirp-Heavy" fontSize={18} color={theme.textPrimary} marginBottom={4}>Name your group</TText>

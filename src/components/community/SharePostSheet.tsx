@@ -7,9 +7,10 @@ import { XStack, YStack, Text as TText } from "tamagui";
 import { GXStack, GYStack } from "../GreenGradient";
 import { Feather } from "@expo/vector-icons";
 import { ChatSummary, listChats, sendPostMessage, SharedPostMeta, avatarColor, chatErrorMessage } from "../../utils/chat";
-import { Post, postLink, recordShare, shareTextFor } from "../../utils/communities";
+import { Community, Post, postLink, recordShare, shareTextFor, compactCount } from "../../utils/communities";
 import { NewsItem, newsLink, newsShareText } from "../../utils/news";
 import { useCColors, GREEN, Avatar } from "./ui";
+import { Reel, reelLink, reelShareText, recordReelShare } from "../../utils/reels";
 
 const metaFor = (p: Post): SharedPostMeta => {
   const firstImage = p.media.find((m) => m.type === "image");
@@ -37,9 +38,34 @@ const metaForNews = (n: NewsItem): SharedPostMeta => ({
   category: n.category,
 });
 
-const SharePostSheet = ({ post, news, onClose, navigation }: { post: Post | null; news?: NewsItem | null; onClose: () => void; navigation?: any }) => {
-  const item = post || news || null;
-  const noun = post ? "Post" : "Update";
+const communityLink = (id?: string | null) => `https://strompulse.com/?community=${id || ""}`;
+const communityShareText = (c: Community) =>
+  `Join the ${c.name} community on Strompulse — what's happening in the city: power, security, safety and everything else. ${communityLink(c.id)}`;
+const metaForCommunity = (c: Community): SharedPostMeta => ({
+  post_id: "",
+  community_id: c.id,
+  title: `${c.name} community`,
+  excerpt: `${compactCount(c.member_count || 0)} member${c.member_count === 1 ? "" : "s"} · Join to see what's happening in ${c.name}`,
+  image: null,
+  is_video: false,
+  community_name: "Strompulse city community",
+  member_count: c.member_count || 0,
+});
+
+const metaForReel = (r: Reel): SharedPostMeta => ({
+  post_id: "",
+  reel_id: r.id,
+  title: r.caption ? r.caption.slice(0, 120) : `Reel by ${r.author_name}`,
+  excerpt: [r.author_name, r.place].filter(Boolean).join(" · "),
+  image: r.thumb_url,
+  is_video: true,
+  community_name: "Stromreels",
+  author_name: r.author_name,
+});
+
+const SharePostSheet = ({ post, news, community, reel, onClose, navigation }: { post: Post | null; news?: NewsItem | null; community?: Community | null; reel?: Reel | null; onClose: () => void; navigation?: any }) => {
+  const item = post || news || community || reel || null;
+  const noun = post ? "Post" : community ? "Community" : reel ? "Reel" : "Update";
   const c = useCColors();
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -64,11 +90,12 @@ const SharePostSheet = ({ post, news, onClose, navigation }: { post: Post | null
   const send = async () => {
     if (!item || !selected.length) return;
     setSending(true);
-    const meta = post ? metaFor(post) : metaForNews(news!);
+    const meta = post ? metaFor(post) : community ? metaForCommunity(community) : reel ? metaForReel(reel) : metaForNews(news!);
     const results = await Promise.allSettled(selected.map((id) => sendPostMessage(id, meta, note)));
     setSending(false);
     const failed = results.filter((r) => r.status === "rejected") as PromiseRejectedResult[];
     if (post && failed.length < results.length) recordShare(post);
+    if (reel && failed.length < results.length) recordReelShare(reel);
     if (failed.length) {
       Alert.alert("Some didn't send", chatErrorMessage(failed[0].reason));
       return;
@@ -93,7 +120,7 @@ const SharePostSheet = ({ post, news, onClose, navigation }: { post: Post | null
     } catch {}
   };
 
-  const shareText = () => (post ? shareTextFor(post) : newsShareText(news!));
+  const shareText = () => (post ? shareTextFor(post) : community ? communityShareText(community) : reel ? reelShareText(reel) : newsShareText(news!));
   const whatsapp = () => {
     if (!item) return;
     Linking.openURL(`whatsapp://send?text=${encodeURIComponent(shareText())}`)
@@ -106,7 +133,7 @@ const SharePostSheet = ({ post, news, onClose, navigation }: { post: Post | null
   };
   const copyLink = async () => {
     if (!item) return;
-    await Clipboard.setStringAsync(post ? postLink(post.id) : newsLink(news!.id));
+    await Clipboard.setStringAsync(post ? postLink(post.id) : community ? communityLink(community.id) : reel ? reelLink(reel.id) : newsLink(news!.id));
     Alert.alert("Link copied", "Paste it anywhere to share.");
   };
 
@@ -146,7 +173,7 @@ const SharePostSheet = ({ post, news, onClose, navigation }: { post: Post | null
 
   return (
     <Modal visible={!!item} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <TouchableOpacity activeOpacity={1} onPress={onClose} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)" }} />
         <YStack backgroundColor={c.pageBg} borderTopLeftRadius={26} borderTopRightRadius={26} paddingTop={14} paddingBottom={Platform.OS === "ios" ? 30 : 16}>
           <YStack width={40} height={5} borderRadius={3} backgroundColor={c.divider} alignSelf="center" marginBottom={12} />

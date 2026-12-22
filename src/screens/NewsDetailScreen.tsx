@@ -77,7 +77,7 @@ const NewsDetailScreen = ({ navigation, route }: any) => {
         ) : missing || !news ? (
           <EmptyState icon="file-minus" title="Update not found" body="This automated update is no longer available." />
         ) : (
-          <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+          <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
           <ScrollView ref={scroller} showsVerticalScrollIndicator keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 30 }}>
             {/* Byline */}
             <XStack alignItems="center" marginTop={6} marginBottom={14}>

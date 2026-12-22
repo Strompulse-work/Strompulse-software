@@ -10,6 +10,7 @@ import { StatusBar, TouchableOpacity, SafeAreaView, Platform, Linking, Alert, Sc
 import { XStack, YStack, Text as TText } from "tamagui";
 import { Feather } from "@expo/vector-icons";
 import * as Location from "expo-location";
+import { formatExactPlace, cleanSosText } from "../utils/place";
 import * as Clipboard from "expo-clipboard";
 import { useTheme } from "../theme/ThemeContext";
 import { supabase } from "../config/supabase";
@@ -180,8 +181,8 @@ const LiveTrackingScreen = ({ navigation, route }: any) => {
       .then((res) => {
         const a = res?.[0];
         if (!active || !a) return;
-        const street = [a.streetNumber, a.street].filter(Boolean).join(" ") || a.name;
-        setAddress([street, a.district || a.subregion, a.city].filter(Boolean).join(", "));
+        const exact = formatExactPlace(a);
+        if (exact) setAddress(exact);
       })
       .catch(() => {});
     return () => { active = false; };
@@ -461,7 +462,7 @@ const LiveTrackingScreen = ({ navigation, route }: any) => {
 
                 {!!alertMessage && (
                   <YStack backgroundColor={isDarkMode ? t.softDark : t.soft} borderRadius={14} padding={12} marginBottom={14}>
-                    <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textPrimary} lineHeight={18} numberOfLines={4}>{alertMessage}</TText>
+                    <TText fontFamily="Chirp-Medium" fontSize={12} color={theme.textPrimary} lineHeight={18} numberOfLines={4}>{cleanSosText(alertMessage)}</TText>
                   </YStack>
                 )}
 

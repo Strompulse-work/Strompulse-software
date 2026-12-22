@@ -15,7 +15,9 @@ import { MagnifyingGlass, X, PencilSimpleLine, ChatCircleDots, WifiSlash, BellSl
 import { Avatar } from "../components/community/ui";
 import { ChatSummary, listChats, onChatChanged, getMyUserId, chatTimeLabel, avatarColor, DISAPPEAR_HOURS } from "../utils/chat";
 import { SkeletonList } from "../components/Skeleton";
+import { useOnlineUsers } from "../utils/presence";
 import { BackButton } from "../components/BackButton";
+import MomentsRow from "../components/chat/MomentsRow";
 
 const onTabScroll = tabBarScrollFor("Messages");
 
@@ -67,6 +69,7 @@ const ChatListScreen = ({ navigation, route }: any) => {
     return chats.filter((c) => (c.title || "").toLowerCase().includes(q) || (c.last_message_preview || "").toLowerCase().includes(q));
   }, [chats, query]);
 
+  const onlineIds = useOnlineUsers();
   const renderAvatar = (c: ChatSummary) => {
     if (c.kind !== "direct") {
       return (
@@ -75,7 +78,15 @@ const ChatListScreen = ({ navigation, route }: any) => {
         </YStack>
       );
     }
-    return <Avatar name={c.title || "?"} userId={c.other_user_id} size={50} />;
+    // Green dot = they have Strompulse open right now
+    return (
+      <YStack>
+        <Avatar name={c.title || "?"} userId={c.other_user_id} size={50} />
+        {!!c.other_user_id && onlineIds.has(c.other_user_id) && (
+          <YStack position="absolute" right={1} bottom={1} width={14} height={14} borderRadius={7} backgroundColor="#22C55E" borderWidth={2.5} borderColor={cardBg} />
+        )}
+      </YStack>
+    );
   };
 
   const previewFor = (c: ChatSummary) => {
@@ -174,7 +185,7 @@ const ChatListScreen = ({ navigation, route }: any) => {
         )}
 
         {loading ? (
-          <YStack flex={1}><SkeletonList /></YStack>
+          <YStack flex={1}><MomentsRow navigation={navigation} /><SkeletonList /></YStack>
         ) : (
           <ScrollFlatList
             data={filtered}
@@ -186,6 +197,7 @@ const ChatListScreen = ({ navigation, route }: any) => {
             contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: isTab ? 130 : 40, flexGrow: 1 }}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#10BE7E" />}
             keyboardShouldPersistTaps="handled"
+            ListHeaderComponent={query ? null : <YStack marginHorizontal={-18}><MomentsRow navigation={navigation} /></YStack>}
             ListEmptyComponent={
               <YStack flex={1} alignItems="center" justifyContent="center" paddingHorizontal={30} paddingTop={60}>
                 <YStack width={76} height={76} borderRadius={38} backgroundColor={T.accentSoft} justifyContent="center" alignItems="center" marginBottom={16}>

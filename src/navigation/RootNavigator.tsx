@@ -16,6 +16,8 @@ import { useChatUnreadTotal } from "../utils/chat";
 import { ensureSupabaseSession } from "../utils/sessionGuard";
 import { syncHomePowerSubscription } from "../utils/homePower";
 import { publishSavedProfilePhotoIfNeeded } from "../utils/profilePhoto";
+import { startPresence } from "../utils/presence";
+import { markContactBannerSeen } from "../components/ContactAlertBanner";
 import AuthService from "../services/authService";
 import { tabBarHidden, onTabFocus } from "../utils/tabBarScroll";
 
@@ -67,6 +69,14 @@ import StromerGuidelinesScreen from "../screens/StromerGuidelinesScreen";
 import UserProfileScreen from  "../screens/UserProfileScreen";
 import SavedPostsScreen from "../screens/SavedPostsScreen";
 import NewsDetailScreen from "../screens/NewsDetailScreen";
+import ReelsScreen from "../screens/ReelsScreen";
+import AsyncStorageForContacts from "@react-native-async-storage/async-storage";
+import { CONTACTS_KEY as EMERGENCY_CONTACTS_KEY } from "../utils/securityConfig";
+import { syncEmergencyContacts } from "../utils/reels";
+import CreateReelScreen from "../screens/CreateReelScreen";
+import ReelProfileScreen from "../screens/ReelProfileScreen";
+import MomentViewerScreen from "../screens/MomentViewerScreen";
+import CreateMomentScreen from "../screens/CreateMomentScreen";
 
 // --- NEW PROFILE SUB-SCREENS ---
 import MyActivityScreen from "../screens/MyActivityScreen";
@@ -122,6 +132,12 @@ const MainTabs = () => {
     ensureSupabaseSession().then((session) => {
       if (session) {
         registerForPushNotificationsAsync(session.user.id);
+        // "online" / "last seen" in chats
+        startPresence(session.user.id);
+        // Emergency contacts' numbers → server, so reels I repost reach them (Stromreels)
+        AsyncStorageForContacts.getItem(EMERGENCY_CONTACTS_KEY)
+          .then((s) => { const l = s ? JSON.parse(s) : []; if (Array.isArray(l) && l.length) syncEmergencyContacts(l.map((c: any) => c?.phone || "")); })
+          .catch(() => {});
         // Push alerts for power outages / restorations at my pinned home
         syncHomePowerSubscription();
         // A profile photo picked before photos were shared → share it now (once)
@@ -206,6 +222,7 @@ const MainTabs = () => {
         navigation.navigate("MainTabs", { screen: "Notifications" }, { pop: true });
         return;
       }
+      markContactBannerSeen(data.alertId);
       navigation.navigate("LiveTrackingScreen", {
         mode,
         senderId: data.senderId,
@@ -361,6 +378,11 @@ const RootNavigator = ({ isSignedIn }: { isSignedIn: boolean }) => {
       <Stack.Screen name="UserProfileScreen" component={UserProfileScreen} />
       <Stack.Screen name="SavedPostsScreen" component={SavedPostsScreen} />
       <Stack.Screen name="NewsDetailScreen" component={NewsDetailScreen} />
+      <Stack.Screen name="ReelsScreen" component={ReelsScreen} />
+      <Stack.Screen name="CreateReelScreen" component={CreateReelScreen} options={{ animation: "slide_from_bottom", gestureEnabled: false }} />
+      <Stack.Screen name="ReelProfileScreen" component={ReelProfileScreen} />
+      <Stack.Screen name="MomentViewerScreen" component={MomentViewerScreen} options={{ animation: "fade", gestureEnabled: false }} />
+      <Stack.Screen name="CreateMomentScreen" component={CreateMomentScreen} options={{ animation: "slide_from_bottom", gestureEnabled: false }} />
       <Stack.Screen name="EditProfileScreen" component={EditProfileScreen} />
       <Stack.Screen name="AboutScreen" component={AboutScreen} />
       <Stack.Screen name="RequestDeviceScreen" component={RequestDeviceScreen} />

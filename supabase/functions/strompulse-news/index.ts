@@ -1,8 +1,8 @@
 // supabase/functions/strompulse-news/index.ts — STROMPULSE NEWS collector
 //
-// Every 15 minutes (pg_cron, see supabase/strompulse_news.sql) this reads Nigerian news feeds,
-// keeps only stories about ELECTRICITY, SECURITY or SAFETY, and saves new ones into
-// public.strompulse_news. The app shows them in the Information tab as "AUTOMATED UPDATE".
+// Every 15 minutes (pg_cron, see supabase/strompulse_news.sql) this reads Nigerian news feeds and saves
+// ALL the news in Nigeria into public.strompulse_news, sorted into topics: electricity, security, safety,
+// sports, music, politics, entertainment, business, tech, education, faith (religion) and general. The app shows them in the Information tab as "AUTOMATED UPDATE".
 //
 // When a fresh story is a MAJOR live emergency anywhere in Nigeria (fire, explosion, flood, building collapse,
 // disease outbreak, attack, crash) it also sends a push notification to everyone, once per event, and
@@ -22,7 +22,11 @@ const serverKey = (): string => {
 };
 
 // Nigerian outlets with RSS feeds (photos included) + Google News searches for wider coverage.
-const FEEDS: { url: string; source?: string }[] = [
+type Category = "electricity" | "security" | "safety" | "sports" | "music" | "politics" | "entertainment" | "business" | "tech" | "education" | "religion" | "general";
+const gnews = (q: string, category?: Category) =>
+  ({ url: `https://news.google.com/rss/search?q=${encodeURIComponent(q + " when:2d")}&hl=en-NG&gl=NG&ceid=NG:en`, category });
+
+const FEEDS: { url: string; source?: string; category?: Category }[] = [
   { url: "https://tribuneonlineng.com/feed/", source: "Nigerian Tribune" },   // Ibadan-based
   { url: "https://punchng.com/feed/", source: "Punch" },
   { url: "https://www.vanguardngr.com/feed/", source: "Vanguard" },
@@ -44,14 +48,35 @@ const FEEDS: { url: string; source?: string }[] = [
     "cholera OR lassa OR diphtheria outbreak Nigeria",
     "gunmen OR bandits attack Nigeria",
     "boat OR tanker OR plane crash Nigeria",
-  ].map((q) => ({ url: `https://news.google.com/rss/search?q=${encodeURIComponent(q + " when:2d")}&hl=en-NG&gl=NG&ceid=NG:en` })),
+  ].map((q) => gnews(q)),
+  // Everything else happening in Nigeria (the search already says which topic it is)
+  gnews("Super Eagles OR NPFL OR Nigerian footballer OR D'Tigers", "sports"),
+  gnews("Nigeria sports", "sports"),
+  gnews("Afrobeats OR Nigerian musician OR Davido OR Wizkid OR Burna Boy OR Tems", "music"),
+  gnews("Nollywood OR BBNaija OR Nigerian celebrity", "entertainment"),
+  gnews("Nigeria politics OR INEC OR National Assembly OR governor", "politics"),
+  gnews("Nigeria economy OR naira OR CBN OR NGX stock", "business"),
+  gnews("Nigeria tech startup OR fintech Nigeria OR NCC telecom", "tech"),
+  gnews("JAMB OR WAEC OR ASUU OR Nigerian university", "education"),
+  gnews("CAN Nigeria church OR Nigeria mosque OR NSCIA OR RCCG OR Redeemed Christian Church OR Muslim Nigeria", "religion"),
 ];
 
-const RULES: { category: "electricity" | "security" | "safety"; re: RegExp }[] = [
+const RULES: { category: Category; re: RegExp }[] = [
   { category: "electricity", re: /\b(electricity|power (supply|outage|cut|restored|restoration)|blackout|ibedc|ikedc|ekedc|aedc|phed|eedc|kedco|jed|bedc|discos?|tcn|national grid|grid collapse|nerc|electricity tariff|band a|prepaid meter|metering|transformer|megawatts?)\b/i },
   { category: "security", re: /\b(police|kidnap(ped|pers|ping)?|abduct(ed|ion)?|armed robbers?|robbery|bandits?|gunmen|amotekun|insecurity|security operatives|cultists?|cult clash|vigilante|dss|army|soldiers)\b/i },
   { category: "safety", re: /\b(fire (outbreak|incident|razes|guts)|inferno|flood(s|ing)?|road (accident|crash)|auto crash|accident|frsc|road safety|building collapse|collapsed building|explosion|gas leak|outbreak|cholera|lassa fever|emergency services|nema|sema)\b/i },
+  { category: "sports", re: /\b(super eagles|super falcons|flying eagles|golden eaglets|d'tigers|npfl|afcon|world cup|premier league|la liga|champions league|football(er)?|striker|midfielder|goalkeeper|coach|match|fixture|athletics?|olympics?|boxing|basketball|tennis|nff|osimhen|lookman|iwobi|ndidi)\b/i },
+  { category: "music", re: /\b(afrobeats?|album|single|music|musician|singer|rapper|concert|grammy|headies|davido|wizkid|burna boy|tems|rema|asake|olamide|ayra starr|tiwa savage|seyi vibez|fireboy|kizz daniel)\b/i },
+  { category: "entertainment", re: /\b(nollywood|movie|film|actor|actress|bbnaija|big brother|celebrity|comedian|skit|netflix|box office|amvca|reality show|influencer)\b/i },
+  { category: "politics", re: /\b(tinubu|president|senate|senator|house of reps|national assembly|governor|inec|election|apc|pdp|labour party|lp|nnpp|adc|minister|lawmakers?|politic(s|al|ian)|campaign|primaries|impeach\w*|lga|chairman|local government|council)\b/i },
+  { category: "business", re: /\b(naira|dollar|cbn|inflation|economy|economic|gdp|budget|tax|firs|ngx|stock|shares|bank(s|ing)?|fintech|investors?|investment|petrol price|fuel price|dangote|nnpc|oil price|crude|trade|export|import|market price|prices? of|business|company|firm|revenue|profit)\b/i },
+  { category: "tech", re: /\b(tech|technology|startup|start-up|ai|artificial intelligence|app|software|internet|broadband|telecoms?|ncc|mtn|airtel|glo|9mobile|starlink|cyber|digital|data|smartphone|innovation|nitda)\b/i },
+  { category: "education", re: /\b(jamb|utme|waec|neco|asuu|university|universities|polytechnic|college of education|students?|pupils?|school(s)?|teachers?|lecturers?|exam(s|ination)?|scholarship|tetfund|nuc|education)\b/i },
+  { category: "religion", re: /\b(church|mosque|pastor|imam|bishop|cleric|christian(s|ity)?|muslims?|islam(ic)?|ramadan|eid|christmas|easter|can\b|nscia|rccg|winners chapel|deeper life|sultan|prayer|worship(pers)?|faith|religio(n|us))\b/i },
 ];
+
+// News from a Nigerian outlet that fits no topic is still news in Nigeria
+const OUTLET_DEFAULT: Category = "general";
 
 const REGIONS: { name: string; re: RegExp }[] = [
   { name: "Oyo", re: /\b(ibadan|oyo|ogbomoso|iseyin|saki|oyo state)\b/i },
@@ -124,6 +149,61 @@ const parseFeed = (xml: string, fallbackSource?: string): Item[] =>
       published: pub && !isNaN(Date.parse(pub)) ? new Date(pub).toISOString() : new Date().toISOString(),
     };
   }).filter((i) => i.title && i.link);
+
+// ---------------------------------------------------------------------------------------------
+// Video news: the short vertical clips (YouTube Shorts) of Nigerian TV news channels, shown in Stromreels
+// with their own sound. Public feeds, no key needed: feeds/videos.xml?playlist_id=UUSH + channel id without "UC".
+const VIDEO_CHANNELS: { id: string; source: string; category?: Category }[] = [
+  { id: "EXGDNclvmg6RW0vipJYsTQ", source: "Channels Television" },
+  { id: "gp4A6I8LCWrhUzn-5SbKvA", source: "TVC News" },
+  { id: "yEJX-kSj0kOOCS7Qlq2G7g", source: "Arise News" },
+  { id: "KnyVIW5QvfnsXddsjFKx4A", source: "Sahara Reporters" },
+  { id: "kY5L8JYwx7BT0cOXYZX_dw", source: "Plus TV Africa" },
+  { id: "8jyD9yXYdDFiu3W77JeZlQ", source: "TheCable" },
+  { id: "djXk1U6hmVpdLNkVrwe_gw", source: "TVC Entertainment", category: "entertainment" },
+];
+const cleanDescription = (s: string) =>
+  decode(s).split(/\n+/)
+    .map((l) => l.trim())
+    .filter((l) => l && !/https?:\/\/|subscribe|follow us|#\w+\s*#|^#|whatsapp channel|like and share|download (the|our) app/i.test(l))
+    .join("\n\n").slice(0, 1500);
+async function collectVideos(): Promise<{ rows: any[]; errors: string[] }> {
+  const rows: any[] = [];
+  const errors: string[] = [];
+  const maxAge = Date.now() - 4 * 24 * 3600 * 1000;
+  await Promise.all(VIDEO_CHANNELS.map(async (c) => {
+    try {
+      const res = await fetch(`https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH${c.id}`, { headers: { "User-Agent": "StrompulseNewsBot/1.0 (+https://strompulse.com)" } });
+      if (!res.ok) { errors.push(`video ${c.source} → ${res.status}`); return; }
+      const xml = await res.text();
+      for (const e of xml.split("<entry>").slice(1, 11)) {
+        const vid = (e.match(/<yt:videoId>([^<]+)</) || [])[1];
+        const title = decode((e.match(/<title>([^<]*)</) || [])[1] || "").trim();
+        const published = (e.match(/<published>([^<]+)</) || [])[1] || "";
+        if (!vid || !title || Date.parse(published) < maxAge) continue;
+        const desc = cleanDescription((e.match(/<media:description>([^<]*)</) || [])[1] || "");
+        const text = `${title} ${desc}`;
+        rows.push({
+          source_url: `https://www.youtube.com/shorts/${vid}`,
+          video_id: vid,
+          title: title.slice(0, 300),
+          summary: desc ? desc.split("\n\n")[0].slice(0, 400) : null,
+          body: desc && desc.length > 400 ? desc : null,
+          image_url: `https://i.ytimg.com/vi/${vid}/oar2.jpg`,
+          images: [`https://i.ytimg.com/vi/${vid}/hqdefault.jpg`],
+          source_name: c.source,
+          category: c.category ?? classify(text) ?? "general",
+          region: regionOf(text),
+          published_at: published,
+        });
+      }
+    } catch (err) {
+      errors.push(`video ${c.source} → ${String((err as any)?.message || err)}`);
+    }
+  }));
+  rows.sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
+  return { rows: rows.slice(0, 50), errors };
+}
 
 const classify = (text: string) => {
   for (const r of RULES) if (r.re.test(text)) return r.category;
@@ -286,7 +366,9 @@ Deno.serve(async (req: Request) => {
   const found = new Map<string, any>();
   const errors: string[] = [];
 
-  await Promise.all(FEEDS.map(async (f) => {
+  // Google News refuses many searches at once (429), so those go one after another; outlets go together
+  const isGoogle = (f: { url: string }) => f.url.includes("news.google.com");
+  const readFeed = async (f: (typeof FEEDS)[number]) => {
     try {
       const res = await fetch(f.url, { headers: { "User-Agent": "StrompulseNewsBot/1.0 (+https://strompulse.com)" } });
       if (!res.ok) { errors.push(`${f.url} → ${res.status}`); return; }
@@ -294,7 +376,11 @@ Deno.serve(async (req: Request) => {
         if (Date.parse(it.published) < maxAge) continue;
         const text = `${it.title} ${it.summary}`;
         const emergency = detectEmergency(it.title, it.summary);
-        const category = classify(text) ?? (emergency ? (emergency.kind === "attack" ? "security" : "safety") : null);
+        // Foreign stories from a Nigeria search are skipped; everything Nigerian is kept
+        if (!f.source && FOREIGN.test(it.title) && !/\bnigeria(n|ns)?\b/i.test(it.title)) continue;
+        const category: Category | null =
+          (emergency ? (emergency.kind === "attack" ? "security" : "safety") : null) ??
+          f.category ?? classify(text) ?? (f.source ? OUTLET_DEFAULT : null);
         if (!category) continue;
         // same story from two feeds: keep the one with a photo
         const key = it.title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 80);
@@ -316,14 +402,34 @@ Deno.serve(async (req: Request) => {
     } catch (e) {
       errors.push(`${f.url} → ${String((e as any)?.message || e)}`);
     }
-  }));
+  };
+  await Promise.all([
+    Promise.all(FEEDS.filter((f) => !isGoogle(f)).map(readFeed)),
+    (async () => {
+      for (const f of FEEDS.filter(isGoogle)) {
+        await readFeed(f);
+        await new Promise((r) => setTimeout(r, 700));
+      }
+    })(),
+  ]);
 
-  // Nigeria-wide sources: prefer Oyo / Ibadan stories, then newest; at most 25 per run
-  // Fresh emergencies always get in first
+  // Fresh emergencies always get in first, then every topic gets its turn (so sports, music, politics… all
+  // show up, not only one busy topic), Oyo / Ibadan stories first, then newest. At most 60 per run.
   const urgent = (r: any) => Number(Date.now() - Date.parse(r.published_at) < FRESH_MS && !!detectEmergency(r.title, r.summary || ""));
-  const rows = [...found.values()]
-    .sort((a, b) => urgent(b) - urgent(a) || Number(b.region === "Oyo") - Number(a.region === "Oyo") || Date.parse(b.published_at) - Date.parse(a.published_at))
-    .slice(0, 25);
+  const ordered = [...found.values()]
+    .sort((a, b) => urgent(b) - urgent(a) || Number(b.region === "Oyo") - Number(a.region === "Oyo") || Date.parse(b.published_at) - Date.parse(a.published_at));
+  const byTopic = new Map<string, any[]>();
+  ordered.forEach((r) => byTopic.set(r.category, [...(byTopic.get(r.category) || []), r]));
+  const rows: any[] = ordered.filter((r) => urgent(r));
+  for (let round = 0; rows.length < 60 && round < 25; round++) {
+    let added = false;
+    for (const list of byTopic.values()) {
+      const r = list[round];
+      if (r && !rows.includes(r)) { rows.push(r); added = true; }
+      if (rows.length >= 60) break;
+    }
+    if (!added) break;
+  }
 
   let inserted = 0;
   let alerts: any[] = [];
@@ -333,8 +439,21 @@ Deno.serve(async (req: Request) => {
     inserted = data?.length ?? 0;
     try { alerts = await alertEmergencies(db, data || []); } catch (e) { errors.push(`alerts → ${String((e as any)?.message || e)}`); }
   }
+  // Video news for Stromreels (never sends alerts)
+  let videos = 0;
+  try {
+    const v = await collectVideos();
+    errors.push(...v.errors);
+    if (v.rows.length) {
+      const { data, error } = await db.from("strompulse_news").upsert(v.rows, { onConflict: "source_url", ignoreDuplicates: true }).select("id");
+      if (error) errors.push(`videos → ${error.message}`);
+      videos = data?.length ?? 0;
+    }
+  } catch (e) {
+    errors.push(`videos → ${String((e as any)?.message || e)}`);
+  }
   // Keep the table small: drop anything older than 14 days
   await db.from("strompulse_news").delete().lt("published_at", new Date(Date.now() - 14 * 24 * 3600 * 1000).toISOString());
 
-  return json({ ok: true, matched: rows.length, inserted, alerts, errors });
+  return json({ ok: true, matched: rows.length, inserted, videos, alerts, errors });
 });

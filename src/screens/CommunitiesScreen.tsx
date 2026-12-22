@@ -120,7 +120,7 @@ const CommunitiesScreen = ({ navigation }: any) => {
   const addByNumber = () => {
     const phone = newPhone.trim();
     if (!isValidPhone(phone) || phone.replace(/\D/g, "").length < 10) {
-      Alert.alert("Invalid number", "Enter a full phone number, e.g. 08031234567.");
+      Alert.alert("Invalid number", "Enter a full phone number, e.g. 09060122891.");
       return;
     }
     if (hasMember(phone)) { Alert.alert("Already added", "That number is already in this community."); return; }
@@ -282,7 +282,7 @@ const CommunitiesScreen = ({ navigation }: any) => {
 
       {/* ---------- Create / edit community ---------- */}
       <Modal visible={editorOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setEditorOpen(false)}>
-        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
+        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
           <YStack flex={1} backgroundColor={isDarkMode ? "#0E110F" : theme.pageBg}>
             <XStack alignItems="center" justifyContent="space-between" paddingHorizontal={20} paddingTop={20} paddingBottom={12}>
               <TouchableOpacity onPress={() => setEditorOpen(false)}><TText fontFamily="Chirp-Bold" fontSize={14} color={theme.textSecondary}>Cancel</TText></TouchableOpacity>

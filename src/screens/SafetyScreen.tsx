@@ -39,6 +39,7 @@ import {
   getDueAutoShareSlot, markAutoShareSlot,
 } from "../utils/securityConfig";
 import { BackButton } from "../components/BackButton";
+import { exactPlaceName } from "../utils/place";
 
 const { width } = Dimensions.get("window");
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
@@ -218,11 +219,8 @@ const SafetyScreen = ({ navigation, route }: any) => {
       setCurrentCoords(coords);
       fetchEmergencyPlaces(coords.lat, coords.lng);
 
-      let place = `${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`;
-      try {
-        const response = await Location.reverseGeocodeAsync({ latitude: coords.lat, longitude: coords.lng });
-        if (response.length > 0) place = `${response[0].district || response[0].city}, ${response[0].region}`;
-      } catch {}
+      // Exact place: "Orelope Street, Alimosho, Lagos"
+      const place = (await exactPlaceName(coords.lat, coords.lng)) || `${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`;
       if (isActive()) setCurrentLocation(place);
 
       const name = (session?.user as any)?.full_name || savedName || "Your contact";
@@ -360,12 +358,32 @@ const SafetyScreen = ({ navigation, route }: any) => {
 
     const userName = user?.full_name || localName || "Someone";
     // Everyone uses the standard Strompulse emergency message (custom messages were removed)
-    let message = `🚨 SOS ALERT from ${userName}: I am in an emergency.`;
+    // Where I am right now, as exactly as possible ("Orelope Street, Alimosho, Lagos")
+    let here = currentCoords;
+    let place = currentLocation;
     if (settings.locationSharing) {
-      message += ` My last known location: ${currentLocation}.`;
-      if (currentCoords) message += ` ${googleMapsLink(currentCoords.lat, currentCoords.lng)}`;
+      try {
+        const fresh = await Promise.race([
+          Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
+          new Promise<null>((r) => setTimeout(() => r(null), 3000)),
+        ]);
+        if (fresh) {
+          here = { lat: fresh.coords.latitude, lng: fresh.coords.longitude };
+          setCurrentCoords(here);
+        }
+      } catch {}
+      if (here) {
+        const exact = await exactPlaceName(here.lat, here.lng, 2500);
+        if (exact) { place = exact; setCurrentLocation(exact); }
+      }
     }
-    message += ` Please send help immediately. Download Strompulse to view more details: strompulse.com`;
+    const hasPlace = !!place && !/^(Locating|Location Permission)/.test(place);
+    const locationLine = settings.locationSharing && hasPlace ? ` My last known location: ${place}.` : "";
+    const mapLink = settings.locationSharing && here ? ` ${googleMapsLink(here.lat, here.lng)}` : "";
+    // In-app alert: the person already has Strompulse, so no download line
+    const appMessage = `🚨 SOS ALERT from ${userName}: I am in an emergency.${locationLine} Please send help immediately.`;
+    // SMS / WhatsApp: may go to someone without Strompulse
+    const message = `${appMessage.replace(" Please send help immediately.", `${mapLink} Please send help immediately.`)} Download Strompulse to view more details: strompulse.com`;
     setSosMessage(message);
 
     const channels: string[] = [];
@@ -374,23 +392,23 @@ const SafetyScreen = ({ navigation, route }: any) => {
       // 1) In-app alert + push to every recipient (not awaited, so nothing is delayed)
       if (settings.notifyInApp) {
         Promise.resolve(
-          sendPushAlert("emergency", `SOS alert from ${userName}`, message, phones, {
+          sendPushAlert("emergency", `SOS alert from ${userName}`, appMessage, phones, {
             kind: "sos", senderName: userName,
             recipientNames: recipients.map((r) => r.name),
             ...(localSecurity ? { localSecurityPhone: normalizePhone(localSecurity.phone) } : {}),
             ...(groupNames.length ? { groupName: groupNames.join(", ") } : {}),
-            ...(settings.locationSharing && currentCoords ? { lat: currentCoords.lat, lng: currentCoords.lng } : {}),
+            ...(settings.locationSharing && here ? { lat: here.lat, lng: here.lng, place: hasPlace ? place : undefined } : {}),
           })
         ).catch(() => {});
         channels.push("Strompulse in-app alert");
       }
       // Live location for recipients who open the SOS (stops after 1 hour or "I'm Safe")
-      if (settings.locationSharing && currentCoords) {
-        startSosLiveSharing(userName, currentCoords, phones).then((ok) => setSosLiveOn(ok)).catch(() => {});
+      if (settings.locationSharing && here) {
+        startSosLiveSharing(userName, here, phones).then((ok) => setSosLiveOn(ok)).catch(() => {});
       }
       // 2) SMS to everyone, sent by our server: no SMS app, nothing to press
       if (settings.notifySms) {
-        const texted = await sendSosSms(phones, settings.locationSharing ? currentCoords : null);
+        const texted = await sendSosSms(phones, settings.locationSharing ? here : null);
         if (texted.length) {
           channels.push("SMS");
           setSosTexted(texted.map((p) => phoneKey(p)));

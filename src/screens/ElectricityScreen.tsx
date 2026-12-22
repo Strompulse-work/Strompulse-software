@@ -14,7 +14,7 @@ import { Feather, Ionicons } from "@expo/vector-icons";
 import Svg, { Rect, Text as SvgText, Line } from "react-native-svg";
 import TabSafeArea from "../components/TabSafeArea";
 import { useTheme } from "../theme/ThemeContext";
-import { F, useFreshFonts, useFresh } from "../theme/fresh";
+import { F, useFreshFonts, useFresh, GREEN } from "../theme/fresh";
 import { FreshHeader, Title, SeeAll, GlowCard, PillButton, Segmented, Pill, Radio, StatRow, Bubble, FreshSidebar } from "../components/fresh";
 import {
   MapPin, CaretDown, CaretUp, CaretRight, House, SquaresFour, ChartBar, Lightning, LightningSlash, MagnifyingGlass, X, Clock, Trash,
@@ -597,7 +597,12 @@ const ElectricityScreen = ({ navigation }: any) => {
     apiSearchResults.forEach((r) => combinedSearchResults.push(r));
   }
 
-  const onRefresh = async () => { setRefreshing(true); setCurrentTime(Date.now()); setTimeout(() => setRefreshing(false), 1000); };
+  // Power status is live already; pulling down re-reads my home and the time, then the spinner stops
+  const onRefresh = async () => {
+    setRefreshing(true);
+    setCurrentTime(Date.now());
+    setTimeout(() => setRefreshing(false), 1200);
+  };
 
   if (!fontsReady || (devicesLoading && devices.length === 0)) {
     return (
@@ -768,6 +773,8 @@ const ElectricityScreen = ({ navigation }: any) => {
               showsVerticalScrollIndicator
               keyboardShouldPersistTaps="handled"
               nestedScrollEnabled
+              // Pull down → spinning refresh icon, like the other tabs
+              refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={GREEN} colors={[GREEN]} />}
             >
               {/* Home — colour follows the power status. Tap anywhere → analytics; the pen → change address. */}
               {!isMapSearchFocused && (
@@ -1053,7 +1060,8 @@ const ElectricityScreen = ({ navigation }: any) => {
                       {communityFilter === "all" ? `No communities found in ${selectedCity}.` : `No ${COMMUNITY_FILTERS.find((f) => f.key === communityFilter)?.label.toLowerCase()} covered in ${selectedCity} yet.`}
                     </TText>
                   ) : (
-                    <ScrollBox style={{ flexGrow: 0 }} scrollIndicatorInsets={{ top: 14, bottom: 14 }} showsVerticalScrollIndicator persistentScrollbar nestedScrollEnabled keyboardShouldPersistTaps="handled">
+                    <ScrollBox style={{ flexGrow: 0 }} scrollIndicatorInsets={{ top: 14, bottom: 14 }} showsVerticalScrollIndicator persistentScrollbar nestedScrollEnabled keyboardShouldPersistTaps="handled"
+                      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={GREEN} colors={[GREEN]} />}>
                       {communityList.map((item, idx) => {
                         const color = statusColor(item);
                         const big = item.isChecking ? "…" : item.outOfCoverage ? "N/A" : item.isOnline ? "ON" : "OFF";
@@ -1120,7 +1128,7 @@ const ElectricityScreen = ({ navigation }: any) => {
       <Modal visible={isLocModalVisible} animationType="slide" transparent statusBarTranslucent onRequestClose={() => setIsLocModalVisible(false)}>
         <View style={{ flex: 1, justifyContent: "flex-end" }}>
           <TouchableOpacity style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.5)" }} activeOpacity={1} onPress={() => setIsLocModalVisible(false)} />
-          <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ height: Math.round(height * 0.88), flexShrink: 0, backgroundColor: T.page, borderTopLeftRadius: 32, borderTopRightRadius: 32, overflow: "hidden" }}>
+          <KeyboardAvoidingView behavior="padding" style={{ height: Math.round(height * 0.88), flexShrink: 0, backgroundColor: T.page, borderTopLeftRadius: 32, borderTopRightRadius: 32, overflow: "hidden" }}>
             <YStack paddingHorizontal={20} paddingTop={10}>
               <YStack width={44} height={5} borderRadius={3} backgroundColor={T.line} alignSelf="center" marginBottom={14} />
               <XStack alignItems="center" justifyContent="space-between" marginBottom={14}>

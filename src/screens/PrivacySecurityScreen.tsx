@@ -138,13 +138,6 @@ const PrivacySecurityScreen = ({ navigation }: any) => {
             value={sendSms} 
             onValueChange={(val: boolean) => updateSetting('sendSms', val)} 
           />
-          <ToggleRow 
-            icon="cellphone-sound" 
-            title="Background Trigger" 
-            desc="Activate SOS without opening the app" 
-            value={backgroundTrigger} 
-            onValueChange={(val: boolean) => updateSetting('backgroundTrigger', val)} 
-          />
         </View>
 
       </ScrollView>

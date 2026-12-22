@@ -57,8 +57,10 @@ export const useCColors = () => {
 /** The person's profile photo when they've set one, otherwise their initials on a colour. */
 export const Avatar = ({ name, size = 36, userId }: { name: string; size?: number; userId?: string | null }) => {
   const photo = useProfilePhoto(userId);
+  const c = useCColors();
   if (photo) {
-    return <Image source={{ uri: photo }} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: avatarColor(name || "?") }} />;
+    // Plain grey behind the photo while it loads, so it never flashes a coloured circle
+    return <Image source={{ uri: photo, cache: "force-cache" }} fadeDuration={0} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.soft }} />;
   }
   return (
     <YStack width={size} height={size} borderRadius={size / 2} backgroundColor={avatarColor(name || "?")} justifyContent="center" alignItems="center">

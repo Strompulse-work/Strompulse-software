@@ -79,6 +79,26 @@ export async function publishSavedProfilePhotoIfNeeded() {
 const TTL_MS = 10 * 60 * 1000;
 const NO_PHOTO_TTL_MS = 2 * 60 * 1000;
 const cache = new Map<string, { url: string | null; at: number }>();
+// Photos found earlier are kept on the phone, so they show straight away after the app restarts
+const SAVED_KEY = "profile_photo_cache_v1";
+AsyncStorage.getItem(SAVED_KEY).then((raw) => {
+  if (!raw) return;
+  try {
+    Object.entries(JSON.parse(raw) as Record<string, string>).forEach(([id, url]) => {
+      if (!cache.has(id)) cache.set(id, { url, at: 0 });
+    });
+  } catch {}
+}).catch(() => {});
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+const saveCache = () => {
+  if (saveTimer) return;
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    const out: Record<string, string> = {};
+    [...cache.entries()].filter(([, v]) => v.url).slice(-300).forEach(([id, v]) => { out[id] = v.url!; });
+    AsyncStorage.setItem(SAVED_KEY, JSON.stringify(out)).catch(() => {});
+  }, 1500);
+};
 const waiting = new Map<string, ((url: string | null) => void)[]>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -88,15 +108,21 @@ const flush = async () => {
   const cbs = new Map(waiting);
   waiting.clear();
   let found = new Map<string, string>();
+  let ok = false;
   try {
-    const { data } = await supabase.rpc("profile_photos", { p_ids: ids });
-    found = new Map((data || []).map((r: any) => [r.user_id, r.avatar_url]));
+    const { data, error } = await supabase.rpc("profile_photos", { p_ids: ids });
+    if (!error) {
+      ok = true;
+      found = new Map((data || []).map((r: any) => [r.user_id, r.avatar_url]));
+    }
   } catch {}
   ids.forEach((id) => {
-    const url = found.get(id) || null;
+    // A failed lookup (bad network) keeps the photo we already had instead of flashing the initials
+    const url = ok ? found.get(id) || null : cache.get(id)?.url ?? null;
     cache.set(id, { url, at: Date.now() });
     (cbs.get(id) || []).forEach((cb) => cb(url));
   });
+  saveCache();
 };
 
 /** Photo address for a user (null = no photo). Many calls in the same moment become one request. */
@@ -116,7 +142,9 @@ export function useProfilePhoto(userId?: string | null) {
   useEffect(() => {
     if (!userId) { setUrl(null); return; }
     let alive = true;
-    getProfilePhoto(userId).then((u) => { if (alive) setUrl(u); });
+    const known = cache.get(userId)?.url ?? null;
+    if (known) setUrl(known);
+    getProfilePhoto(userId).then((u) => { if (alive) setUrl((prev) => (prev === u ? prev : u)); });
     return () => { alive = false; };
   }, [userId]);
   return url;
