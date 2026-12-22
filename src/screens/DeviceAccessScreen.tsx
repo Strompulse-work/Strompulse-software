@@ -12,6 +12,7 @@ import * as Crypto from "expo-crypto";
 import { firebaseDb } from "../config/firebase";
 import { useTheme } from "../theme/ThemeContext";
 import { getDeviceConnectionState, parseStromTimestamp, HeartbeatTracker } from "../hooks/useDeviceData";
+import { useAndroidKeyboardPad } from "../utils/useKeyboardHeight";
 import { BackButton } from "../components/BackButton";
 
 const LINKED_KEY = "strompulse_linked_devices";
@@ -124,6 +125,7 @@ const DeviceCard = ({ device, onRemove, theme, isDarkMode }: any) => {
 };
 
 const DeviceAccessScreen = ({ navigation }: any) => {
+  const kbPad = useAndroidKeyboardPad();
   const { theme, isDarkMode } = useTheme();
   const cardBg = isDarkMode ? "#171C19" : "#FFFFFF";
   const divider = isDarkMode ? "#252C28" : "#E2E8F0";
@@ -222,7 +224,7 @@ const DeviceAccessScreen = ({ navigation }: any) => {
           </YStack>
         </XStack>
 
-        <ScrollView showsVerticalScrollIndicator keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}>
+        <ScrollView showsVerticalScrollIndicator automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 + kbPad }}>
           <YStack backgroundColor={cardBg} borderRadius={24} borderWidth={1} borderColor="#10BE7E" padding={20} marginBottom={28}>
             <XStack alignItems="center" gap={12} marginBottom={16}>
               <YStack width={40} height={40} borderRadius={20} backgroundColor={isDarkMode ? "rgba(16,190,126,0.12)" : "#ECFDF5"} justifyContent="center" alignItems="center">

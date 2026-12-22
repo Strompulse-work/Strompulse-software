@@ -2,7 +2,7 @@
 // Each one can have its own caption. Everything disappears after 24 hours.
 import React, { useEffect, useRef, useState } from "react";
 import {
-  View, Image, TouchableOpacity, TextInput, KeyboardAvoidingView, Keyboard, Pressable, ActivityIndicator, Alert, FlatList,
+  View, Image, TouchableOpacity, TextInput, Keyboard, Pressable, ActivityIndicator, Alert, FlatList,
   Dimensions, StatusBar, BackHandler,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -12,6 +12,7 @@ import { XStack, YStack, Text as TText } from "tamagui";
 import { Feather, Ionicons } from "@expo/vector-icons";
 import { F, useFreshFonts, GREEN } from "../theme/fresh";
 import { MOMENT_MAX_SECONDS, MOMENT_MAX_MB, postMoment, momentErrorMessage } from "../utils/moments";
+import { useKeyboardHeight } from "../utils/useKeyboardHeight";
 
 type Item = { uri: string; type: "image" | "video"; mimeType?: string | null; duration?: number | null; size?: number | null; caption: string };
 
@@ -47,6 +48,7 @@ const CreateMomentScreen = ({ navigation }: any) => {
   const [items, setItems] = useState<Item[]>([]);
   const [index, setIndex] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
+  const kb = useKeyboardHeight();
   const list = useRef<FlatList<Item>>(null);
   const current = items[index];
   const bad = items.find((i) => tooLong(i) || tooBig(i));
@@ -165,7 +167,7 @@ const CreateMomentScreen = ({ navigation }: any) => {
 
   // ---------- preview, captions, post ----------
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: "#000" }} behavior="padding">
+    <View style={{ flex: 1, backgroundColor: "#000" }}>
       <StatusBar barStyle="light-content" />
       <Pressable style={{ flex: 1 }} onPress={Keyboard.dismiss} accessible={false}>
         <FlatList
@@ -226,7 +228,8 @@ const CreateMomentScreen = ({ navigation }: any) => {
       )}
 
       {/* Bottom: thumbnails, caption, post */}
-      <YStack position="absolute" left={0} right={0} bottom={0} paddingBottom={insets.bottom + 10} paddingTop={10} backgroundColor="rgba(0,0,0,0.5)">
+      {/* Sits on top of the keyboard while typing the caption */}
+      <YStack position="absolute" left={0} right={0} bottom={kb} paddingBottom={kb ? 10 : insets.bottom + 10} paddingTop={10} backgroundColor={kb ? "rgba(0,0,0,0.85)" : "rgba(0,0,0,0.5)"}>
         {items.length > 1 && (
           <XStack paddingHorizontal={14} gap={8} marginBottom={10}>
             {items.map((it, i) => (
@@ -266,7 +269,7 @@ const CreateMomentScreen = ({ navigation }: any) => {
           <TText fontFamily={F.b} fontSize={15} color="#FFF" marginTop={12}>{busy}</TText>
         </View>
       )}
-    </KeyboardAvoidingView>
+    </View>
   );
 };
 

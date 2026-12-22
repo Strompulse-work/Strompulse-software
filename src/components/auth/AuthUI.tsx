@@ -10,6 +10,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BackButton } from "../BackButton";
 import LogoMark from "../brand/LogoMark";
+import { useAndroidKeyboardPad } from "../../utils/useKeyboardHeight";
 import { Rise, W, WaveEdge, WavePose, Waves } from "../brand/Waves";
 
 export const A = {
@@ -33,6 +34,7 @@ export const AuthScreen = ({
   children: React.ReactNode; footer?: React.ReactNode; pose?: WavePose;
 }) => {
   const insets = useSafeAreaInsets();
+  const kbPad = useAndroidKeyboardPad();
   const pieces = React.Children.toArray(children);
   return (
     <View style={{ flex: 1, backgroundColor: A.page }}>
@@ -45,7 +47,7 @@ export const AuthScreen = ({
         overScrollMode="never"
         automaticallyAdjustKeyboardInsets
         contentInsetAdjustmentBehavior="never"
-        contentContainerStyle={{ flexGrow: 1 }}
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: kbPad }}
         keyboardShouldPersistTaps="handled"
       >
         <View style={{ paddingBottom: 50 }}>

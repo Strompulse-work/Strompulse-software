@@ -91,7 +91,7 @@ const PrivateDashboardScreen = ({ navigation }: any) => {
   };
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
         <YStack flex={1} backgroundColor={isDarkMode ? "#0E110F" : theme.pageBg}>
           <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />

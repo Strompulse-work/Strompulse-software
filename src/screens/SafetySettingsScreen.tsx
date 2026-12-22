@@ -14,8 +14,10 @@ import {
   loadSecuritySettings, saveSecuritySettings, getSmsSosQuota, isValidPhone,
 } from "../utils/securityConfig";
 import { BackButton } from "../components/BackButton";
+import { useAndroidKeyboardPad } from "../utils/useKeyboardHeight";
 
 const SafetySettingsScreen = ({ navigation }: any) => {
+  const kbPad = useAndroidKeyboardPad();
   const { theme, isDarkMode } = useTheme();
   const cardBg = isDarkMode ? "#171C19" : "#FFFFFF";
   const cardBorder = isDarkMode ? "#252C28" : theme.soft;
@@ -151,7 +153,7 @@ const SafetySettingsScreen = ({ navigation }: any) => {
           </YStack>
         </XStack>
 
-        <ScrollView showsVerticalScrollIndicator keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}>
+        <ScrollView showsVerticalScrollIndicator automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 + kbPad }}>
 
           {/* 1. EMERGENCY CONTACTS (top) — same card as the old one on the Safety screen */}
           <SectionLabel>EMERGENCY CONTACTS</SectionLabel>

@@ -17,9 +17,11 @@ import * as ImagePicker from "expo-image-picker";
 import { publishMyProfilePhoto } from "../utils/profilePhoto";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useTheme } from "../theme/ThemeContext";
+import { useAndroidKeyboardPad } from "../utils/useKeyboardHeight";
 import { BackButton } from "../components/BackButton";
 
 const EditProfileScreen = ({ navigation, route }: any) => {
+  const kbPad = useAndroidKeyboardPad();
   const { theme, isDarkMode } = useTheme();
   const styles = getStyles(theme, isDarkMode);
 
@@ -80,7 +82,7 @@ const EditProfileScreen = ({ navigation, route }: any) => {
         </TouchableOpacity>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator contentContainerStyle={styles.scrollContent}>
+      <ScrollView showsVerticalScrollIndicator automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.scrollContent, { paddingBottom: 40 + kbPad }]}>
         
         {/* Avatar Section */}
         <View style={styles.avatarSection}>

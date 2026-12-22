@@ -77,7 +77,7 @@ const VerifyScreen: React.FC<Props> = ({ route, navigation }) => {
 
       <SafeAreaView style={styles.safeArea}>
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          behavior="padding"
           style={styles.keyboardAvoidingView}
         >
           {/* UPDATED HEADER: Houses back button and the logo */}

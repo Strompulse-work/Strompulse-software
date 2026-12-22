@@ -4,7 +4,7 @@
 // Params: { groups: MomentGroup[], start: number }
 import React, { useEffect, useRef, useState } from "react";
 import {
-  View, Image, Pressable, TouchableOpacity, Animated, Easing, StatusBar, TextInput, KeyboardAvoidingView, Keyboard,
+  View, Image, Pressable, TouchableOpacity, Animated, Easing, StatusBar, TextInput, Keyboard,
   ActivityIndicator, Alert, Modal, FlatList, PanResponder, Dimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -14,6 +14,7 @@ import { Feather, Ionicons } from "@expo/vector-icons";
 import { F, useFreshFonts, GREEN } from "../theme/fresh";
 import { Avatar } from "../components/community/ui";
 import { timeAgo } from "../utils/communities";
+import { useKeyboardHeight } from "../utils/useKeyboardHeight";
 import { openDirectChat, sendTextMessage } from "../utils/chat";
 import {
   Moment, MomentGroup, MOMENT_PHOTO_SECONDS, MOMENT_MAX_SECONDS, markMomentSeen, deleteMoment, loadMomentViewers, MomentViewer, momentErrorMessage,
@@ -53,6 +54,7 @@ const MomentViewerScreen = ({ navigation, route }: any) => {
   const [reply, setReply] = useState("");
   const [sending, setSending] = useState(false);
   const [viewers, setViewers] = useState<MomentViewer[] | null>(null);
+  const kb = useKeyboardHeight();
   const progress = useRef(new Animated.Value(0)).current;
   const timer = useRef<Animated.CompositeAnimation | null>(null);
   const paused = held || typing || !!viewers || !ready;
@@ -180,8 +182,8 @@ const MomentViewerScreen = ({ navigation, route }: any) => {
       </YStack>
 
       {/* Bottom: caption + views (mine) or reply (theirs) */}
-      <KeyboardAvoidingView behavior="padding" style={{ position: "absolute", left: 0, right: 0, bottom: 0 }} pointerEvents="box-none">
-        <YStack paddingHorizontal={14} paddingBottom={insets.bottom + 12} paddingTop={20} backgroundColor="rgba(0,0,0,0.35)" opacity={held ? 0 : 1}>
+      <View style={{ position: "absolute", left: 0, right: 0, bottom: kb }} pointerEvents="box-none">
+        <YStack paddingHorizontal={14} paddingBottom={kb ? 10 : insets.bottom + 12} paddingTop={20} backgroundColor="rgba(0,0,0,0.35)" opacity={held ? 0 : 1}>
           {!!m.caption && <TText fontFamily={F.r} fontSize={15} color="#FFF" textAlign="center" lineHeight={21} marginBottom={12}>{m.caption}</TText>}
           {group.mine ? (
             <TouchableOpacity onPress={showViewers} activeOpacity={0.8} style={{ alignSelf: "center" }}>
@@ -212,7 +214,7 @@ const MomentViewerScreen = ({ navigation, route }: any) => {
             </XStack>
           )}
         </YStack>
-      </KeyboardAvoidingView>
+      </View>
 
       {/* Who viewed my moment */}
       <Modal visible={!!viewers} transparent animationType="slide" onRequestClose={() => setViewers(null)}>

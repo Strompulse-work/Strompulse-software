@@ -1,7 +1,7 @@
 // src/screens/CreateReelScreen.tsx — post a new Stromreel, or edit one of mine.
 // One page: pick or record the video → watch it → pick a cover → caption, topic and place → Post.
 // Params: { edit?: Reel }  (editing changes the words only, the video stays)
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   View, ScrollView, TouchableOpacity, TextInput, KeyboardAvoidingView, ActivityIndicator, Alert, Keyboard, Image, Pressable, BackHandler,
 } from "react-native";
@@ -40,8 +40,8 @@ const GUIDELINES: [string, string][] = [
   ["alert-triangle", "In an emergency, call for help first (112). Post later."],
 ];
 
-const Section = ({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) => (
-  <YStack marginTop={22}>
+const Section = ({ title, hint, children, onLayout }: { title: string; hint?: string; children: React.ReactNode; onLayout?: (y: number) => void }) => (
+  <YStack marginTop={22} onLayout={onLayout ? (e) => onLayout(e.nativeEvent.layout.y) : undefined}>
     <XStack alignItems="baseline" justifyContent="space-between">
       <TText fontFamily={F.b} fontSize={15} color={INK}>{title}</TText>
       {!!hint && <TText fontFamily={F.r} fontSize={12} color={MUTED}>{hint}</TText>}
@@ -80,6 +80,11 @@ const CreateReelScreen = ({ navigation, route }: any) => {
   const [paused, setPaused] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [showRules, setShowRules] = useState(!editing);
+  // The box being typed in scrolls up above the keyboard
+  const scroller = useRef<ScrollView>(null);
+  const spots = useRef<{ caption?: number; place?: number }>({});
+  const bringIntoView = (k: "caption" | "place") =>
+    setTimeout(() => { const y = spots.current[k]; if (y != null) scroller.current?.scrollTo({ y: Math.max(0, y - 16), animated: true }); }, 300);
 
   const videoUri = editing ? editing.video_url : picked?.uri || null;
   const player = useVideoPlayer(videoUri, (p) => { p.loop = true; p.play(); });
@@ -209,7 +214,7 @@ const CreateReelScreen = ({ navigation, route }: any) => {
         </TouchableOpacity>
       </XStack>
 
-      <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
+      <ScrollView ref={scroller} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
         {/* Tapping anywhere outside a text box closes the keyboard */}
         <Pressable onPress={Keyboard.dismiss} style={{ paddingHorizontal: 16 }} accessible={false}>
           {/* 1. The video */}
@@ -303,10 +308,11 @@ const CreateReelScreen = ({ navigation, route }: any) => {
           )}
 
           {/* 3. Caption */}
-          <Section title="Caption" hint={`${caption.length}/500`}>
+          <Section title="Caption" hint={`${caption.length}/500`} onLayout={(y) => { spots.current.caption = y; }}>
             <TextInput
               value={caption}
               onChangeText={setCaption}
+              onFocus={() => bringIntoView("caption")}
               placeholder="What is happening? e.g. Heavy traffic at Challenge, use Ring Road instead"
               placeholderTextColor="#9AA5A0"
               multiline
@@ -332,10 +338,10 @@ const CreateReelScreen = ({ navigation, route }: any) => {
           </Section>
 
           {/* 5. Place */}
-          <Section title="Where is this?">
+          <Section title="Where is this?" onLayout={(y) => { spots.current.place = y; }}>
             <XStack alignItems="center" borderWidth={1} borderColor={LINE} borderRadius={16} paddingHorizontal={14} height={50} gap={8}>
               <Feather name="map-pin" size={16} color={GREEN} />
-              <TextInput value={place} onChangeText={setPlace} placeholder="e.g. Bodija, Ibadan" placeholderTextColor="#9AA5A0" maxLength={60}
+              <TextInput value={place} onChangeText={setPlace} onFocus={() => bringIntoView("place")} placeholder="e.g. Bodija, Ibadan" placeholderTextColor="#9AA5A0" maxLength={60}
                 style={{ flex: 1, fontFamily: F.r, fontSize: 15, color: INK }} returnKeyType="done" />
               {!!place && (
                 <TouchableOpacity onPress={() => setPlace("")} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
