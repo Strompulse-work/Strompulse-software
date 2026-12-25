@@ -1,5 +1,6 @@
-// src/utils/moments.ts — STROMOMENTS: pictures and videos (up to 20 s) shown at the top of Chats, gone after 24 hours.
+// src/utils/moments.ts — STROMOMENTS: pictures, videos (up to 20 s) and text moments shown at the top of Chats, gone after 24 hours.
 // Seen by people I share a direct or group chat with. Tables + storage: supabase/strompulse_v5.sql.
+import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { supabase } from "../config/supabase";
 import { ensureSupabaseSession } from "./sessionGuard";
@@ -14,8 +15,10 @@ export type Moment = {
   user_id: string;
   author_name: string;
   avatar_url: string | null;
-  media_type: "image" | "video";
+  media_type: "image" | "video" | "text";
   media_url: string;
+  bg_color?: string | null;   // text moments: background colour
+  font?: string | null;       // text moments: one of MOMENT_FONTS keys
   caption: string | null;
   duration: number | null;
   created_at: string;
@@ -28,6 +31,39 @@ export type Moment = {
 export type MomentGroup = { user_id: string; name: string; avatar_url: string | null; moments: Moment[]; allSeen: boolean; mine: boolean; latest: string };
 
 const BUCKET = "moments";
+
+// ---------- text moments (like WhatsApp text status) ----------
+export const MOMENT_TEXT_MAX = 300;
+export const MOMENT_BACKGROUNDS = ["#0A7F52", "#10BE7E", "#1F4D2B", "#2563EB", "#7C3AED", "#DB2777", "#E11D48", "#EA580C", "#CA8A04", "#0F766E", "#334155", "#111827"];
+export const MOMENT_FONTS: { key: string; family: string; label: string }[] = [
+  { key: "clean", family: "DMSans_700Bold", label: "Clean" },
+  { key: "title", family: "SoraTitle-Bold", label: "Title" },
+  { key: "serif", family: Platform.OS === "ios" ? "Georgia" : "serif", label: "Classic" },
+  { key: "mono", family: Platform.OS === "ios" ? "Courier New" : "monospace", label: "Typewriter" },
+  { key: "light", family: "DMSans_400Regular", label: "Light" },
+];
+export const momentFontFamily = (key?: string | null) => (MOMENT_FONTS.find((f) => f.key === key) || MOMENT_FONTS[0]).family;
+/** How long a text moment stays on screen: longer text, a little longer. */
+export const textMomentSeconds = (text?: string | null) => Math.min(10, 5 + Math.floor(String(text || "").length / 60));
+
+// ---------- people whose Stromoments I've hidden (kept on this phone) ----------
+const HIDDEN_KEY = "strompulse_hidden_moment_people_v1";
+const hiddenKey = async () => `${HIDDEN_KEY}:${(await getMyUserId()) || "anon"}`;
+export type HiddenMomentPerson = { user_id: string; name: string };
+export async function getHiddenMomentPeople(): Promise<HiddenMomentPerson[]> {
+  try { return JSON.parse((await AsyncStorage.getItem(await hiddenKey())) || "[]"); } catch { return []; }
+}
+export async function hideMomentsFrom(userId: string, name: string) {
+  const list = (await getHiddenMomentPeople()).filter((p) => p.user_id !== userId);
+  list.push({ user_id: userId, name });
+  await AsyncStorage.setItem(await hiddenKey(), JSON.stringify(list));
+  changed();
+}
+export async function unhideMomentsFrom(userId: string) {
+  const list = (await getHiddenMomentPeople()).filter((p) => p.user_id !== userId);
+  await AsyncStorage.setItem(await hiddenKey(), JSON.stringify(list));
+  changed();
+}
 
 // ---------- live updates (posting, seeing, deleting) ----------
 const listeners = new Set<() => void>();
@@ -82,6 +118,21 @@ export async function postMoment(a: { uri: string; type: "image" | "video"; mime
   changed();
 }
 
+/** Posts a text moment: words on a coloured background. */
+export async function postTextMoment(a: { text: string; bg: string; font: string }): Promise<void> {
+  await ensureSupabaseSession();
+  const me = await getMyUserId();
+  if (!me) throw new Error("not_authenticated");
+  const text = a.text.trim().slice(0, MOMENT_TEXT_MAX);
+  if (!text) throw new Error("empty");
+  const name = (await AsyncStorage.getItem("global_name")) || "Stromer";
+  const { error } = await supabase.from("strom_moments").insert({
+    user_id: me, author_name: name, media_type: "text", media_url: "", caption: text, bg_color: a.bg, font: a.font, duration: null,
+  });
+  if (error) throw error;
+  changed();
+}
+
 export async function markMomentSeen(m: Moment) {
   if (m.seen_by_me) return;
   m.seen_by_me = true;
@@ -117,6 +168,7 @@ export function subscribeToMoments(onChange: () => void) {
 
 export function momentErrorMessage(e: any): string {
   const msg = String(e?.message || e || "");
+  if (/media_type_check|bg_color|font/i.test(msg)) return "Text moments aren't switched on yet. Please try again later.";
   if (/moment_feed|strom_moment|schema cache|does not exist/i.test(msg)) return "Stromoments isn't switched on yet. Please try again later.";
   if (/network|fetch|timeout/i.test(msg)) return "Check your internet connection and try again.";
   if (/payload too large|exceeded|size/i.test(msg)) return `That file is too big. Moments can be up to ${MOMENT_MAX_MB} MB.`;

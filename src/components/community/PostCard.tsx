@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { TouchableOpacity, Image, Alert, Dimensions } from "react-native";
 import { XStack, YStack, Text as TText } from "tamagui";
 import { Play, VideoCamera, UsersThree, DotsThree, Heart, ChatCircle, PaperPlaneTilt, EnvelopeSimple, BookmarkSimple, Lightning, SealCheck, Repeat } from "phosphor-react-native";
-import { NewsItem, toggleNewsLike, toggleNewsSave } from "../../utils/news";
+import { NewsItem, toggleNewsLike, toggleNewsSave, hideNews } from "../../utils/news";
 import { toggleRepost } from "../../utils/reposts";
 import {
   Post, PostMedia, toggleLike, toggleSave, deletePost, editPost, blockUser, emitPostChanged,
@@ -356,6 +356,13 @@ const PostCard = ({ post: p, actions, navigation, full, showCommunity = true, ho
   );
 };
 
+/** "⋯" on a news story: the person can hide stories they don't want to see. */
+export const askHideNews = (item: NewsItem) =>
+  Alert.alert("Don't want to see this?", "Hide this story and it won't show in your feed again.", [
+    { text: "Cancel", style: "cancel" },
+    { text: "Hide this story", style: "destructive", onPress: () => { hideNews(item.id); } },
+  ]);
+
 // ---------------------------------------------------------------------------------------------
 // STROMPULSE NEWS — automated update card
 // ---------------------------------------------------------------------------------------------
@@ -379,6 +386,9 @@ export const NewsCard = ({ item, actions, navigation, horizontalPadding = 16, re
           <TText fontFamily={F.m} fontSize={10.5} color={c.sub} letterSpacing={0.6} numberOfLines={1}>AUTOMATED UPDATE · {timeAgo(item.published_at)}{item.source_name ? ` · ${item.source_name}` : ""}</TText>
         </YStack>
         <CategoryPill category={item.category} small />
+        <TouchableOpacity onPress={() => askHideNews(item)} hitSlop={10} accessibilityLabel="More options for this story" style={{ marginLeft: 6, padding: 2 }}>
+          <DotsThree size={22} color={c.sub} weight="bold" />
+        </TouchableOpacity>
       </XStack>
 
       <TouchableOpacity activeOpacity={0.85} onPress={open}>

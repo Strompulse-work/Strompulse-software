@@ -273,6 +273,9 @@ const isMajor = (kind: EmergencyKind, title: string): boolean => {
 const FRESH_MS = 8 * 3600 * 1000;       // older stories are news, not a live alert
 const SAME_EVENT_MS = 24 * 3600 * 1000; // same kind of emergency in the same place = the same event
 const MAX_PER_DAY = 5;                  // never flood people's phones
+// Pushes for emergencies are OFF: they only ever carried frightening news (fire, explosion, attack).
+// The stories still appear in the news feed as normal. Set to true to send them again.
+const EMERGENCY_PUSHES = false;
 const family = (k: string) => (k === "explosion" ? "fire" : k);
 // Same headings as the red card in the app (src/components/EmergencyBanner.tsx)
 const ALERT: Record<EmergencyKind, { emoji: string; title: string }> = {
@@ -343,7 +346,7 @@ async function alertEmergencies(db: any, fresh: any[]) {
       .update({ emergency_kind: e!.kind, emergency_place: e!.place, emergency_at: new Date().toISOString() }).eq("id", n.id);
     if (failed) throw failed;
     const a = ALERT[e!.kind];
-    const sent = await pushToEveryone(db, `${a.emoji} ${a.title} • ${e!.place}`, n.title.slice(0, 178), { type: "news_emergency", newsId: n.id, kind: e!.kind, place: e!.place, createdAt: new Date().toISOString() });
+    const sent = !EMERGENCY_PUSHES ? 0 : await pushToEveryone(db, `${a.emoji} ${a.title} • ${e!.place}`, n.title.slice(0, 178), { type: "news_emergency", newsId: n.id, kind: e!.kind, place: e!.place, createdAt: new Date().toISOString() });
     alerts.push({ kind: e!.kind, place: e!.place, title: n.title, sent });
   }
   return alerts;

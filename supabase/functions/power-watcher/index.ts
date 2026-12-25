@@ -92,9 +92,12 @@ const recentHistory = async (id: string, now: number, knownKey?: string | null) 
   const out: Record<string, any> = {};
   for (const ms of [now, now - 24 * 60 * 60 * 1000]) {
     const prefix = dayPrefix(ms);
-    const q = `orderBy=${encodeURIComponent('"$key"')}&startAt=${encodeURIComponent(`"${prefix}"`)}&endAt=${encodeURIComponent(`"${prefix}"`)}`;
+    // Firebase sorts these all-digit keys as NUMBERS, so one day is the range DDMMYYYY000000…DDMMYYYY999999.
+    // (The old "DDMMYYYY"…"DDMMYYYY\uf8ff" range matched EVERY session, so each run downloaded all history.)
+    const q = `orderBy=${encodeURIComponent('"$key"')}&startAt=${encodeURIComponent(`"${prefix}000000"`)}&endAt=${encodeURIComponent(`"${prefix}999999"`)}`;
     const part = await fbGet(`${ROOT}/${id}/history`, q);
     if (part && typeof part === "object") Object.assign(out, part);
+    if (Object.keys(out).length > 0) break; // today's sessions are enough
   }
   if (Object.keys(out).length === 0) {
     // Device has been off (or quiet) for 2+ days: find the latest key from the shallow key list
@@ -172,6 +175,13 @@ const processDevice = async (id: string, prev: State | undefined, now: number) =
   const hb = parseTs(hbStr);
   const statusOn = ["1", "true", "on"].includes(String(rt?.status ?? "").trim().toLowerCase());
   const alive = statusOn && hb !== null && now - hb <= STALE_MS;
+
+  // Saves Firebase downloads: a device that has been silent for 2+ days and was already handled
+  // on an earlier run needs nothing but this tiny realtime read. It gets the full check again
+  // as soon as its heartbeat comes back.
+  if (!alive && prev?.session_key && (hb === null || now - hb > 2 * 24 * 60 * 60 * 1000)) {
+    return { id, alive, latestKey: prev.session_key, heartbeat: hbStr, actions: ["idle: skipped"] };
+  }
 
   const history = await recentHistory(id, now, prev?.session_key);
   const keys = Object.keys(history).filter((k) => parseTs(k) !== null).sort((a, b) => parseTs(a)! - parseTs(b)!);

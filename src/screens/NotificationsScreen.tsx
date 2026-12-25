@@ -15,7 +15,7 @@ import { getMyIdentity, isAlertForMe, phoneKey } from "../utils/myIdentity";
 import { cleanSosText } from "../utils/place";
 import {
   markNotificationsSeen, notifyNotificationsChanged, onNotificationsChanged, getCommunityActivity, CommunityActivity,
-  READ_KEY, DISMISSED_KEY, NOTIFICATION_KEEP_DAYS,
+  READ_KEY, DISMISSED_KEY, NOTIFICATION_KEEP_DAYS, subscribeToMyActivity,
 } from "../utils/notificationCenter";
 import { onCommunitiesChanged } from "../utils/communities";
 import { avatarColor, messageUser } from "../utils/chat";
@@ -37,6 +37,14 @@ const STROMER_STYLE: Record<string, { icon: string; color: string }> = {
   post_like: { icon: "heart", color: "#EC4899" },
   community: { icon: "users", color: "#10BE7E" },
   emergency: { icon: "alert-triangle", color: "#C62828" },
+  post_repost: { icon: "repeat", color: "#10BE7E" },
+  post_save: { icon: "bookmark", color: "#F59E0B" },
+  reel_like: { icon: "heart", color: "#EC4899" },
+  reel_comment: { icon: "message-circle", color: "#3B82F6" },
+  reel_reply: { icon: "corner-down-right", color: "#8B5CF6" },
+  reel_repost: { icon: "repeat", color: "#10BE7E" },
+  reel_save: { icon: "bookmark", color: "#F59E0B" },
+  news_reply: { icon: "corner-down-right", color: "#8B5CF6" },
 };
 
 
@@ -74,7 +82,7 @@ const extractCoords = (dbAlert: any, message: string) => {
 // written by the power-watcher). v1 contained guessed times copied from the restore time, so it is dropped.
 const OUTAGES_KEY = "strompulse_verified_outages_v2";
 const OLD_OUTAGES_KEY = "strompulse_verified_outages_v1";
-// Every notification is cleared once it is 8 weeks old
+// Every notification is cleared once it is 2 weeks old
 const NOTIFICATION_KEEP_MS = NOTIFICATION_KEEP_DAYS * 24 * 3600 * 1000;
 
 // When a power-ON session ended (= when the outage started). Never guessed.
@@ -185,6 +193,9 @@ const NotificationsScreen = ({ navigation }: any) => {
   const refreshCommunityActivity = useCallback(async (force = false) => {
     try { setCommunityActivity(await getCommunityActivity(force)); } catch {}
   }, []);
+
+  // Someone liked / commented / reposted / saved something of mine → it appears straight away
+  useEffect(() => subscribeToMyActivity(() => refreshCommunityActivity(true)), [refreshCommunityActivity]);
 
   useEffect(() => {
     const offA = onNotificationsChanged(() => refreshCommunityActivity());
@@ -375,6 +386,7 @@ const NotificationsScreen = ({ navigation }: any) => {
       rawDate: d,
       postId: a.postId,
       newsId: a.newsId,
+      reelId: a.reelId || null,
       communityId: a.communityId,
       communityName: a.communityName,
       actorName: a.actorName,
@@ -385,7 +397,7 @@ const NotificationsScreen = ({ navigation }: any) => {
   }), [communityActivity]);
 
   const finalNotifications = useMemo(() => {
-    // Notifications clear themselves after 8 weeks
+    // Notifications clear themselves after 2 weeks
     const oldest = Date.now() - NOTIFICATION_KEEP_MS;
     return [...supabaseAlerts, ...stromerItems, ...derivedPowerAlerts]
       .filter((item) => !dismissedIds.has(item.id) && new Date(item.rawDate || 0).getTime() >= oldest)
@@ -561,7 +573,8 @@ const NotificationsScreen = ({ navigation }: any) => {
 
   const openStromerItem = (item: any) => {
     markRead(item.id);
-    if (item.newsId) navigation.navigate("NewsDetailScreen", { newsId: item.newsId, toComments: item.type !== "stromer_emergency" });
+    if (item.reelId) navigation.navigate("ReelsScreen", { tab: "reels", reelId: item.reelId });
+    else if (item.newsId) navigation.navigate("NewsDetailScreen", { newsId: item.newsId, toComments: item.type !== "stromer_emergency" });
     else if (item.postId) navigation.navigate("PostDetailScreen", { postId: item.postId });
     else if (item.communityId) navigation.navigate("CommunityDetailScreen", { communityId: item.communityId, name: item.communityName });
     else navigation.navigate("MainTabs", { screen: "Information" }, { pop: true });

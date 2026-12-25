@@ -154,6 +154,7 @@ const CreateMomentScreen = ({ navigation }: any) => {
           <Choice icon="camera" title="Camera" body={`Take a picture, or hold to record up to ${MOMENT_MAX_SECONDS} seconds`} onPress={camera} />
           <Choice icon="image" title="Pictures" body="Choose one or more (up to 10)" onPress={pictures} />
           <Choice icon="film" title="A video" body={`Up to ${MOMENT_MAX_SECONDS} seconds. You can trim a longer one.`} onPress={video} />
+          <Choice icon="type" title="Text" body="Write something on a coloured background" onPress={() => navigation.replace("CreateTextMomentScreen")} />
         </YStack>
         <XStack marginTop={22} gap={8} alignItems="flex-start">
           <Feather name="lock" size={14} color="rgba(255,255,255,0.6)" style={{ marginTop: 2 }} />

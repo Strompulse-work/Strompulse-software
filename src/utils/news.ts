@@ -3,6 +3,7 @@
 // into the `strompulse_news` table (see supabase/strompulse_news.sql + strompulse_news_v2.sql).
 // The Information tab mixes them into the "For you" feed, labelled AUTOMATED UPDATE. Each one opens
 // in its own page in the app, and can be liked, saved and shared to chats.
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { supabase } from "../config/supabase";
 import { ensureSupabaseSession } from "./sessionGuard";
 import { getMyUserId } from "./chat";
@@ -10,6 +11,7 @@ import type { PostCategory, PostComment } from "./communities";
 
 export type NewsItem = {
   id: string;
+  hidden?: boolean;             // set only in a change event: the person hid this story
   title: string;
   summary: string | null;
   body: string | null;          // full article text (paragraphs separated by blank lines)
@@ -41,6 +43,25 @@ type NewsListener = (id: string, patch: Partial<NewsItem>) => void;
 const listeners = new Set<NewsListener>();
 export const onNewsChanged = (fn: NewsListener) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
 export const emitNewsChanged = (id: string, patch: Partial<NewsItem>) => listeners.forEach((fn) => { try { fn(id, patch); } catch {} });
+
+// ---------- stories the person chose to hide ("I don't want to see this") ----------
+// Kept on the phone. Hidden stories are left out of every news list from then on.
+const HIDDEN_KEY = "strompulse_hidden_news_v1";
+let hiddenIds: Set<string> | null = null;
+const loadHidden = async (): Promise<Set<string>> => {
+  if (hiddenIds) return hiddenIds;
+  try { hiddenIds = new Set<string>(JSON.parse((await AsyncStorage.getItem(HIDDEN_KEY)) || "[]")); }
+  catch { hiddenIds = new Set<string>(); }
+  return hiddenIds;
+};
+export const isNewsHidden = (id: string) => !!hiddenIds?.has(id);
+/** Hides a story for this person and removes it from every list on screen. */
+export async function hideNews(id: string) {
+  const set = await loadHidden();
+  set.add(id);
+  try { await AsyncStorage.setItem(HIDDEN_KEY, JSON.stringify([...set].slice(-1000))); } catch {}
+  emitNewsChanged(id, { hidden: true });
+}
 
 /** Adds like counts and my likes / saves to a list of stories. */
 async function withStats(rows: any[]): Promise<NewsItem[]> {
@@ -99,7 +120,8 @@ export async function loadNews(opts: { limit?: number; before?: string | null; v
       }
       return q;
     });
-    return withStats(rows);
+    const hidden = await loadHidden();
+    return withStats(rows.filter((r: any) => !hidden.has(r.id)));
   } catch {
     return [];
   }
@@ -166,7 +188,7 @@ export async function toggleNewsSave(n: NewsItem) {
 
 /** Keeps a list of stories in step with likes / saves made anywhere in the app. */
 export const patchNewsList = (list: NewsItem[], id: string, patch: Partial<NewsItem>) =>
-  list.map((n) => (n.id === id ? { ...n, ...patch } : n));
+  patch.hidden ? list.filter((n) => n.id !== id) : list.map((n) => (n.id === id ? { ...n, ...patch } : n));
 
 /** Stories by id, in the order asked for (used for reposts). */
 export async function getNewsByIds(ids: string[]): Promise<NewsItem[]> {

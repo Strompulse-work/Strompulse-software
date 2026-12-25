@@ -20,7 +20,7 @@ import {
   AnalyticsService,
 } from "../services/deviceService";
 import { supabase } from "../config/supabase";
-import { ref, onValue, off } from "firebase/database";
+import { ref, onValue, get, query, orderByKey, startAt, endAt } from "firebase/database";
 import { firebaseDb } from "../config/firebase";
 
 // Import the single source of truth for grid locations
@@ -345,9 +345,10 @@ export const useAsync = <T>(
 
 // ---------------------------------------------------------------------------------------------
 // New sensors without an app update: any device that appears in Firebase (PowerMonitor/<id>) or in
-// the Supabase "devices" table with a location is added to DEVICE_LOCATIONS while the app runs.
+// the Supabase "devices" table is added to DEVICE_LOCATIONS (= a radar on the map) while the app runs.
 // Location/name come from PowerMonitor/<id>/info {name, lat, lng, type, city, roads} if present,
 // otherwise from the device's realtime latitude/longitude or its row in the devices table.
+// With no location it gets a fixed temporary spot in Ibadan; with no name it shows its id ("TESTING").
 // ---------------------------------------------------------------------------------------------
 const num = (...vals: any[]) => {
   for (const v of vals) {
@@ -366,26 +367,216 @@ const areaNameOf = (id: string, ...names: any[]): string | null => {
   }
   return null;
 };
+// For now (until real locations are set): a device with no location gets a spot in Ibadan picked
+// from its id, so every phone puts it in the SAME place and it doesn't jump around between restarts.
+const IBADAN_BOX = { latMin: 7.34, latMax: 7.46, lngMin: 3.85, lngMax: 3.97 };
+const idHash = (s: string, seed: number) => {
+  let h = 2166136261 ^ seed;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return ((h >>> 0) % 100000) / 100000; // 0…1
+};
+const ibadanSpotFor = (id: string) => ({
+  lat: +(IBADAN_BOX.latMin + idHash(id, 1) * (IBADAN_BOX.latMax - IBADAN_BOX.latMin)).toFixed(6),
+  lng: +(IBADAN_BOX.lngMin + idHash(id, 7) * (IBADAN_BOX.lngMax - IBADAN_BOX.lngMin)).toFixed(6),
+});
+
 const registerNewDevices = (node: Record<string, any> | null, rows: any[]) => {
   const ids = new Set<string>([...(node ? Object.keys(node) : []), ...rows.map((r: any) => r?.device_id || r?.id).filter(Boolean)]);
   ids.forEach((id) => {
-    if ((DEVICE_LOCATIONS as any)[id]) return;
+    const existing = (DEVICE_LOCATIONS as any)[id];
+    if (existing && !existing.placeholder) return; // built-in or already properly placed
     const info = node?.[id]?.info || {};
     const rt = node?.[id]?.realtime || {};
     const row = rows.find((r: any) => r?.device_id === id || r?.id === id) || {};
-    const lat = num(info.lat, info.latitude, rt.latitude, row.latitude, row.lat);
-    const lng = num(info.lng, info.longitude, rt.longitude, row.longitude, row.lng);
-    if (lat === null || lng === null) return; // no location yet → can't be placed on the map
-    const name = areaNameOf(id, info.name, row.name, row.location_name, row.area);
-    if (!name) return; // no area name yet → stays hidden, so people never see device codes; shows up once it's named
+    const realLat = num(info.lat, info.latitude, rt.latitude, row.latitude, row.lat);
+    const realLng = num(info.lng, info.longitude, rt.longitude, row.longitude, row.lng);
+    const realName = areaNameOf(id, info.name, info.area, row.name, row.location_name, row.area, row.address);
+    const hasRealSpot = realLat !== null && realLng !== null;
+    // Already shown with a temporary spot/name and nothing new has been filled in: keep it as is
+    if (existing && !hasRealSpot && !realName) return;
+    // Temporary spots are only for sensors in Firebase PowerMonitor — not for rows that exist only
+    // in the Supabase table (e.g. people's private home devices), which stay off the public map
+    if (!hasRealSpot && !node?.[id]) return;
+    const spot = hasRealSpot ? { lat: realLat!, lng: realLng! } : ibadanSpotFor(id);
     const roads = Array.isArray(info.roads) ? info.roads : typeof info.roads === "string" ? info.roads.split(",").map((r: string) => r.trim()) : [];
     (DEVICE_LOCATIONS as any)[id] = {
-      name,
+      name: realName || id,               // e.g. "TESTING" until it gets a real area name
       type: info.type || row.type || "area",
-      lat, lng, roads,
-      city: info.city || row.city || guessCity(lat, lng),
+      lat: spot.lat, lng: spot.lng, roads,
+      city: info.city || row.city || (hasRealSpot ? guessCity(spot.lat, spot.lng) : "Ibadan"),
+      // true while the spot or name is temporary, so a real location/name replaces it when added
+      placeholder: !hasRealSpot || !realName,
     };
   });
+};
+
+// ---------- One light Firebase connection for the whole app ----------
+// Before: every phone listened to the database root ("/"), so it downloaded the WHOLE database
+// (all devices + all history + votes) on every connect and every return from the background.
+// That blew the Firebase free download limit. Now the app listens only to each device's tiny
+// "realtime" node (~100 bytes) and fetches a device's history only when it can have changed:
+// on start, when its power status flips, once when its heartbeat goes quiet, and every 30 min.
+const FB_ROOT_URL = "https://hardwarecode-default-rtdb.firebaseio.com";
+const HISTORY_REFRESH_MS = 30 * 60 * 1000;
+let fbTree: Record<string, any> | null = null;
+let fbError: string | null = null;
+let fbStarted = false;
+const fbListeners = new Set<() => void>();
+const fbWatched = new Set<string>();
+const fbHistoryAt: Record<string, number> = {};
+const fbQuietRefreshed: Record<string, boolean> = {};
+
+const fbNotify = () => fbListeners.forEach((fn) => { try { fn(); } catch { /* ignore */ } });
+
+// Device timestamps are "DDMMYYYYHHMMSS" in WAT (UTC+1)
+const fbParseTs = (v: unknown): number | null => {
+  const t = String(v ?? "");
+  if (!/^\d{14}$/.test(t)) return null;
+  const ms = Date.UTC(+t.slice(4, 8), +t.slice(2, 4) - 1, +t.slice(0, 2), +t.slice(8, 10), +t.slice(10, 12), +t.slice(12, 14)) - 60 * 60 * 1000;
+  return Number.isNaN(ms) ? null : ms;
+};
+
+const fbSetDevice = (id: string, patch: Record<string, any>) => {
+  fbTree = { ...(fbTree || {}), [id]: { ...((fbTree || {})[id] || {}), ...patch } };
+};
+
+// History keys are "DDMMYYYYHHMMSS" (WAT), so they don't sort by date and a date range can't be
+// queried in one go. We ask for one day at a time (a few hundred bytes each over the open
+// connection) instead of downloading every session the device ever had.
+const fbDayPrefix = (ms: number) => {
+  const d = new Date(ms + 60 * 60 * 1000); // shift to WAT so the UTC getters give WAT values
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(d.getUTCDate())}${p(d.getUTCMonth() + 1)}${d.getUTCFullYear()}`;
+};
+const fbHistoryDay = async (id: string, prefix: string) => {
+  // Firebase sorts these all-digit keys as NUMBERS, so a day is the range DDMMYYYY000000…DDMMYYYY999999
+  const snap = await get(query(ref(firebaseDb, `PowerMonitor/${id}/history`), orderByKey(), startAt(`${prefix}000000`), endAt(`${prefix}999999`)));
+  return (snap.val() || {}) as Record<string, any>;
+};
+/** Days the charts need: this month ("This month"), plus 7 days before it for "This week" and long sessions. */
+const fbHistoryDays = (now: number) => {
+  const wat = new Date(now + 60 * 60 * 1000);
+  const monthStart = Date.UTC(wat.getUTCFullYear(), wat.getUTCMonth(), 1) - 60 * 60 * 1000;
+  const from = Math.min(monthStart, now - 8 * 24 * 60 * 60 * 1000) - 7 * 24 * 60 * 60 * 1000;
+  const days: string[] = [];
+  for (let t = now; t >= from; t -= 24 * 60 * 60 * 1000) days.push(fbDayPrefix(t));
+  return days;
+};
+const fbLatestKey = (h: Record<string, any> | undefined) =>
+  Object.keys(h || {}).filter((k) => fbParseTs(k) !== null).sort((a, b) => fbParseTs(a)! - fbParseTs(b)!).pop();
+
+/**
+ * "full": the last ~5 weeks (first load). "recent": only today + yesterday, plus the latest known
+ * session again (the server may have just written its end time) — merged into what we have.
+ */
+const fbLoadHistory = async (id: string, mode: "full" | "recent" = "recent") => {
+  const now = Date.now();
+  fbHistoryAt[id] = now;
+  const have = ((fbTree || {})[id]?.history || null) as Record<string, any> | null;
+  if (!have) mode = "full";
+  try {
+    // A device can't have sessions after its last heartbeat, so only ask for days up to that day
+    // (a device that has been off for months skips the day-by-day queries completely)
+    const hb = fbParseTs((fbTree || {})[id]?.realtime?.timestamp);
+    const lastDay = hb !== null ? Math.min(now, hb + 24 * 60 * 60 * 1000) : now;
+    const recentDays = [fbDayPrefix(now), fbDayPrefix(now - 24 * 60 * 60 * 1000)];
+    const days = mode === "full"
+      ? fbHistoryDays(now).filter((d) => {
+          const t = Date.UTC(+d.slice(4, 8), +d.slice(2, 4) - 1, +d.slice(0, 2)) - 60 * 60 * 1000;
+          return t <= lastDay;
+        })
+      : recentDays.filter((d) => hb === null || Date.UTC(+d.slice(4, 8), +d.slice(2, 4) - 1, +d.slice(0, 2)) - 60 * 60 * 1000 <= lastDay);
+    const parts = await Promise.all(days.map((d) => fbHistoryDay(id, d).catch(() => ({}))));
+    const merged: Record<string, any> = mode === "full" ? {} : { ...(have || {}) };
+    parts.forEach((p) => Object.assign(merged, p));
+
+    const latestKnown = fbLatestKey(have || undefined);
+    if (mode === "recent" && latestKnown && !days.some((d) => latestKnown.startsWith(d))) {
+      const snap = await get(ref(firebaseDb, `PowerMonitor/${id}/history/${latestKnown}`));
+      if (snap.exists()) merged[latestKnown] = snap.val();
+    }
+
+    if (mode === "full" && Object.keys(merged).length === 0) {
+      // Device quiet for 5+ weeks: just its last session (from the key list, a few KB) so "last seen" still works
+      const keys = await fetch(`${FB_ROOT_URL}/PowerMonitor/${id}/history.json?shallow=true`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      const last = fbLatestKey(keys || undefined);
+      if (last) {
+        const snap = await get(ref(firebaseDb, `PowerMonitor/${id}/history/${last}`));
+        if (snap.exists()) merged[last] = snap.val();
+      }
+    }
+
+    fbSetDevice(id, { history: merged });
+    fbNotify();
+  } catch { /* keep the last history we had */ }
+};
+
+const fbWatchDevice = (id: string) => {
+  if (!id || fbWatched.has(id)) return;
+  fbWatched.add(id);
+  let lastStatus: string | null = null;
+  onValue(
+    ref(firebaseDb, `PowerMonitor/${id}/realtime`),
+    (snap) => {
+      const rt = snap.val();
+      fbSetDevice(id, { realtime: rt });
+      fbError = null;
+      const status = String(rt?.status ?? "");
+      if (lastStatus === null || status !== lastStatus) {
+        fbQuietRefreshed[id] = false;
+        fbLoadHistory(id);
+      }
+      lastStatus = status;
+      fbNotify();
+    },
+    (err) => { fbError = err.message; fbNotify(); }
+  );
+  // New sensors (not built into the app): watch their small "info" entry {name, lat, lng, city, type, roads}
+  // so a radar appears the moment someone fills it in Firebase, with no app update or restart.
+  if (!(DEVICE_LOCATIONS as any)[id]) {
+    onValue(ref(firebaseDb, `PowerMonitor/${id}/info`), (snap) => {
+      fbSetDevice(id, { info: snap.val() || null });
+      fbNotify();
+    }, () => { /* no info yet */ });
+  }
+};
+
+/** Looks for sensors that exist in Firebase but not in the app's list yet (a few hundred bytes). */
+const fbDiscoverDevices = () =>
+  fetch(`${FB_ROOT_URL}/PowerMonitor.json?shallow=true`)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((keys) => { if (keys && typeof keys === "object") Object.keys(keys).forEach(fbWatchDevice); })
+    .catch(() => { /* the known ids are enough */ });
+
+/** Starts (once) the light Firebase listeners for these device ids, plus any extra ones in Firebase. */
+const fbEnsureStarted = (ids: string[]) => {
+  ids.forEach(fbWatchDevice);
+  if (fbStarted) return;
+  fbStarted = true;
+  fbDiscoverDevices();
+  // …and again every 5 minutes while the app is open, so a sensor added today shows up without a restart
+  setInterval(() => { if (AppState.currentState === "active") fbDiscoverDevices(); }, 5 * 60 * 1000);
+  // Once a minute: refresh history once when a device goes quiet (power cut), and every 30 min
+  setInterval(() => {
+    if (AppState.currentState !== "active") return;
+    const now = Date.now();
+    fbWatched.forEach((id) => {
+      const hb = fbParseTs((fbTree || {})[id]?.realtime?.timestamp);
+      const quiet = hb !== null && now - hb > 90 * 1000;
+      if (quiet && !fbQuietRefreshed[id] && now - hb < 24 * 60 * 60 * 1000) {
+        fbQuietRefreshed[id] = true;
+        fbLoadHistory(id);
+      } else if (now - (fbHistoryAt[id] || 0) > HISTORY_REFRESH_MS && hb !== null && now - hb < 3 * 24 * 60 * 60 * 1000) {
+        fbLoadHistory(id);
+      }
+    });
+  }, 60 * 1000);
+};
+
+/** Subscribe to the shared device tree ({ id: { realtime, history } }). Returns an unsubscribe. */
+const fbSubscribe = (fn: () => void) => {
+  fbListeners.add(fn);
+  return () => { fbListeners.delete(fn); };
 };
 
 const extractPowerMonitorNode = (liveHardwareTree: any): Record<string, any> | null => {
@@ -419,7 +610,6 @@ export const useAllGridDevices = () => {
   useEffect(() => {
     let firebaseListener: any;
     let pollInterval: any;
-    const rootFirebaseRef = ref(firebaseDb, "/");
 
     const buildAndSetDevices = () => {
       const powerMonitorNode = lastPowerMonitorNodeRef.current;
@@ -481,22 +671,18 @@ export const useAllGridDevices = () => {
 
         supabaseDataRef.current = supabaseData || [];
 
-        firebaseListener = onValue(
-          rootFirebaseRef,
-          (snapshot) => {
-            const liveHardwareTree = snapshot.val();
-            lastPowerMonitorNodeRef.current = extractPowerMonitorNode(liveHardwareTree);
-            hasConnectivityIssueRef.current = false;
-            setError(null);
-            buildAndSetDevices();
-          },
-          (fbErr) => {
-            console.error("Firebase Read Error:", fbErr.message);
-            hasConnectivityIssueRef.current = true;
-            setError(fbErr.message);
-            buildAndSetDevices();
-          }
-        );
+        const onTree = () => {
+          lastPowerMonitorNodeRef.current = fbTree;
+          hasConnectivityIssueRef.current = !!fbError;
+          setError(fbError);
+          buildAndSetDevices();
+        };
+        firebaseListener = fbSubscribe(onTree);
+        fbEnsureStarted([
+          ...Object.keys(DEVICE_LOCATIONS),
+          ...(supabaseData || []).map((d: any) => d.device_id || d.id).filter(Boolean),
+        ]);
+        if (fbTree) onTree();
 
         pollInterval = setInterval(buildAndSetDevices, 2000);
       } catch (err: any) {
@@ -518,9 +704,7 @@ export const useAllGridDevices = () => {
 
     return () => {
       appSub.remove();
-      if (firebaseListener) {
-        off(rootFirebaseRef, "value", firebaseListener);
-      }
+      if (firebaseListener) firebaseListener();
       if (pollInterval) {
         clearInterval(pollInterval);
       }
@@ -546,7 +730,6 @@ export const useUserDevices = (userId: string) => {
 
     let firebaseListener: any;
     let pollInterval: any;
-    const rootFirebaseRef = ref(firebaseDb, "/");
 
     const buildAndSetDevices = () => {
       const powerMonitorNode = lastPowerMonitorNodeRef.current;
@@ -596,18 +779,15 @@ export const useUserDevices = (userId: string) => {
         if (supabaseData) {
           supabaseDataRef.current = supabaseData;
 
-          firebaseListener = onValue(rootFirebaseRef, (snapshot) => {
-            const liveHardwareTree = snapshot.val();
-            lastPowerMonitorNodeRef.current = extractPowerMonitorNode(liveHardwareTree); 
-            hasConnectivityIssueRef.current = false;
-            setError(null);
+          const onTree = () => {
+            lastPowerMonitorNodeRef.current = fbTree;
+            hasConnectivityIssueRef.current = !!fbError;
+            setError(fbError);
             buildAndSetDevices();
-          }, (fbErr) => {
-            hasConnectivityIssueRef.current = true;
-            setError(fbErr.message);
-            buildAndSetDevices();
-            setLoading(false);
-          });
+          };
+          firebaseListener = fbSubscribe(onTree);
+          fbEnsureStarted(supabaseData.map((d: any) => d.device_id).filter(Boolean));
+          if (fbTree) onTree();
 
           pollInterval = setInterval(buildAndSetDevices, 2000);
         }
@@ -620,9 +800,7 @@ export const useUserDevices = (userId: string) => {
     fetchAndSyncDevices();
 
     return () => {
-      if (firebaseListener) {
-        off(rootFirebaseRef, "value", firebaseListener);
-      }
+      if (firebaseListener) firebaseListener();
       if (pollInterval) {
         clearInterval(pollInterval);
       }

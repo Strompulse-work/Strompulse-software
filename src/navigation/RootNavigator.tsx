@@ -11,7 +11,6 @@ import * as Notifications from "expo-notifications";
 import { useNavigation } from "@react-navigation/native";
 import { useAllGridDevices } from "../hooks/useDeviceData";
 import { useUnreadNotificationCount, recordCommunityPush } from "../utils/notificationCenter";
-import { showEmergencyAlert } from "../utils/emergencyAlert";
 import { useChatUnreadTotal } from "../utils/chat";
 import { ensureSupabaseSession } from "../utils/sessionGuard";
 import { syncHomePowerSubscription } from "../utils/homePower";
@@ -41,6 +40,8 @@ import PlaceDetailScreen from "../screens/PlaceDetailScreen";
 import EditProfileScreen from "../screens/EditProfileScreen";
 import AboutScreen from "../screens/AboutScreen";
 import RequestDeviceScreen from "../screens/RequestDeviceScreen";
+import SensorRequestScreen from "../screens/SensorRequestScreen";
+import StrompulseFeaturesScreen from "../screens/StrompulseFeaturesScreen";
 import CommunityZonesScreen from "../screens/CommunityZonesScreen";
 import LinkPhoneScreen from "../screens/LinkPhoneScreen";
 import LinkEmailScreen from "../screens/LinkEmailScreen";
@@ -76,6 +77,7 @@ import { syncEmergencyContacts } from "../utils/reels";
 import CreateReelScreen from "../screens/CreateReelScreen";
 import ReelProfileScreen from "../screens/ReelProfileScreen";
 import MomentViewerScreen from "../screens/MomentViewerScreen";
+import CreateTextMomentScreen from "../screens/CreateTextMomentScreen";
 import CreateMomentScreen from "../screens/CreateMomentScreen";
 
 // --- NEW PROFILE SUB-SCREENS ---
@@ -187,16 +189,25 @@ const MainTabs = () => {
         navigation.navigate("CommunityZonesScreen", { areaId: data.deviceId, areaName: data.areaName || data.deviceId });
         return;
       }
+      // Someone liked / commented on / reposted / saved my Stromreel → open it
+      if (type.startsWith("activity_") && data.reelId) {
+        navigation.navigate("ReelsScreen", { tab: "reels", reelId: data.reelId });
+        return;
+      }
+      if (type.startsWith("activity_") && data.postId) {
+        navigation.navigate("PostDetailScreen", { postId: data.postId });
+        return;
+      }
+      if (type.startsWith("activity_") && data.newsId) {
+        navigation.navigate("NewsDetailScreen", { newsId: data.newsId, toComments: true });
+        return;
+      }
       // New post in a community I joined, comment, reply or ⚠️ alert → open the post
       if (type.startsWith("post_") && data.postId) {
         navigation.navigate("PostDetailScreen", { postId: data.postId });
         return;
       }
-      // Major emergency in Nigeria → the app opens with the big red banner
-      if (type === "news_emergency" && data.newsId) {
-        showEmergencyAlert({ newsId: data.newsId, title: body || "Emergency reported in Nigeria", kind: data.kind, place: data.place, at: data.createdAt, tapped: true });
-        return;
-      }
+      // (An older emergency push opens as a normal story below — no red banner any more)
       // A reply to my comment on a Strompulse News story → open the story
       if (type.startsWith("news_") && data.newsId) {
         navigation.navigate("NewsDetailScreen", { newsId: data.newsId, toComments: type === "news_comment" });
@@ -245,9 +256,6 @@ const MainTabs = () => {
     // kept in the Notifications tab, even if it was never tapped
     const received = Notifications.addNotificationReceivedListener((n) => {
       recordCommunityPush(n);
-      // The app is already open → show the banner now
-      const d: any = n.request.content.data;
-      if (d?.type === "news_emergency" && d.newsId) showEmergencyAlert({ newsId: d.newsId, title: n.request.content.body || "" });
     });
     Notifications.getPresentedNotificationsAsync()
       .then((list) => list.forEach((n) => recordCommunityPush(n)))
@@ -270,12 +278,13 @@ const MainTabs = () => {
           bottom: Platform.OS === "ios" ? 30 : 18,
           start: 16,
           end: 16,
-          backgroundColor: isDarkMode ? "rgba(24,28,26,0.78)" : "rgba(255,255,255,0.78)",
+          // A very light grey tint so the bar stands out, while staying see-through
+          backgroundColor: isDarkMode ? "rgba(44,50,47,0.80)" : "rgba(236,238,237,0.84)",
           borderRadius: 36,
           height: 80,
           borderTopWidth: 0,
           borderWidth: StyleSheet.hairlineWidth,
-          borderColor: isDarkMode ? "rgba(255,255,255,0.10)" : "rgba(0,0,0,0.06)",
+          borderColor: isDarkMode ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.09)",
           elevation: 0,
           shadowColor: "#000",
           shadowOffset: { width: 0, height: 8 },
@@ -382,10 +391,13 @@ const RootNavigator = ({ isSignedIn }: { isSignedIn: boolean }) => {
       <Stack.Screen name="CreateReelScreen" component={CreateReelScreen} options={{ animation: "slide_from_bottom", gestureEnabled: false }} />
       <Stack.Screen name="ReelProfileScreen" component={ReelProfileScreen} />
       <Stack.Screen name="MomentViewerScreen" component={MomentViewerScreen} options={{ animation: "fade", gestureEnabled: false }} />
+      <Stack.Screen name="CreateTextMomentScreen" component={CreateTextMomentScreen} options={{ animation: "fade" }} />
       <Stack.Screen name="CreateMomentScreen" component={CreateMomentScreen} options={{ animation: "slide_from_bottom", gestureEnabled: false }} />
       <Stack.Screen name="EditProfileScreen" component={EditProfileScreen} />
       <Stack.Screen name="AboutScreen" component={AboutScreen} />
       <Stack.Screen name="RequestDeviceScreen" component={RequestDeviceScreen} />
+      <Stack.Screen name="SensorRequestScreen" component={SensorRequestScreen} />
+      <Stack.Screen name="StrompulseFeaturesScreen" component={StrompulseFeaturesScreen} />
       <Stack.Screen name="LinkPhone" component={LinkPhoneScreen} options={{ headerShown: false }} />
       <Stack.Screen name="LinkEmail" component={LinkEmailScreen} />
       <Stack.Screen name="PlaceDetailScreen" component={PlaceDetailScreen} />

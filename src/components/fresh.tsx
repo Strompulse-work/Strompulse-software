@@ -1,14 +1,15 @@
 // src/components/fresh.tsx — shared pieces of the "Fresh" look (see src/theme/fresh.ts)
 import React, { useCallback, useRef, useState } from "react";
-import { TouchableOpacity, Image, Platform, StatusBar, ScrollView, Animated, Dimensions, ActivityIndicator, Alert } from "react-native";
+import { View, TouchableOpacity, Image, Platform, StatusBar, ScrollView, Animated, Dimensions, ActivityIndicator, Alert } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "@react-navigation/native";
 import AuthService from "../services/authService";
 import { XStack, YStack, Text as TText } from "tamagui";
 import { GradientFill } from "./GreenGradient";
+import PulseRings from "./PulseRings";
 import { LinearGradient } from "expo-linear-gradient";
 import {
-  List, X, CaretRight, User, BookmarkSimple, ShieldCheck, GearSix, Question, Info, SignOut, Cpu, ArrowRight, UsersThree,
+  List, X, CaretRight, User, BookmarkSimple, Sparkle, ShieldCheck, GearSix, Question, Info, SignOut, Cpu, ArrowRight, UsersThree,
 } from "phosphor-react-native";
 import { getMyUserId } from "../utils/chat";
 import ThemeModeSelector from "./ThemeModeSelector";
@@ -27,14 +28,18 @@ export const Bubble = ({ children, size = 44, bg }: { children: React.ReactNode;
 };
 
 /** Logo bubble · "Strompulse" (Sora) · menu bubble. Shown at the top of every tab. */
-export const FreshHeader = ({ onMenu, right }: { onMenu?: () => void; right?: React.ReactNode }) => {
+/** pulseKey: give it a value (e.g. a count of tab visits) and the logo sends out circular waves for 5 s each time it changes. */
+export const FreshHeader = ({ onMenu, right, pulseKey }: { onMenu?: () => void; right?: React.ReactNode; pulseKey?: any }) => {
   const T = useFresh();
   // Plain logo · "Strompulse" · hamburger, with a thin line underneath (no circles)
   return (
     <XStack paddingHorizontal={20} paddingTop={Platform.OS === "android" ? 14 : 6} paddingBottom={12} alignItems="center" justifyContent="space-between"
       borderBottomWidth={1} borderBottomColor={T.line} marginBottom={6}>
       <YStack width={48} alignItems="flex-start">
-        <Image source={require("../../assets/images/strompulselogo.png")} style={{ width: 44, height: 44, resizeMode: "contain" }} />
+        <View style={{ width: 44, height: 44 }}>
+          {pulseKey !== undefined && <PulseRings size={44} color={T.accent} playKey={pulseKey} durationMs={5000} spread={1.9} />}
+          <Image source={require("../../assets/images/strompulselogo.png")} style={{ width: 44, height: 44, resizeMode: "contain" }} />
+        </View>
       </YStack>
       <TText style={{ fontFamily: "SoraTitle-Bold", fontSize: 27 }} color={T.ink} letterSpacing={-0.3}>Strompulse</TText>
       <YStack width={48} alignItems="flex-end">
@@ -179,7 +184,7 @@ export const FreshSidebar = ({ anim, onClose, navigation, fullName, avatar, onLo
   const go = (fn: () => void) => { onClose(); fn(); };
   const ic = (C: any) => <C size={19} color={T.ink} weight="duotone" />;
   const rows = [
-    { icon: ic(BookmarkSimple), label: "My subscriptions", fn: () => navigation.navigate("MySubscriptionsScreen") },
+    { icon: ic(Sparkle), label: "Strompulse features", fn: () => navigation.navigate("StrompulseFeaturesScreen") },
     { icon: ic(ShieldCheck), label: "Privacy and security", fn: () => navigation.navigate("PrivacySecurityScreen") },
     { icon: ic(GearSix), label: "Settings", fn: () => navigation.navigate("SettingsScreen", { currentName: fullName, currentImage: avatar }) },
     { icon: ic(Question), label: "Help center", fn: () => navigation.navigate("HelpSupportScreen") },

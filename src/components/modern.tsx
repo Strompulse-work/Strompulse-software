@@ -83,7 +83,7 @@ export const ModernSidebar = ({ anim, onClose, navigation, fullName, avatar, onL
   const groups = [
     [
       { icon: "user", label: "Profile", fn: () => navigation.navigate("Profile") },
-      { icon: "bookmark", label: "My subscriptions", fn: () => navigation.navigate("MySubscriptionsScreen") },
+      { icon: "star", label: "Strompulse features", fn: () => navigation.navigate("StrompulseFeaturesScreen") },
       { icon: "shield", label: "Privacy and security", fn: () => navigation.navigate("PrivacySecurityScreen") },
     ],
     [

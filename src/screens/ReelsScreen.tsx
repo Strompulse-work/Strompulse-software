@@ -17,7 +17,7 @@ import { XStack, YStack, Text as TText } from "tamagui";
 import { Feather, Ionicons } from "@expo/vector-icons";
 import { F, useFreshFonts, GREEN } from "../theme/fresh";
 import { Avatar } from "../components/community/ui";
-import { usePostActions } from "../components/community/PostCard";
+import { usePostActions, askHideNews } from "../components/community/PostCard";
 import SharePostSheet from "../components/community/SharePostSheet";
 import ReelComments from "../components/reels/ReelComments";
 import YouTubeReel, { YouTubeReelHandle } from "../components/reels/YouTubeReel";
@@ -271,6 +271,7 @@ const NewsPage = ({ item, active, screenPaused, height, bottomInset, videoFailed
         <RailButton icon="chatbubble-ellipses-outline" label={compactCount(item.comment_count)} onPress={onComments} />
         <RailButton icon="repeat" lib="feather" color={item.reposted_by_me ? "#3FE0AA" : "#FFF"} label={compactCount(item.repost_count)} onPress={onRepost} />
         <RailButton icon="arrow-redo-outline" label="Share" onPress={onShare} />
+        <RailButton icon="eye-off-outline" label="Hide" onPress={() => askHideNews(item)} />
         <RailButton icon="ellipsis-horizontal" label="More" onPress={() => setMore((m) => !m)} />
       </YStack>
 

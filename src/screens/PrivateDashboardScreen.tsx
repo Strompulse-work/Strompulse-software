@@ -176,9 +176,9 @@ const PrivateDashboardScreen = ({ navigation }: any) => {
                   <Feather name="user" size={20} color={theme.textPrimary} />
                   <TText fontFamily="Chirp-Bold" fontSize={15} color={theme.textPrimary}>Profile</TText>
                 </TouchableOpacity>
-                <TouchableOpacity onPress={() => { toggleSidebar(false); navigation.navigate("MySubscriptionsScreen"); }} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 16 }}>
-                  <Feather name="bookmark" size={20} color={theme.textPrimary} />
-                  <TText fontFamily="Chirp-Bold" fontSize={15} color={theme.textPrimary}>My Subscriptions</TText>
+                <TouchableOpacity onPress={() => { toggleSidebar(false); navigation.navigate("StrompulseFeaturesScreen"); }} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 16 }}>
+                  <Feather name="star" size={20} color={theme.textPrimary} />
+                  <TText fontFamily="Chirp-Bold" fontSize={15} color={theme.textPrimary}>Strompulse features</TText>
                 </TouchableOpacity>
                 <TouchableOpacity onPress={() => { toggleSidebar(false); navigation.navigate("AboutScreen"); }} style={{ paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 16 }}>
                   <Feather name="info" size={20} color={theme.textPrimary} />

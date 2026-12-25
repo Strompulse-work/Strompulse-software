@@ -562,7 +562,7 @@ const ElectricityScreen = ({ navigation }: any) => {
     }
     if (!lat || !lng) { if (!areaId) outOfCoverage = true; }
     setSelectedAreaId(outOfCoverage ? null : areaId);
-    const chosen = { ...item, lat, lng, outOfCoverage, finalStatusText: outOfCoverage ? "Out of Strompulse coverage" : item.finalStatusText };
+    const chosen = { ...item, lat, lng, outOfCoverage, finalStatusText: outOfCoverage ? "No sensor here yet" : item.finalStatusText };
     setSelectedSearchItem(chosen);
     // Privacy: never zoom to the searched place. The map stays on the city view and a large
     // status card covers it, so device locations and coverage circles are never revealed.
@@ -651,53 +651,23 @@ const ElectricityScreen = ({ navigation }: any) => {
     Linking.openURL(`mailto:${STROMPULSE_EMAIL}?subject=${encodeURIComponent(`Please add my area: ${place}`)}&body=${encodeURIComponent(coverageText(place))}`).catch(() =>
       Alert.alert("No email app", `Email us at ${STROMPULSE_EMAIL}`)
     );
-  // ---------- request a personal device (for your own home or shop) ----------
-  const DEVICE_REQUEST = "Hello Strompulse,\n\nI want to request a personal Strompulse device. Please guide me through the process.\n\nThank you.";
-  const askForDevice = () => setDeviceSheet({
-    title: "Request a personal device",
-    subtitle: "How would you like to send your request?",
-    options: [
-      {
-        label: "Email", icon: "mail", hint: STROMPULSE_EMAIL,
-        onPress: () => {
-          Linking.openURL(`mailto:${STROMPULSE_EMAIL}?subject=${encodeURIComponent("Personal device request")}&body=${encodeURIComponent(DEVICE_REQUEST)}`)
-            .catch(() => Alert.alert("No email app", `Email us at ${STROMPULSE_EMAIL}`));
-        },
-      },
-      {
-        label: "WhatsApp", icon: "message-circle", hint: "Chat with Strompulse",
-        onPress: () => {
-          const text = encodeURIComponent(DEVICE_REQUEST);
-          Linking.openURL(`whatsapp://send?phone=${STROMPULSE_WHATSAPP}&text=${text}`)
-            .catch(() => Linking.openURL(`https://wa.me/${STROMPULSE_WHATSAPP}?text=${text}`))
-            .catch(() => Alert.alert("WhatsApp not found", `Email us at ${STROMPULSE_EMAIL} instead.`));
-        },
-      },
-    ],
-  });
+  // ---------- request a Strompulse sensor (name, address, email form) ----------
+  const askForDevice = (area?: string) => navigation.navigate("SensorRequestScreen", area ? { area, city: selectedCity } : {});
 
   const CoverageCard = ({ place, compact }: { place: string; compact?: boolean }) => (
     <YStack alignItems="center" paddingHorizontal={16} paddingVertical={compact ? 12 : 16}>
       <Bubble size={compact ? 38 : 44} bg={T.accentSoft}><MapPin size={compact ? 18 : 21} color={T.accentText} weight="fill" /></Bubble>
-      <TText marginTop={8} fontFamily={F.b} fontSize={15} color={T.ink} textAlign="center">Out of Strompulse coverage</TText>
+      <TText marginTop={8} fontFamily={F.b} fontSize={15} color={T.ink} textAlign="center">{"We don't have a sensor for this area yet"}</TText>
       <TText marginTop={3} fontFamily={F.r} fontSize={12.5} color={T.sub} textAlign="center" lineHeight={17}>
-        Message or email Strompulse and ask us to add your area.
+        {"Ask for one and we'll let you know when we can cover it."}
       </TText>
-      <XStack marginTop={12} gap={8} justifyContent="center">
-        <TouchableOpacity activeOpacity={0.85} onPress={() => messageStrompulse(place)}>
-          <XStack height={36} paddingHorizontal={14} borderRadius={18} alignItems="center" gap={6} overflow="hidden">
-            <GradientFill radius={18} />
-            <WhatsappLogo size={15} color="#FFFFFF" weight="fill" />
-            <TText fontFamily={F.b} fontSize={12.5} color="#FFFFFF">Message Strompulse</TText>
-          </XStack>
-        </TouchableOpacity>
-        <TouchableOpacity activeOpacity={0.85} onPress={() => emailStrompulse(place)}>
-          <XStack height={36} paddingHorizontal={14} borderRadius={18} alignItems="center" gap={6} borderWidth={1.2} borderColor={T.accent} backgroundColor={T.card}>
-            <EnvelopeSimple size={15} color={T.accentText} weight="bold" />
-            <TText fontFamily={F.b} fontSize={12.5} color={T.accentText}>Send email</TText>
-          </XStack>
-        </TouchableOpacity>
-      </XStack>
+      <TouchableOpacity activeOpacity={0.85} onPress={() => askForDevice(place)} style={{ marginTop: 12 }} accessibilityRole="button">
+        <XStack height={38} paddingHorizontal={16} borderRadius={19} alignItems="center" gap={7} overflow="hidden">
+          <GradientFill radius={19} />
+          <Plus size={15} color="#FFFFFF" weight="bold" />
+          <TText fontFamily={F.b} fontSize={13} color="#FFFFFF">Request a sensor for this area</TText>
+        </XStack>
+      </TouchableOpacity>
     </YStack>
   );
 
@@ -717,7 +687,7 @@ const ElectricityScreen = ({ navigation }: any) => {
       <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
 
       <TabSafeArea>
-        <FreshHeader onMenu={() => toggleSidebar(true)} />
+        <FreshHeader onMenu={() => toggleSidebar(true)} pulseKey={focusCount} />
 
         {/* City and tabs stay put. Home scrolls under them; the communities box scrolls inside itself. */}
         <YStack flex={1} paddingHorizontal={18} paddingBottom={activeTab === "map" ? 0 : TAB_BAR_SPACE}>
@@ -1001,16 +971,16 @@ const ElectricityScreen = ({ navigation }: any) => {
                 )}
               </YStack>
 
-              {/* Request a personal device */}
+              {/* Request a Strompulse sensor */}
               {!isMapSearchFocused && (
-                <TouchableOpacity activeOpacity={0.88} onPress={askForDevice} style={{ marginTop: 14 }} accessibilityRole="button" accessibilityLabel="Request a personal device">
+                <TouchableOpacity activeOpacity={0.88} onPress={() => askForDevice()} style={{ marginTop: 14 }} accessibilityRole="button" accessibilityLabel="Request a Strompulse sensor">
                   <XStack backgroundColor={T.card} borderRadius={24} borderWidth={1.5} borderColor={T.line} padding={12} alignItems="center" gap={14} {...T.shadow}>
                     <YStack width={54} height={72} borderRadius={14} backgroundColor="#FFFFFF" overflow="hidden" alignItems="center" justifyContent="center">
                       <Image source={require("../../assets/images/stromdevice.jpg")} style={{ width: 54, height: 72 }} resizeMode="contain" />
                     </YStack>
                     <YStack flex={1}>
-                      <TText fontFamily={F.b} fontSize={16.5} color={T.ink} letterSpacing={-0.3}>Request a personal device</TText>
-                      <TText marginTop={2} fontFamily={F.r} fontSize={12.5} color={T.sub} lineHeight={17}>Get one for your own home or shop</TText>
+                      <TText fontFamily={F.b} fontSize={16.5} color={T.ink} letterSpacing={-0.3}>Request a Strompulse sensor</TText>
+                      <TText marginTop={2} fontFamily={F.r} fontSize={12.5} color={T.sub} lineHeight={17}>Live power status for your home, shop or area</TText>
                     </YStack>
                     <YStack width={42} height={42} borderRadius={21} justifyContent="center" alignItems="center">
                       <GradientFill radius={21} />

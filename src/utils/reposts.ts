@@ -42,6 +42,8 @@ export async function loadReposts(userId?: string | null, limit = 30): Promise<R
 export const patchReposts = (list: Repost[], id: string, patch: Partial<Post> | Partial<NewsItem> | null): Repost[] =>
   patch === null
     ? list.filter((r) => r.post?.id !== id)
+    : (patch as Partial<NewsItem>).hidden
+    ? list.filter((r) => r.news?.id !== id)
     : list.map((r) =>
         r.post?.id === id ? { ...r, post: { ...r.post, ...(patch as Partial<Post>) } }
         : r.news?.id === id ? { ...r, news: { ...r.news, ...(patch as Partial<NewsItem>) } }

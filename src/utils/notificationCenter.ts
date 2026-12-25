@@ -13,7 +13,6 @@ import { supabase } from "../config/supabase";
 import { parseStromTimestamp } from "../hooks/useDeviceData";
 import { getMyIdentity, isAlertForMe } from "./myIdentity";
 import { loadFeed, loadComments, onCommunitiesChanged, Post, PostComment } from "./communities";
-import { loadEmergencies } from "./news";
 import { getMyUserId } from "./chat";
 import { getHomeDeviceId } from "./homePower";
 
@@ -21,8 +20,8 @@ export const READ_KEY = "strompulse_read_alerts";
 export const DISMISSED_KEY = "strompulse_dismissed_alerts";
 const SEEN_AT_KEY = "strompulse_notifications_seen_at";
 const ELECTRICITY_WINDOW_MS = 15 * 60 * 1000;
-/** Notifications older than this are cleared (8 weeks). */
-export const NOTIFICATION_KEEP_DAYS = 56;
+/** Notifications older than this are cleared (2 weeks). */
+export const NOTIFICATION_KEEP_DAYS = 14;
 const KEEP_MS = NOTIFICATION_KEEP_DAYS * 24 * 3600 * 1000;
 
 const listeners = new Set<() => void>();
@@ -155,7 +154,8 @@ export function useUnreadNotificationCount(devices: any[]) {
 // ---------------------------------------------------------------------------------------------
 // Stromers activity (communities) for the Notifications tab
 // ---------------------------------------------------------------------------------------------
-export type CommunityActivityKind = "post_new" | "post_alert" | "post_comment" | "post_reply" | "post_like" | "community" | "emergency";
+export type CommunityActivityKind = "post_new" | "post_alert" | "post_comment" | "post_reply" | "post_like" | "community" | "emergency"
+  | "post_repost" | "post_save" | "reel_like" | "reel_comment" | "reel_repost" | "reel_save" | "reel_reply" | "news_reply";
 
 export type CommunityActivity = {
   id: string;
@@ -165,6 +165,7 @@ export type CommunityActivity = {
   createdAt: string;          // ISO
   postId?: string | null;
   newsId?: string | null;
+  reelId?: string | null;
   communityId?: string | null;
   communityName?: string | null;
   actorName?: string | null;
@@ -178,8 +179,10 @@ const ACTIVITY_TTL_MS = 60 * 1000;          // don't hit the server more than on
 const POSTS_WINDOW_MS = 7 * 24 * 3600 * 1000;
 const COMMENTS_WINDOW_MS = 14 * 24 * 3600 * 1000;
 
+// Likes, comments, reposts and saves ("activity_…" pushes) come from the server list (strom_activity),
+// so their pushes aren't kept a second time.
 const isStromerPushType = (type: string, kind?: string) =>
-  kind !== "community_added" && (type.startsWith("post_") || type.startsWith("community") || type.startsWith("stromer") || type === "news_comment");
+  !type.startsWith("activity_") && kind !== "community_added" && (type.startsWith("post_") || type.startsWith("community") || type.startsWith("stromer") || type === "news_comment");
 
 const kindFromPushType = (type: string): CommunityActivityKind => {
   if (type === "post_alert") return "post_alert";
@@ -237,17 +240,7 @@ async function activityFromServer(): Promise<CommunityActivity[]> {
   const now = Date.now();
   const out: CommunityActivity[] = [];
 
-  // 0) Emergencies in Nigeria from the last 2 days
-  (await loadEmergencies(48)).forEach((n) => out.push({
-    id: `emergency-${n.id}`,
-    kind: "emergency",
-    title: `🚨 Emergency${n.emergency_place ? ` in ${n.emergency_place}` : ""}`,
-    body: n.title,
-    createdAt: n.emergency_at!,
-    newsId: n.id,
-    actorName: "Strompulse News",
-    source: "feed",
-  }));
+  // (Emergency news is no longer listed here: it only ever brought frightening stories.)
 
   // 1) New posts in communities I follow (not mine)
   const feed = await loadFeed({ mode: "joined", sort: "new", limit: 30 });
@@ -270,7 +263,12 @@ async function activityFromServer(): Promise<CommunityActivity[]> {
     });
   });
 
-  // 2) Comments on my posts, and replies to my comments on them
+  // 2) Everything people did with my Stromreels, posts and comments: likes, comments, replies,
+  //    reposts and saves (strom_activity, filled by the database). Older servers without it → step 3.
+  const activity = await loadMyActivity();
+  if (activity) { out.push(...activity); return out; }
+
+  // 3) Comments on my posts, and replies to my comments on them
   const myPosts = await loadFeed({ mode: "user", userId: me, sort: "new", limit: 12 }).catch(() => [] as Post[]);
   const withComments = myPosts.filter((p) => p.comment_count > 0).slice(0, 8);
   const lists = await Promise.all(
@@ -298,6 +296,55 @@ async function activityFromServer(): Promise<CommunityActivity[]> {
     });
   });
   return out;
+}
+
+// ---------- strom_activity ----------
+const ACTIVITY_TEXT: Record<string, Record<string, string>> = {
+  reel: { like: "liked your Stromreel", comment: "commented on your Stromreel", repost: "reposted your Stromreel", save: "saved your Stromreel", reply: "replied to you" },
+  post: { like: "liked your post", comment: "commented on your post", repost: "reposted your post", save: "saved your post", reply: "replied to you" },
+  news: { like: "liked your comment", comment: "replied to you", repost: "reposted your comment", save: "saved your comment", reply: "replied to you" },
+};
+const activityKind = (target: string, kind: string): CommunityActivityKind =>
+  target === "news" ? "news_reply" : (`${target === "reel" ? "reel" : "post"}_${kind}` as CommunityActivityKind);
+
+/** People's likes, comments, replies, reposts and saves on my things. Null when the server doesn't have it yet. */
+async function loadMyActivity(): Promise<CommunityActivity[] | null> {
+  const { data, error } = await supabase.rpc("my_activity", { p_days: NOTIFICATION_KEEP_DAYS });
+  if (error) return null;
+  return (data || []).map((r: any) => {
+    const quote = r.preview ? (r.kind === "comment" || r.kind === "reply" ? `"${r.preview}"` : r.preview) : "";
+    return {
+      id: `activity-${r.id}`,
+      kind: activityKind(r.target, r.kind),
+      title: `${r.actor_name || "A Stromer"} ${ACTIVITY_TEXT[r.target]?.[r.kind] || "interacted with your post"}`,
+      body: quote || (r.target === "reel" ? "Your Stromreel" : "Tap to see it"),
+      createdAt: r.created_at,
+      postId: r.post_id || null,
+      newsId: r.news_id || null,
+      reelId: r.reel_id || null,
+      actorName: r.actor_name || null,
+      actorId: r.actor_id || null,
+      source: "feed" as const,
+    };
+  });
+}
+
+/** Live: someone just liked / commented / reposted / saved something of mine. */
+export function subscribeToMyActivity(onChange: () => void) {
+  let ch: any = null;
+  let off = false;
+  getMyUserId().then((me) => {
+    if (!me || off) return;
+    ch = supabase
+      .channel(`my-activity-${Math.random().toString(36).slice(2, 8)}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "strom_activity", filter: `recipient_id=eq.${me}` }, () => {
+        activityMemo = null;
+        onChange();
+        emit();
+      })
+      .subscribe();
+  });
+  return () => { off = true; if (ch) supabase.removeChannel(ch); };
 }
 
 let activityMemo: { at: number; list: CommunityActivity[] } | null = null;

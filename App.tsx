@@ -37,7 +37,6 @@ import RootNavigator from "./src/navigation/RootNavigator";
 import { Colors } from "./src/styles/theme";
 import CustomSplashScreen, { SPLASH_MS } from "./src/screens/CustomSplashScreen";
 import FloatingChatButton from "./src/components/FloatingChatButton";
-import EmergencyBanner from "./src/components/EmergencyBanner";
 import ContactAlertBanner from "./src/components/ContactAlertBanner";
 import { clearChatIdentity } from "./src/utils/chat";
 
@@ -52,6 +51,10 @@ Notifications.setNotificationHandler({
     // While the app is open, chat messages show Strompulse's own banner (FloatingChatButton),
     // so skip the system banner to avoid showing the same message twice.
     const data: any = notification?.request?.content?.data || {};
+    // Emergency news (fire, explosion, security alert…) no longer pops up while the app is open
+    if (data.type === "news_emergency") {
+      return { shouldShowAlert: false, shouldShowBanner: false, shouldShowList: false, shouldPlaySound: false, shouldSetBadge: false } as any;
+    }
     if (data.type === "chat") {
       return { shouldShowAlert: false, shouldShowBanner: false, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false } as any;
     }
@@ -294,7 +297,7 @@ export default function App() {
             <RootNavigator isSignedIn={isSignedIn && !onboarding} />
           </NavigationContainer>
           {/* Live emergency in Nigeria — shown when people enter the app */}
-          {isSignedIn && !onboarding && <EmergencyBanner navigationRef={navigationRef} currentRoute={currentRoute} />}
+          {/* The big red emergency banner is switched off: it only ever showed frightening news */}
           {/* SOS from my contacts (red) and journeys shared with me (green) */}
           {isSignedIn && !onboarding && <ContactAlertBanner navigationRef={navigationRef} currentRoute={currentRoute} />}
           {/* Floating chat — over every screen once signed in */}

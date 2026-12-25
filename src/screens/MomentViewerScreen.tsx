@@ -18,6 +18,7 @@ import { useKeyboardHeight } from "../utils/useKeyboardHeight";
 import { openDirectChat, sendTextMessage } from "../utils/chat";
 import {
   Moment, MomentGroup, MOMENT_PHOTO_SECONDS, MOMENT_MAX_SECONDS, markMomentSeen, deleteMoment, loadMomentViewers, MomentViewer, momentErrorMessage,
+  momentFontFamily, textMomentSeconds, hideMomentsFrom,
 } from "../utils/moments";
 
 
@@ -35,6 +36,18 @@ const MomentVideo = ({ m, paused, onProgress, onEnd, onReady }: { m: Moment; pau
   }, [player]);
   useEffect(() => { try { if (paused) player.pause(); else player.play(); } catch {} }, [paused, player]);
   return <VideoView player={player} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} contentFit="contain" nativeControls={false} />;
+};
+
+/** A text moment: the words, big and centred, on its colour. */
+const TextMoment = ({ m, onReady, topInset, bottomInset }: { m: Moment; onReady: () => void; topInset: number; bottomInset: number }) => {
+  useEffect(() => { onReady(); }, []);
+  const len = (m.caption || "").length;
+  const size = len < 40 ? 34 : len < 90 ? 28 : len < 160 ? 23 : 19;
+  return (
+    <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: m.bg_color || GREEN, justifyContent: "center", alignItems: "center", paddingHorizontal: 28, paddingTop: topInset + 70, paddingBottom: bottomInset + 110 }}>
+      <TText fontFamily={momentFontFamily(m.font)} fontSize={size} lineHeight={size * 1.3} color="#FFFFFF" textAlign="center">{m.caption}</TText>
+    </View>
+  );
 };
 
 const MomentViewerScreen = ({ navigation, route }: any) => {
@@ -80,13 +93,14 @@ const MomentViewerScreen = ({ navigation, route }: any) => {
     if (!group.mine) markMomentSeen(m);
   }, [m?.id]);
 
-  // Pictures: run the bar for 5 s (paused while held / typing)
+  // Pictures (5 s) and text moments (5–10 s): run the bar (paused while held / typing)
   useEffect(() => {
-    if (!m || m.media_type !== "image") return;
+    if (!m || m.media_type === "video") return;
     timer.current?.stop();
     if (paused) return;
     const left = 1 - (progress as any)._value;
-    timer.current = Animated.timing(progress, { toValue: 1, duration: Math.max(50, left * MOMENT_PHOTO_SECONDS * 1000), easing: Easing.linear, useNativeDriver: false });
+    const secs = m.media_type === "text" ? textMomentSeconds(m.caption) : MOMENT_PHOTO_SECONDS;
+    timer.current = Animated.timing(progress, { toValue: 1, duration: Math.max(50, left * secs * 1000), easing: Easing.linear, useNativeDriver: false });
     timer.current.start(({ finished }) => { if (finished) next(); });
     return () => timer.current?.stop();
   }, [m?.id, paused]);
@@ -119,6 +133,20 @@ const MomentViewerScreen = ({ navigation, route }: any) => {
     setViewers([]);
     try { setViewers(await loadMomentViewers(m.id)); } catch { setViewers([]); }
   };
+  // Someone else's moments: hide them (kept on this phone, can be undone from the Stromoments row)
+  const hidePerson = () => {
+    setHeld(true);
+    Alert.alert(`Hide ${group.name.split(" ")[0]}'s Stromoments?`, "You won't see their moments any more. You can show them again from the Stromoments row in Chats.", [
+      { text: "Cancel", style: "cancel", onPress: () => setHeld(false) },
+      { text: "Hide", style: "destructive", onPress: async () => {
+        await hideMomentsFrom(group.user_id, group.name);
+        const rest = groups.filter((_, i) => i !== gi);
+        if (!rest.length || gi >= rest.length) { close(); return; }
+        setGroups(rest); setMi(firstUnseen(rest[gi])); setHeld(false);
+      } },
+    ]);
+  };
+
   const remove = () => {
     setHeld(true);
     Alert.alert("Delete this moment?", "It will be removed for everyone.", [
@@ -140,7 +168,9 @@ const MomentViewerScreen = ({ navigation, route }: any) => {
     <View style={{ flex: 1, backgroundColor: "#000" }} {...pan.panHandlers}>
       <StatusBar barStyle="light-content" />
       {/* The picture or video */}
-      {m.media_type === "image" ? (
+      {m.media_type === "text" ? (
+        <TextMoment key={m.id} m={m} onReady={() => setReady(true)} topInset={insets.top} bottomInset={insets.bottom} />
+      ) : m.media_type === "image" ? (
         <Image key={m.id} source={{ uri: m.media_url }} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} resizeMode="contain" onLoadEnd={() => setReady(true)} />
       ) : (
         <MomentVideo key={m.id} m={m} paused={paused} onProgress={(p) => progress.setValue(p)} onEnd={next} onReady={() => setReady(true)} />
@@ -170,6 +200,11 @@ const MomentViewerScreen = ({ navigation, route }: any) => {
             <TText fontFamily={F.b} fontSize={15} color="#FFF" numberOfLines={1}>{group.mine ? "My moment" : group.name}</TText>
             <TText fontFamily={F.m} fontSize={12} color="rgba(255,255,255,0.8)">{timeAgo(m.created_at)}</TText>
           </YStack>
+          {!group.mine && (
+            <TouchableOpacity onPress={hidePerson} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} style={{ padding: 4 }} accessibilityLabel="Hide this person's Stromoments">
+              <Feather name="eye-off" size={21} color="#FFF" />
+            </TouchableOpacity>
+          )}
           {group.mine && (
             <TouchableOpacity onPress={remove} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} style={{ padding: 4 }}>
               <Feather name="trash-2" size={21} color="#FFF" />
@@ -184,7 +219,7 @@ const MomentViewerScreen = ({ navigation, route }: any) => {
       {/* Bottom: caption + views (mine) or reply (theirs) */}
       <View style={{ position: "absolute", left: 0, right: 0, bottom: kb }} pointerEvents="box-none">
         <YStack paddingHorizontal={14} paddingBottom={kb ? 10 : insets.bottom + 12} paddingTop={20} backgroundColor="rgba(0,0,0,0.35)" opacity={held ? 0 : 1}>
-          {!!m.caption && <TText fontFamily={F.r} fontSize={15} color="#FFF" textAlign="center" lineHeight={21} marginBottom={12}>{m.caption}</TText>}
+          {!!m.caption && m.media_type !== "text" && <TText fontFamily={F.r} fontSize={15} color="#FFF" textAlign="center" lineHeight={21} marginBottom={12}>{m.caption}</TText>}
           {group.mine ? (
             <TouchableOpacity onPress={showViewers} activeOpacity={0.8} style={{ alignSelf: "center" }}>
               <XStack alignItems="center" gap={6} paddingHorizontal={14} height={36} borderRadius={18} backgroundColor="rgba(255,255,255,0.15)">

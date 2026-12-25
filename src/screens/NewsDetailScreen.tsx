@@ -4,9 +4,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import { StatusBar, SafeAreaView, Platform, ScrollView, TouchableOpacity, Image, Dimensions, Linking, Alert, KeyboardAvoidingView } from "react-native";
 import { XStack, YStack, Text as TText } from "tamagui";
-import { Lightning, SealCheck, Heart, PaperPlaneTilt, BookmarkSimple, ArrowSquareOut, Images, ChatCircle } from "phosphor-react-native";
+import { Lightning, SealCheck, Heart, PaperPlaneTilt, BookmarkSimple, ArrowSquareOut, Images, ChatCircle, EyeSlash } from "phosphor-react-native";
 import { useCColors, CategoryPill, EmptyState } from "../components/community/ui";
-import { usePostActions, RepostButton } from "../components/community/PostCard";
+import { usePostActions, RepostButton, askHideNews } from "../components/community/PostCard";
 import { useComments } from "../components/community/Comments";
 import { SkeletonArticle } from "../components/Skeleton";
 import { F, useFreshFonts } from "../theme/fresh";
@@ -28,6 +28,8 @@ const NewsDetailScreen = ({ navigation, route }: any) => {
   const [news, setNews] = useState<NewsItem | null>(route.params?.news || null);
   const [loading, setLoading] = useState(!route.params?.news);
   const [missing, setMissing] = useState(false);
+  // Hidden from here → close the story
+  useEffect(() => onNewsChanged((id, patch) => { if (patch.hidden && id === (route.params?.newsId || news?.id)) navigation.goBack(); }), [news?.id]);
 
   useEffect(() => {
     getNews(route.params?.newsId)
@@ -70,6 +72,11 @@ const NewsDetailScreen = ({ navigation, route }: any) => {
         <XStack alignItems="center" paddingHorizontal={16} paddingTop={Platform.OS === "android" ? 16 : 6} paddingBottom={10} gap={10}>
           <BackButton onPress={() => navigation.goBack()} style={{ marginLeft: 4 }} />
           <TText flex={1} fontFamily={F.b} fontSize={16} color={c.text} numberOfLines={1}>Strompulse News</TText>
+          {!!news && (
+            <TouchableOpacity onPress={() => askHideNews(news)} hitSlop={10} accessibilityLabel="Hide this story" style={{ padding: 6 }}>
+              <EyeSlash size={21} color={c.sub} weight="bold" />
+            </TouchableOpacity>
+          )}
         </XStack>
 
         {loading && !news ? (
